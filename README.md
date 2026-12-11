@@ -6,7 +6,7 @@
 
 数学上讲得通，代码里对得上，实验中看得到，视觉上看得懂。
 
-[打开网站](https://pandengyao.github.io/open-llm-notes/)
+[打开网站](https://pandengyao.github.io/open-llm-notes/) · [英文版](https://pandengyao.github.io/open-llm-notes/en/)（逐页撰写中，非机翻）
 
 ## 内容
 

@@ -2,11 +2,11 @@
 
 [中文](README.md) | English
 
-Open LLM Notes (开源大模型笔记) is an open-source set of technical notes on large language models, written in Chinese: from model architecture through inference systems to post-training. Each page takes one idea: first one sentence on what it really does, then diagrams showing what problem it solves and why it takes this form.
+Open LLM Notes (开源大模型笔记) is an open-source set of technical notes on large language models: from model architecture through inference systems to post-training. Each page takes one idea: first one sentence on what it really does, then diagrams showing what problem it solves and why it takes this form.
 
 Sound in the math, faithful to the code, confirmed by experiments, clear in the visuals.
 
-[Open the site](https://pandengyao.github.io/open-llm-notes/)
+[Open the site](https://pandengyao.github.io/open-llm-notes/) · [English edition](https://pandengyao.github.io/open-llm-notes/en/) (written page by page, not machine-translated)
 
 ## Scope
 

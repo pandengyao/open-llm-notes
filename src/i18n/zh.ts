@@ -1,7 +1,32 @@
-// UI strings. Components never hard-code text; they read it from here so an English version can be added later.
+// UI strings. Components never hard-code text; they read it from here so every locale stays in sync.
 export default {
   siteTitle: 'Open LLM Notes',
   siteTagline: '开源大模型笔记，目标是把每个知识点讲透',
   predictPrompt: '先猜一猜',
   reset: '再猜一次',
+  nav: {
+    structure: '模型结构',
+    models: '热门模型',
+    systems: '工程实现',
+    'post-training': '后训练',
+  },
+  shell: {
+    skip: '跳到正文',
+    homeLabel: 'Open LLM Notes 首页',
+    navLabel: '入口',
+    githubLabel: 'GitHub 仓库',
+    themeLabel: '切换深浅色',
+    langLabel: '切换到英文',
+    langText: 'EN',
+    knowledge: '知识目录',
+    tocLabel: '本页目录',
+    toTop: '回到顶部',
+    closeSidebar: '关闭知识目录',
+    expandSidebar: '展开知识目录',
+    collapseSidebar: '收起知识目录',
+    resizeLabel: '调整知识目录宽度',
+    resizeHint: '拖动调整宽度，双击恢复默认',
+    footerData: '模型数据来自 Hugging Face 上的公开配置文件。',
+    footerJoin: '在 GitHub 上参与',
+  },
 } as const;

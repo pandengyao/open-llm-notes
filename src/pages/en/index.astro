@@ -1,0 +1,84 @@
+---
+// English entry. The notes are Chinese today; this page explains the project to English readers and
+// collects the English articles as they are written. It is deliberately not a machine translation
+// of the Chinese home: the English edition is written page by page, under the same standards.
+import Base from '../../layouts/Base.astro';
+import Icon from '../../components/common/Icon.astro';
+import { getCollection } from 'astro:content';
+
+const base = import.meta.env.BASE_URL;
+const repo = 'https://github.com/pandengyao/open-llm-notes';
+const translated = (await getCollection('topics', (e: any) => e.id.startsWith('en/')))
+  .map((e: any) => ({ id: e.id.replace(/^en\//, ''), title: e.data.title }))
+  .sort((a, b) => a.id.localeCompare(b.id));
+
+const areas = [
+  { title: 'Model architecture', text: 'Tokenization, embeddings, attention, MoE, and the choices behind each model family.', href: `${base}structure/` },
+  { title: 'Inference systems', text: 'KV cache, scheduling, quantization, parallelism, speculative decoding.', href: `${base}systems/` },
+  { title: 'Post-training', text: 'Fine-tuning, alignment, distillation and reinforcement learning.', href: `${base}post-training/` },
+];
+---
+<Base title="English" description="Notes that explain how large language models actually work: architecture, inference systems and post-training." lang="en">
+  <main class="page en-home">
+    <header class="page-head">
+      <p class="eyebrow"><a href={`${base}en/`}>English edition</a></p>
+      <h1>Understand how large language models actually work</h1>
+      <p class="lead">One mechanism per page: what it does in a sentence, where it comes from, and what breaks without it. Architecture, inference systems and post-training, with the derivations and the sources.</p>
+    </header>
+
+    <section class="areas" aria-label="What the notes cover">
+      {areas.map((a) => (
+        <a class="area" href={a.href}>
+          <h2>{a.title}</h2>
+          <p>{a.text}</p>
+          <span class="go">Read in Chinese <Icon name="ArrowRight" size={13} /></span>
+        </a>
+      ))}
+    </section>
+
+    <section class="status" aria-labelledby="status-title">
+      <h2 id="status-title">The English edition is being written</h2>
+      <p>The full notes are in Chinese today. English pages are written one at a time as first-class articles — the same derivations, the same evidence, the same standards — not machine translations. They will be listed here as they are published.</p>
+      {translated.length > 0 ? (
+        <ul class="translated">
+          {translated.map((p) => <li><a href={`${base}en/${p.id}/`}>{p.title}</a></li>)}
+        </ul>
+      ) : (
+        <p class="soon">No English articles yet. The Chinese edition has the full set.</p>
+      )}
+      <p class="links">
+        <a href={base}>Read the Chinese edition</a>
+        <a href={`${repo}/blob/main/CONTRIBUTING.md`}>How to contribute</a>
+      </p>
+    </section>
+  </main>
+</Base>
+
+<style>
+  .en-home { max-width: 62rem; }
+  .page-head { margin-bottom: 3rem; }
+  .page-head .eyebrow a { color: var(--soft); }
+  .page-head .eyebrow a:hover { color: var(--brand); }
+
+  .areas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
+  .area { display: flex; flex-direction: column; gap: 0.5rem; min-width: 0; padding: 1.2rem 1.25rem 1.1rem; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--surface); }
+  .area:hover { border-color: var(--soft); }
+  .area h2 { margin: 0; font-size: 1.05rem; font-family: var(--font-display); color: var(--ink); }
+  .area p { margin: 0; font-size: 0.9rem; line-height: 1.7; color: var(--text); }
+  .area .go { margin-top: auto; display: inline-flex; align-items: center; gap: 0.3rem; padding-top: 0.6rem; font-size: 0.82rem; color: var(--brand); }
+
+  .status { margin-top: 3.5rem; padding: 1.6rem 1.75rem 1.4rem; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--wash); }
+  .status h2 { margin: 0 0 0.6rem; font-size: 1.15rem; font-family: var(--font-display); }
+  .status p { margin: 0 0 0.8rem; max-width: 44rem; font-size: 0.95rem; line-height: 1.8; color: var(--text); }
+  .status .soon { color: var(--soft); }
+  .translated { margin: 0 0 0.8rem; padding-left: 1.1rem; }
+  .translated a { color: var(--brand); }
+  .status .links { display: flex; flex-wrap: wrap; gap: 0.5rem 1.4rem; margin: 0; font-size: 0.9rem; }
+  .status .links a { color: var(--brand); font-weight: 550; }
+  .status .links a:hover { text-decoration: underline; text-underline-offset: 0.2em; }
+
+  @media (max-width: 46rem) {
+    .areas { grid-template-columns: minmax(0, 1fr); }
+    .status { padding: 1.25rem 1.25rem 1.1rem; }
+  }
+</style>
