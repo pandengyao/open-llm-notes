@@ -1,0 +1,39 @@
+name: Suggest a page or a section
+description: Propose a new component page or a section that is missing from an existing page.
+title: "[idea] "
+labels: ["idea"]
+body:
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What are you proposing?
+      options:
+        - A new component page
+        - A missing section in an existing page
+        - A missing interactive figure
+        - Something else
+    validations:
+      required: true
+  - type: input
+    id: subject
+    attributes:
+      label: Subject
+      description: The component or topic, and the existing page if this is about one.
+    validations:
+      required: true
+  - type: textarea
+    id: question
+    attributes:
+      label: The question the page should answer
+      description: Each page answers one question. State it the way a reader would ask it.
+    validations:
+      required: true
+  - type: textarea
+    id: sources
+    attributes:
+      label: What it can be based on
+      description: Official code, a config, a paper or a report. This decides whether the page can be written to the site's standard.
+  - type: markdown
+    attributes:
+      value: |
+        Before writing, read [CONTRIBUTING.md](https://github.com/pandengyao/open-llm-notes/blob/main/CONTRIBUTING.md) and [AGENTS.md](https://github.com/pandengyao/open-llm-notes/blob/main/AGENTS.md). A page is one MDX file plus one catalog entry; `scripts/check-content.mjs` lists anything missing.

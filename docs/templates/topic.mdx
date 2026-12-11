@@ -1,0 +1,64 @@
+---
+title: "Component name: the claim this page establishes"
+question: "The single question this page answers, in the reader's words."
+takeaway: "The one-sentence answer, revealed after reading. It must not repeat the essence sentence at the top of the page."
+prerequisites: []
+---
+
+{/* Template for a component page. Copy it to src/content/topics/zh/<id>.mdx and replace every value.
+    Not rendered by the site: .mdx files outside src/content are not part of the content collection.
+
+    Adding a page needs two data entries; scripts/check-content.mjs fails and names both if either is missing:
+      src/data/parts.ts   — the component itself: id, name, slot, question, relations
+      src/data/catalog.ts — which family it belongs to and where in that family
+    The `question` here and in parts.ts must be identical, word for word.
+
+    Everything in {/* … *\/} is a comment and does not render. Delete the comments when you are done.
+
+    First paragraph: start from a concrete fact, counterexample, number or observation, then pose the
+    question. No “this article introduces”, no definition first. Two or three sentences. */}
+
+import Predict from '../../../components/common/Predict.svelte';
+
+## First section: name the object, not a colloquial phrase
+
+{/* One idea per paragraph. Inline formula $x$, display formula $$…$$. Every number needs a source
+    in the text. Link to another page instead of re-explaining it:
+    <PartLink id="embedding" label="Embedding" /> */}
+
+A formula with its variables explained:
+
+$$
+\mathrm{score}(q, k) = \frac{q \cdot k}{\sqrt{d}}
+$$
+
+where $d$ is the head dimension, and $q$ and $k$ are the query and key vectors of one head.
+
+<Predict
+  client:visible={{ rootMargin: "400px" }}
+  prompt="A question with one defensible answer, answerable from what the section just explained."
+  options={['Wrong but plausible', 'Correct', 'Wrong but plausible', 'Wrong but plausible']}
+  answer={1}
+  explain="Why the answer is right, with the number or reasoning that settles it."
+/>
+
+## Interactive figure
+
+{/* Import a widget, wrap it in <Experiment> when the page has one, and give the reader a task.
+    /widgets/ in a running dev server lists every widget with its props and a copyable example. */}
+
+```mdx
+import GqaHeads from '../../../components/widgets/GqaHeads.svelte';
+import Experiment from '../../../components/common/Experiment.astro';
+
+<Experiment id="gqa-heads">
+  <GqaHeads client:visible={{ rootMargin: "400px" }} />
+</Experiment>
+```
+
+## Figures and tables
+
+{/* Figure captions go below the figure, table titles above the table, both outside the frame.
+    TkFigure ids are fig1–fig9 and read src/data/tokenizer-figures.json. */}
+
+{/* End with the takeaway in the frontmatter, not a summary paragraph. */}

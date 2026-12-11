@@ -1,0 +1,50 @@
+# Once a day, check Hugging Face for new models this site doesn't cover yet (scripts/check-new-models.py).
+# Results go into a single fixed issue (label new-models): the body is overwritten daily with the latest full list;
+# when a repo appears that wasn't there yesterday, a separate comment is posted, because comments notify repo watchers and body edits don't.
+name: Check new models
+
+on:
+  schedule:
+    - cron: '0 1 * * *'   # daily at 01:00 UTC (09:00 Beijing time)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: python3 -I scripts/check-new-models.py > report.txt
+      - run: python3 -I scripts/check-new-models.py --json > report.json
+      - name: Update issue
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          {
+            echo 'Updated automatically every day. After reading, check the open-weights scores on Artificial Analysis, then decide whether to add each model and whether it belongs on the featured list (measurement basis at the end of `src/data/models.ts`).'
+            echo
+            echo '```text'
+            cat report.txt
+            echo '```'
+            echo
+            echo '<!-- repos'
+            python3 -c "import json; d=json.load(open('report.json')); print('\n'.join(r['repo'] for k in ('new_version','new_model','newcomer') for r in d[k]))"
+            echo '-->'
+          } > body.md
+          gh label create new-models --color 0E8A16 --description 'New models to follow up on' --force
+          num=$(gh issue list --label new-models --state open --json number -q '.[0].number')
+          if [ -z "$num" ]; then
+            gh issue create --title 'New models to follow up on' --label new-models --body-file body.md
+            exit 0
+          fi
+          gh issue view "$num" --json body -q .body | sed -n '/<!-- repos/,/-->/p' | sed '1d;$d' | sort > old.txt
+          sed -n '/<!-- repos/,/-->/p' body.md | sed '1d;$d' | sort > new.txt
+          added=$(comm -13 old.txt new.txt)
+          gh issue edit "$num" --body-file body.md
+          if [ -n "$added" ]; then
+            printf 'Newly appeared:\n\n%s\n' "$(echo "$added" | sed 's/^/- /')" > comment.md
+            gh issue comment "$num" --body-file comment.md
+          fi

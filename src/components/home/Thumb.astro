@@ -1,0 +1,12 @@
+---
+// Component illustration; the drawing code lives in src/figures/parts.ts.
+// Pure SVG rendered at build time; no script is loaded.
+import { figure } from '../../figures/parts';
+interface Props { id: string; variant?: string; scale?: number }
+const { id, variant, scale = 1 } = Astro.props;
+---
+<span class="thumb" set:html={figure(id, variant, scale)} />
+<style>
+  .thumb { display: block; line-height: 0; }
+  .thumb :global(svg) { width: 100%; height: auto; display: block; overflow: visible; }
+</style>

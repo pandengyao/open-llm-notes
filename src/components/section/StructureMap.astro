@@ -1,0 +1,45 @@
+---
+import Icon from '../common/Icon.astro';
+---
+<nav class="map" aria-labelledby="map-title">
+  <header>
+    <h2 id="map-title">一个 token 经过哪些组件</h2>
+    <span>以使用 RoPE 的稠密解码器为例</span>
+  </header>
+  <div class="flow">
+    <a class="end" href="#input"><strong>输入</strong><span>分词与嵌入</span></a>
+    <Icon name="ArrowRight" size={16} />
+    <div class="block">
+      <span class="caption">Transformer 层 · 重复多次</span>
+      <div class="branches">
+        <a href="#attention"><strong>注意力</strong><span>汇集前文信息</span></a>
+        <Icon name="ArrowRight" size={14} />
+        <a href="#ffn"><strong>FFN</strong><span>逐位置变换</span></a>
+      </div>
+      <div class="details"><a href="#position">位置编码作用于 Q、K</a><a href="#norm">残差与归一化</a></div>
+    </div>
+    <Icon name="ArrowRight" size={16} />
+    <a class="end" href="#output"><strong>输出</strong><span>投影与采样</span></a>
+  </div>
+</nav>
+<style>
+  .map { margin: var(--space-6) 0 var(--space-4); padding: var(--space-4) clamp(1rem, 2vw, 2rem); background: var(--surface); border: 1px solid var(--rule); border-radius: var(--r-md); }
+  header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .25rem 1rem; }
+  h2 { margin: 0; font-size: 1.05rem; }
+  header span, .caption, .flow a span { font-size: .78rem; color: var(--soft); }
+  .flow { display: grid; grid-template-columns: minmax(4.5rem, 1fr) auto minmax(15rem, 2.3fr) auto minmax(4.5rem, 1fr); align-items: center; gap: clamp(.4rem, 1vw, 1rem); margin-top: 1rem; color: var(--soft); text-align: center; }
+  .end, .branches a { display: grid; padding: .45rem; border-radius: var(--r-sm); }
+  .end { border: 1px solid var(--line); background: var(--bg); }
+  strong { color: var(--ink); font-size: .92rem; }
+  .block { padding: .35rem .7rem .5rem; border: 1px solid var(--rule); border-radius: var(--r-sm); }
+  .caption { display: block; font-weight: 600; }
+  .branches { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; }
+  .details { display: flex; flex-wrap: wrap; gap: .25rem 1rem; justify-content: center; padding-top: .3rem; border-top: 1px dashed var(--line); font-size: .78rem; }
+  a:is(:hover, :focus-visible) { color: var(--brand); background: var(--brand-wash); }
+  a:hover strong { color: var(--brand); }
+  @media(max-width: 38rem) {
+    .flow { grid-template-columns: 1fr; gap: .25rem; }
+    .flow > :global(.icon) { justify-self: center; transform: rotate(90deg); }
+    .end { display: flex; gap: .65rem; align-items: baseline; justify-content: center; }
+  }
+</style>

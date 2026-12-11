@@ -1,0 +1,64 @@
+---
+import { partById } from '../../data/parts';
+import { experimentAnchor } from '../../data/experiments';
+import type { AtlasQuestion } from '../../data/questions';
+import { rich } from '../../lib/rich';
+
+interface Props { items: AtlasQuestion[]; compact?: boolean }
+const { items, compact = false } = Astro.props;
+const base = import.meta.env.BASE_URL;
+---
+<ul class:list={['questions', { compact }]}>
+  {items.map((item) => {
+    const topic = partById[item.topic];
+    const href = `${base}${topic.id}/`;
+    return (
+      <li>
+        <details id={`question-${topic.id}`} data-atlas-question data-instant>
+          <summary>
+            <span class="topic" set:html={rich(topic.name)} />
+            <span class="question" set:html={rich(item.question)} />
+          </summary>
+          <div class="answer">
+            <p set:html={rich(item.answer)} />
+            {item.context && <p class="context" set:html={rich(item.context)} />}
+            <div class="answer-links">
+              <a href={href} aria-label={`读完整讲解：${topic.name}`}>读完整讲解</a>
+              {item.experiment && <a href={`${href}#${experimentAnchor(item.experiment)}`} aria-label={`做实验：${topic.name}`}>做实验</a>}
+            </div>
+          </div>
+        </details>
+      </li>
+    );
+  })}
+</ul>
+
+<script>
+  const revealQuestion = () => {
+    const question = document.getElementById(location.hash.slice(1));
+    if (question instanceof HTMLDetailsElement && question.hasAttribute('data-atlas-question')) question.open = true;
+  };
+  addEventListener('hashchange', revealQuestion);
+  revealQuestion();
+</script>
+
+<style>
+  .questions { margin: 0; padding: 0; list-style: none; }
+  .questions li { border-top: 1px solid var(--line); }
+  .questions li:last-child { border-bottom: 1px solid var(--line); }
+  details { min-width: 0; }
+  summary { position: relative; display: grid; gap: 0.14rem; list-style: none; padding: 0.8rem 2rem 0.85rem 0; cursor: pointer; }
+  summary::-webkit-details-marker { display: none; }
+  details[data-atlas-question] > summary::before { position: absolute; inset-inline-end: 0.45rem; top: calc(50% - 0.2rem); margin: 0; width: 0.4rem; height: 0.4rem; color: var(--soft); }
+  .topic { font-size: 0.78rem; font-weight: 600; color: var(--soft); }
+  .question { font-family: var(--font-serif); font-size: 1.08rem; line-height: 1.6; color: var(--ink); text-wrap: pretty; }
+  summary:hover .question, details[open] summary .question { color: var(--brand); }
+  .answer { margin: 0 0 var(--space-4); padding-inline-start: var(--space-3); border-inline-start: 2px solid var(--brand-line); }
+  .answer p { margin: 0 0 var(--space-2); color: var(--text); line-height: 1.7; }
+  .answer .context { font-size: 0.88rem; color: var(--soft); }
+  .answer-links { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); }
+  .answer-links a { font-size: 0.87rem; color: var(--brand); text-decoration: underline; text-decoration-color: var(--brand-line); text-underline-offset: 0.24em; }
+  .answer-links a:hover { text-decoration-color: var(--brand); }
+  .compact .question { font-size: 1rem; }
+  .compact .answer p { font-size: 0.92rem; }
+</style>

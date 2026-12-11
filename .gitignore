@@ -1,0 +1,15 @@
+node_modules/
+dist/
+.astro/
+.DS_Store
+# 数据导出脚本的虚拟环境和模型缓存
+scripts/.venv/
+scripts/.cache/
+.claude/settings.local.json
+
+# 多轮优化的工作文件（计划、发现、进度），不进 git
+.planning/
+
+# Python 运行脚本时生成的缓存
+__pycache__/
+*.pyc

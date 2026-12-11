@@ -1,0 +1,80 @@
+---
+title: 为什么要除以 √d
+question: Attention 算分数时要除以 √d。去掉它会怎样？为什么偏偏是 √d，而不是 d？
+takeaway: 点积是 d 项相加，在初始化时分量独立的假设下，方差随维度线性增长。不缩放时，维度一大，softmax 更容易一开局就几乎只选一个词，梯度很小，妨碍训练；除以 √d 让这时分数的方差回到 1，和维度无关。除以 d 开局时权重几乎平均，softmax 不会饱和；训练时模型仍可以通过改变 q、k 的方向和相关性学出选择性，不一定要把向量范数变大。
+---
+import Experiment from '../../../components/common/Experiment.astro';
+import SoftmaxScaling from '../../../components/widgets/SoftmaxScaling.svelte';
+import Predict from '../../../components/common/Predict.svelte';
+
+当前词的 $q$ 和前文每个词（包括它自己）的 $k$ 做点积，softmax 把这些分数变成加起来等于 1 的权重。送进 softmax 之前，分数先除以 $\sqrt{d}$，$d$ 是一个头里 $q$、$k$ 的维度。这一步在防什么？
+
+<Predict
+  client:visible={{ rootMargin: "400px" }}
+  prompt="在下面的示例 A 里，不做缩放，把维度 d 从 4 调到 128，softmax 的输出会怎么变？"
+  options={["几乎不变", "权重变得更平均", "权重几乎全给一个词"]}
+  answer={2}
+  explain="维度越大，点积的数值越大，分数之间的差距也越大。softmax 对差距非常敏感：差距一大，最高分就拿走几乎全部权重。"
+/>
+
+## 亲手把它弄坏
+
+下面是“小说”对前文 8 个 token 的注意力（最后一个是它自己）。保持“不缩放”，把维度往右拖，看柱子和下面两个读数怎么变。
+
+<Experiment id="attention-scaling">
+  <SoftmaxScaling client:visible={{ rootMargin: "400px" }} />
+</Experiment>
+
+以示例 A 为例：维度到 64，最大的权重就超过 95%；到 128，接近 99%。常见模型每个头的维度是 64 到 256，也有更大的，比如 DeepSeek-V4 是 512。
+
+第二个读数是权重对分数的敏感度：某个词的分数变一点，它自己的权重能跟着变多少。某个词的权重正好是 50% 时最大，记作 100%；定义是 $\max p(1-p)$ 除以上限 0.25（八个词完全平分时是 43.75%；它是均匀分布时的取值，不是下界）。它不是完整的训练梯度，但能说明 softmax 饱和到了什么程度：训练靠梯度调分数，梯度从权重传回分数时要经过 softmax，softmax 越饱和，传回去的梯度越小。d=4 时它接近上限，到 128 只剩上限的 4% 左右：权重几乎被一个词占满，分数稍微调一调，权重基本不动。
+
+这个数不用到 100%。除以 $\sqrt{d}$ 时，示例 A 一直停在 87% 左右；要担心的是掉到个位数，本演示把 10% 以下算作饱和。d 很小时缩不缩放差别不大，问题出在 d 大的时候。
+
+再切到“除以 $\sqrt{d}$”，重新拖一遍：示例里的权重完全不变，因为示例的分数正好按 $\sqrt{d}$ 变大。真实的点积是不是这样？点“随机向量”，用真的随机向量算点积。单看一组，维度变大时权重可能变尖，也可能变平；看图下方那一行 200 组的统计，不缩放时饱和的组数随维度上升，除以 $\sqrt{d}$ 后基本没有。下一节说明为什么。最后试试“除以 d”：权重开局几乎平均，softmax 没有饱和，只是开局什么都分不出。
+
+## 为什么正好是 √d
+
+写成公式，每个词的权重是：
+
+$$
+\text{weights} = \mathrm{softmax}\left(\frac{q \cdot k_1}{\sqrt{d}}, \dots, \frac{q \cdot k_n}{\sqrt{d}}\right)
+$$
+
+为了估计数量级，先假设 $q$ 和 $k$ 的每个分量都独立，均值为 0，方差为 1。训练好的模型不会严格满足这个假设，但分数的大小随维度怎么增长，用它就能看清。点积是 $d$ 项相加：
+
+$$
+q \cdot k = \sum_{i=1}^{d} q_i k_i
+$$
+
+$q_i$、$k_i$ 互相独立，均值都是 0，所以每一项 $q_i k_i$ 的方差是 $E[q_i^2]\,E[k_i^2] = 1$。$d$ 个独立的项加起来，方差就是 $d$，标准差是 $\sqrt{d}$。所以维度从 64 变成 1024，分数的典型大小从 8 左右变成 32 左右。
+
+除以 $\sqrt{d}$ 之后，方差回到 1，和维度无关。要紧的不是 1 这个数，而是它不随 $d$ 变：差一个常数倍，模型可以学进 $q$、$k$ 的大小里。除以 $d$ 则过了头：方差变成 $1/d$，维度越大，分数越挤在 0 附近。
+
+这个推导只管初始化，那时 $q$、$k$ 互不相关。训练以后 $q$、$k$ 会对齐，点积可能按 $d$ 增长，所以 μP（Yang 等，2022）在把小模型的超参数搬到大模型时改成了除以 $d$。不缩放的麻烦是开局就塌，模型来不及把 $q$、$k$ 学小；除以 $d$ 开局偏平，softmax 不会饱和；不过传到 $q$、$k$ 的梯度会随 $d$ 变小，μP 同时调整了学习率和初始化来补偿。
+
+### 用代码算一行权重
+
+把当前 token 的查询向量传给 `scaledWeights`，`keys` 只包含它可以看的位置。先缩放每个点积，再从所有分数里减去同一个最大值，避免指数上溢。减去共同的常数会让分子分母乘同一个因子，所以权重保持不变。
+
+```js
+function scaledWeights(query, keys) {
+  const scale = Math.sqrt(query.length);
+  const scores = keys.map((key) =>
+    query.reduce((sum, q, i) => sum + q * key[i], 0) / scale
+  );
+
+  const max = scores.reduce((largest, score) => Math.max(largest, score), -Infinity);
+  const weights = scores.map((score) => Math.exp(score - max));
+  const total = weights.reduce((sum, weight) => sum + weight, 0);
+  return weights.map((weight) => weight / total);
+}
+
+scaledWeights([1, 0], [[1, 0], [0, 1]]); // 约 [0.670, 0.330]
+```
+
+## 换一个情境想想
+
+如果先把 $q$ 和 $k$ 都归一化成长度为 1 的向量，点积就变成了两者夹角的余弦，范围固定在 −1 到 1 之间，和维度无关。这时再除以 $\sqrt{d}$ 反而会把分数压得太小，所以要换成乘一个可以学习的缩放系数。
+
+Qwen3 这类模型用的 QK-Norm 不一样：它对每个头的 $q$、$k$ 做 RMSNorm，把每个分量的均方根调到 1，乘逐维权重之前长度约为 $\sqrt{d}$（忽略数值稳定项），不是 1（之后还会乘一组逐维的权重）。RMSNorm 只控制尺度，不保证分量独立、均值为 0，但量级和上一节的估计一致，Qwen3 的实现也仍然除以 $\sqrt{d}$。

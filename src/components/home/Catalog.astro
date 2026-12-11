@@ -1,0 +1,104 @@
+---
+// Component catalog: fixed column count (6 on the home page, 4 on pages with a sidebar). Each family spans as many columns as it has components,
+// sitting beside other families when there is room; long families (attention) take several rows of their own, split into subsections, each with a thin rule and its name above it.
+// Shared by the home page, section pages and model pages.
+import PartCard from './PartCard.astro';
+import Icon from '../common/Icon.astro';
+import { segmentsOf, type Family } from '../../data/catalog';
+
+export interface CatalogGroup {
+  id: string;
+  title: string;
+  icon?: string;
+  question?: string;
+  items: { id: string; note?: string; variant?: string; label?: string }[];
+  generic?: boolean; // On model pages: cards without a model-specific note are labeled “通用问题” (general question)
+  sub?: Family['sub'];
+}
+interface Props { groups: CatalogGroup[]; ready: string[]; cols?: number; headingLevel?: 'h2' | 'h3' | 'h4'; markGeneric?: boolean; long?: boolean }
+const { groups, ready, cols = 6, headingLevel = 'h3', markGeneric = false, long = false } = Astro.props;
+const H = headingLevel;
+
+// Simulate the CSS placement: the last block in each row extends its span to the end of the row, so every row's right edge lines up.
+// Thanks to subgrid, cards still start from the block's first column; only the title rule and description extend.
+function extend(spans: number[], cols: number) {
+  let col = 0;
+  return spans.map((sp, i) => {
+    if (col + sp > cols) col = 0;
+    const start = col; col += sp;
+    const next = spans[i + 1];
+    const last = next === undefined || col === cols || col + next > cols;
+    if (col === cols) col = 0;
+    return last ? cols - start : sp;
+  });
+}
+const famSpans = extend(groups.map((g) => Math.min(cols, g.items.length)), cols);
+// Which row each family lands in: families in the same row share the title, description and card grid rows, which is what aligns their titles and card tops.
+// Grid rows per family: title 1 + description 1 + each subsection (subsection title 1 + card rows)
+const famRow: number[] = [];
+{
+  let col = 0, row = 0;
+  famSpans.forEach((sp) => {
+    if (col + sp > cols) { col = 0; row++; }
+    famRow.push(row);
+    col += sp;
+    if (col >= cols) { col = 0; row++; }
+  });
+}
+
+const segments = (g: CatalogGroup) => segmentsOf(g.id, g.items, g.sub);
+---
+<div class="catalog" style={`--cols: ${cols}`} data-cols={cols}>
+  {[...new Set(famRow)].map((r) => (
+  <div class="crow">
+  {groups.map((g, gi) => famRow[gi] !== r ? null : (() => {
+    const segs = segments(g);
+    const segSpans = segs.length > 1 ? extend(segs.map((x) => Math.min(famSpans[gi], x.items.length)), famSpans[gi]) : [famSpans[gi]];
+    return (
+    <section class="fam" id={g.id} style={`--span: ${famSpans[gi]}`} aria-labelledby={`fam-${g.id}`}>
+      <header class="fam-head">
+        <H id={`fam-${g.id}`} class="fam-title">{g.icon && <Icon name={g.icon} size={15} />}{g.title}</H>
+        {g.question && <p class="fam-q">{g.question}</p>}
+      </header>
+      <div class="body">
+      {segs.map((s, si) => (
+        <div class:list={['seg', { labelled: !!s.label }]} style={`--span: ${segSpans[si]}`}>
+          {s.label && <p class="seg-label">{s.label}</p>}
+          {s.items.map((it) => <PartCard id={it.id} ready={ready.includes(it.id)} note={it.note} variant={it.variant} generic={markGeneric && !it.note} label={it.label} long={long} small={cols >= 6} />)}
+        </div>
+      ))}
+      </div>
+    </section>
+  );})())}
+  </div>
+  ))}
+</div>
+<style>
+  .catalog { display: flex; flex-direction: column; gap: 2.5rem; container-type: inline-size; }
+  /* One visual row: families in the same row share three row tracks (title / description / cards), aligned with subgrid.
+     When some descriptions take one line and others two, the cards below still start at the same height, and cards in a row are the same height */
+  .crow { display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); grid-template-rows: auto auto 1fr; column-gap: 0.9rem; }
+  .fam { grid-column: span var(--span); grid-row: 1 / span 3; display: grid; grid-template-columns: subgrid; grid-template-rows: subgrid; min-width: 0; }
+  .fam-head { grid-column: 1 / -1; grid-row: 1 / span 2; display: grid; grid-template-rows: subgrid; padding-top: 0.85rem; border-top: 1px solid var(--rule); }
+  .fam-title { display: flex; align-items: center; gap: 0.45rem; margin: 0; font-size: 1rem; font-weight: 650; color: var(--ink); }
+  .fam-title :global(.icon) { color: var(--soft); }
+  .fam-q { margin: 0.3rem 0 0.85rem; font-size: 0.82rem; line-height: 1.6; color: var(--soft); max-width: 36rem; text-wrap: balance; }
+  /* Card area: all of a family's subsections go in the third row track; a family with many subsections and cards (attention) takes a whole row */
+  .body { grid-column: 1 / -1; grid-row: 3; display: grid; grid-template-columns: subgrid; grid-auto-rows: 1fr; row-gap: 0.85rem; align-content: stretch; }
+  .seg { grid-column: span var(--span); display: grid; grid-template-columns: subgrid; grid-template-rows: 1fr; row-gap: 0.85rem; align-content: stretch; min-width: 0; }
+  .seg.labelled { grid-template-rows: auto 1fr; }
+  .seg-label { grid-column: 1 / -1; margin: 0.35rem 0 -0.2rem; padding-top: 0.4rem; border-top: 1px solid var(--line); font-size: 0.76rem; font-weight: 600; color: var(--soft); }
+  @container (max-width: 64rem) {
+    .catalog[data-cols="6"] .crow { display: flex; flex-direction: column; gap: var(--space-8); }
+    .catalog[data-cols="6"] .fam, .catalog[data-cols="6"] .body { display: block; }
+    .catalog[data-cols="6"] .seg { grid-template-columns: repeat(auto-fill, minmax(min(10rem, 100%), 1fr)); column-gap: 0.85rem; }
+    .catalog[data-cols="6"] .seg + .seg { margin-top: var(--space-3); }
+  }
+  @container (max-width: 44rem) {
+    .catalog[data-cols="6"] .seg { grid-template-columns: repeat(auto-fill, minmax(min(8.5rem, 100%), 1fr)); }
+    .crow { display: flex; flex-direction: column; gap: var(--space-8); }
+    .fam, .body { display: block; }
+    .seg { grid-template-columns: repeat(auto-fill, minmax(min(9rem, 100%), 1fr)); column-gap: 0.85rem; }
+    .seg + .seg { margin-top: var(--space-3); }
+  }
+</style>

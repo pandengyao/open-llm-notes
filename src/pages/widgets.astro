@@ -1,0 +1,157 @@
+---
+// Widget gallery: every interactive figure under src/components/widgets/, with its default state,
+// its props and a copyable example.
+//
+// The list is generated at build time from the directory and from the articles that use each
+// component (see src/lib/widgets.ts), so it cannot go stale. Each card renders the component once,
+// server-side: a client directive cannot be attached to a component reached through a variable, so
+// the cards show the default state and do not accept input. The interactive version is on the
+// article page, which the card links to.
+import Base from '../layouts/Base.astro';
+import { buildWidgets, type WidgetSource } from '../lib/widgets';
+import type { AstroComponentFactory } from 'astro/runtime/server/index.js';
+
+// Sources come from the bundle: every widget, every article. Adding or removing a file changes the
+// gallery without edits here.
+const widgetSources = import.meta.glob('../components/widgets/**/*.svelte', { eager: true, query: '?raw', import: 'default' }) as Record<string, string>;
+const articleSources = import.meta.glob('../content/topics/zh/*.mdx', { eager: true, query: '?raw', import: 'default' }) as Record<string, string>;
+const components = import.meta.glob('../components/widgets/**/*.svelte', { eager: true }) as Record<string, { default: AstroComponentFactory }>;
+
+const widgets = buildWidgets(
+  Object.entries(widgetSources).map(([file, source]) => {
+    const name = file.split('/').pop()!.replace('.svelte', '');
+    return {
+      name,
+      file: file.replace('../', 'src/'),
+      modulePath: file.replace(/^\.\.\/components\/widgets\//, '../../../components/widgets/'),
+      source,
+    } satisfies WidgetSource;
+  }),
+  Object.entries(articleSources).map(([file, source]) => ({ id: file.split('/').pop()!.replace('.mdx', ''), source })),
+).map((w) => ({ ...w, Component: components[`../components/widgets/${w.file.replace('src/components/widgets/', '')}`]?.default }));
+
+const base = import.meta.env.BASE_URL;
+const withSites = widgets.filter((w) => w.sites.length > 0).length;
+const unused = widgets.filter((w) => w.sites.length === 0);
+---
+<Base title="交互组件" description="站里每个交互组件的默认状态、参数和一段可复制的 MDX 用法。">
+  <main class="page">
+    <header class="page-head">
+      <nav class="eyebrow" aria-label="位置"><a href={base}>首页</a><span class="sep" aria-hidden="true">/</span><span>交互组件</span></nav>
+      <h1>交互组件</h1>
+      <p class="lead">站里每个交互组件，按默认状态渲染。卡片里的图是构建时渲染出来的，不能拖动或点击；能操作的效果在文章页，卡片下面有链接。参数和示例从组件源码、以及用到它的文章里读出来，复制进文章替换文字即可。</p>
+      <p class="meta">{widgets.length} 个组件 · {withSites} 个已被文章使用 · 构建时从 <code>src/components/widgets/</code> 生成</p>
+    </header>
+
+    {unused.length > 0 && (
+      <p class="aside-note">还有 {unused.length} 个组件没有文章用到：{unused.map((w, i) => <>{i > 0 && '、'}<a href={`#${w.name.toLowerCase()}`}>{w.name}</a></>)}。</p>
+    )}
+
+    <nav class="index" aria-label="跳到某个组件">
+      {widgets.map((w) => <a href={`#${w.name.toLowerCase()}`}>{w.name}</a>)}
+    </nav>
+
+    <ul class="gallery">
+      {widgets.map((w) => (
+        <li id={w.name.toLowerCase()} class="card">
+          <div class="card-head">
+            <h2>{w.name}</h2>
+            <code class="path">{w.file}</code>
+          </div>
+          {w.description && <p class="desc"><span class="desc-label">源码注释</span>{w.description}</p>}
+          {w.sites.length > 0 && (
+            <p class="sites">
+              用在：{w.sites.map((s, i) => (<>{i > 0 && '、'}<a href={`${base}${s.page}/`}>{s.title}</a>{s.section && <span>（{s.section}）</span>}</>))}
+            </p>
+          )}
+
+          <div class="stage">
+            {w.Component ? <w.Component /> : <p class="missing">组件加载失败。</p>}
+          </div>
+
+          {w.props && w.props.length > 0 && (
+            <table class="props">
+              <thead><tr><th>参数</th><th>类型</th><th>必填</th><th>说明</th></tr></thead>
+              <tbody>
+                {w.props.map((p) => (
+                  <tr>
+                    <td><code>{p.name}</code></td>
+                    <td><code>{p.type}</code></td>
+                    <td>{p.optional ? '否' : '是'}</td>
+                    <td>{p.doc}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+
+          {w.snippet ? (
+            <div class="snippet">
+              <button type="button" class="copy" data-copy={`${w.name}-code`} aria-label={`复制 ${w.name} 的示例`}>复制</button>
+              <pre id={`${w.name}-code`}><code>{w.snippet}</code></pre>
+            </div>
+          ) : (
+            <p class="snippet-note">{w.snippetNote}</p>
+          )}
+        </li>
+      ))}
+    </ul>
+  </main>
+</Base>
+
+<script>
+  // Copy button: writes the snippet to the clipboard and confirms in place for a moment.
+  document.querySelectorAll<HTMLButtonElement>('.copy').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const code = document.getElementById(btn.dataset.copy ?? '')?.textContent ?? '';
+      try {
+        await navigator.clipboard.writeText(code);
+        btn.textContent = '已复制';
+      } catch {
+        btn.textContent = '复制失败';
+      }
+      setTimeout(() => { btn.textContent = '复制'; }, 1400);
+    });
+  });
+</script>
+
+<style>
+  .page { max-width: 60rem; min-width: 0; }
+  .meta { font-size: 0.86rem; color: var(--soft); }
+  .aside-note { margin: 0 0 1.5rem; font-size: 0.88rem; color: var(--soft); }
+  .aside-note a { color: var(--brand); }
+  .index { display: flex; flex-wrap: wrap; gap: 0.3rem 0.9rem; margin: 0 0 2.5rem; padding: 0.9rem 0; border-block: 1px solid var(--line); font-size: 0.84rem; }
+  .index a { color: var(--text); }
+
+  /* minmax(0, 1fr): grid items default to min-width: auto, so a wide figure would stretch the column */
+  .gallery { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 2.5rem; }
+  .card { min-width: 0; padding-top: 0.4rem; scroll-margin-top: calc(var(--header) + 1rem); }
+  .card-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0.6rem 1rem; min-width: 0; }
+  .card-head h2 { margin: 0; font-size: 1.15rem; }
+  /* the file path is long: let it wrap rather than stretch the card */
+  .path { min-width: 0; font-size: 0.78rem; color: var(--soft); overflow-wrap: anywhere; }
+  .desc { margin: 0.5rem 0 0; font-size: 0.9rem; color: var(--text); line-height: 1.7; }
+  .desc-label { display: inline-block; margin-right: 0.45rem; padding: 0.05rem 0.4rem; border-radius: 999px; background: var(--wash); color: var(--soft); font-size: 0.72rem; }
+  .sites { margin: 0.4rem 0 0; font-size: 0.84rem; color: var(--soft); }
+  .sites a { color: var(--brand); }
+
+  .stage { margin: 0.9rem 0 0; padding: var(--figure-pad, 1.25rem); border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--surface); overflow-x: auto; max-width: 100%; }
+
+  .props { width: 100%; margin: 0.9rem 0 0; border-collapse: collapse; font-size: 0.84rem; }
+  .props th { padding: 0 0.8rem 0.4rem 0; text-align: left; font-weight: 600; color: var(--ink); border-bottom: 1px solid var(--rule); }
+  .props td { padding: 0.45rem 0.8rem 0.45rem 0; border-bottom: 1px solid var(--line); vertical-align: top; color: var(--text); }
+  .props td:first-child { color: var(--ink); font-weight: 550; }
+
+  .snippet { position: relative; margin-top: 0.9rem; }
+  .snippet-note { margin: 0.9rem 0 0; font-size: 0.84rem; color: var(--soft); }
+  .snippet pre { margin: 0; padding: 0.9rem 1rem; overflow-x: auto; border: 1px solid var(--code-line); border-radius: var(--r-md); background: var(--code-bg); color: var(--code-text); font-family: var(--font-code); font-size: 0.82rem; line-height: 1.7; }
+  .copy { position: absolute; top: 0.5rem; right: 0.5rem; padding: 0.22rem 0.6rem; border: 1px solid var(--code-line); border-radius: 999px; background: color-mix(in srgb, var(--surface) 80%, transparent); color: var(--code-text); font: 600 0.76rem var(--font-ui); cursor: pointer; }
+  .copy:hover { border-color: var(--soft); }
+  @media (max-width: 46rem) {
+    .props thead { display: none; }
+    .props tr { display: grid; grid-template-columns: 1fr auto; gap: 0 0.6rem; padding: 0.5rem 0; border-bottom: 1px solid var(--line); }
+    .props td { border: 0; padding: 0; }
+    .props td:nth-child(2), .props td:nth-child(3) { grid-column: 2; text-align: right; }
+    .props td:nth-child(4) { grid-column: 1 / -1; color: var(--soft); }
+  }
+</style>

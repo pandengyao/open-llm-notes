@@ -1,0 +1,25 @@
+---
+import { topicEvidence } from '../../data/topic-evidence';
+const { id } = Astro.props as { id: string };
+const items = topicEvidence[id];
+---
+{items && <details class="evidence" id="evidence">
+  <summary>来源与适用条件</summary>
+  <ul>
+    {items.map((item) => <li>
+      <span class="type">{item.type}</span>
+      <div><p>{item.claim}</p>{item.link && <a href={item.link.url}>{item.link.title}</a>}</div>
+    </li>)}
+  </ul>
+</details>}
+<style>
+  .evidence { margin-block: var(--space-8); border-block: 1px solid var(--line); padding-block: var(--space-3); }
+  summary { color: var(--brand); cursor: pointer; font-weight: 650; }
+  ul { list-style: none; margin: var(--space-3) 0 0; padding: 0; }
+  li { display: grid; grid-template-columns: 6rem minmax(0, 1fr); gap: var(--space-2); align-items: baseline; padding-block: var(--space-2); }
+  li + li { border-top: 1px solid var(--line); }
+  .type { color: var(--soft); font-size: 0.86rem; }
+  p { margin: 0 0 var(--space-1); color: var(--text); line-height: 1.65; }
+  a { color: var(--brand); font-size: 0.88rem; }
+  @media (max-width: 32rem) { li { grid-template-columns: 1fr; } }
+</style>

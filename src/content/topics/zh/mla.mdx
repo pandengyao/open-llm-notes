@@ -1,0 +1,118 @@
+---
+title: MLA
+question: DeepSeek-V3 每层只给每个 token 存 576 个数，128 个头的 K、V 从哪里来？
+takeaway: MLA 解决的是 KV cache 太大：DeepSeek-V3 若用 128 头的 MHA，每层每个 token 要存 32,768 个数。它只存一个 512 维的压缩向量，各头的 K、V 都由它乘一个展开矩阵得到；生成时利用矩阵乘法的结合律，把“展开 K”并进 q 那一侧、“展开 V”并进输出那一侧，直接拿压缩向量打分和取回，不用真的重建 128 个头的 K、V。RoPE 的旋转夹在 q 和展开矩阵中间，会让这一步合并失效，所以位置信息另走一条 64 维、所有头共用的 key。代价是每步的乘加比 MHA 多几倍，换来要读的缓存少到约 1/57。
+---
+import Experiment from '../../../components/common/Experiment.astro';
+import MlaCost from '../../../components/widgets/MlaCost.svelte';
+import Predict from '../../../components/common/Predict.svelte';
+import PartLink from '../../../components/common/PartLink.astro';
+
+<PartLink id="kv-cache" label="KV cache 那一页" />讲过：生成每个新词，都要把前文每个 token 在每一层的 $k$、$v$ 从显存读一遍。DeepSeek-V3 每层 128 个头，按普通的多头注意力（<PartLink id="mha" label="MHA" />）、每头 $k$、$v$ 各 128 维算，每层每个 token 要存 32,768 个数，61 层、一条 128K 的序列就是 488 GiB。
+
+DeepSeek-V3 实际每层每个 token 只存 576 个数，128K 时约 8.58 GiB（BF16，一条序列）。<PartLink id="gqa" /> 的办法是让几个头共用一组 K、V；MLA（Multi-head Latent Attention，多头潜在注意力）走的是另一条路：每个头仍有自己的 K、V，但它们都不存，存的是一个能把它们算出来的小向量。
+
+<Predict
+  client:visible={{ rootMargin: "400px" }}
+  prompt="只存一个 512 维的压缩向量，用到时再乘一个矩阵把 128 个头的 K、V 展开出来。生成一个新词时，代价主要多在哪？"
+  options={["几乎没有代价，乘一个矩阵很快", "每一步都要把前文每个 token 都展开一遍，计算随前文长度增长", "缓存会比 MHA 还大"]}
+  answer={1}
+  explain="生成每个新词都要和前文全部 token 打分。如果先展开再算，前文有 t 个 token，每一步就要把这 t 个压缩向量各乘一次展开矩阵：DeepSeek-V3 一层里每个 token 约 1,682 万次乘加，128K 时一层一步要两万亿次。下面的图里可以拖一拖。MLA 靠下一节的“吸收”把这笔账免掉了。"
+/>
+
+## 亲手把它弄坏
+
+最直接的省法是低秩压缩：每个 token 的隐藏向量 $h_t$（7168 维）先乘一个矩阵压成 $c_t$（512 维），只存 $c_t$；用到时，每个头 $i$ 用自己的矩阵把它展开成 $k_{t,i} = W^{UK}_i c_t$、$v_{t,i} = W^{UV}_i c_t$。缓存确实小了，可每生成一步都要把前文全部重新展开。
+
+下面固定 DeepSeek-V3 的维度，三行是三种做法。拖动前文长度，看左边的缓存和右边“生成一步”的计算各怎么变。
+
+<Experiment id="mla-cost">
+  <MlaCost client:visible={{ rootMargin: "400px" }} />
+</Experiment>
+
+“只存压缩向量”那一行的缓存和 MLA 一样小，计算却随前文长度直线上涨：前文 128K 时，一层生成一步要约 2.2 万亿次乘加，是吸收以后的约 120 倍。这条路用计算换显存，换得很亏。MLA 没有改存什么，改的是怎么算。
+
+## 它改了哪一处
+
+DeepSeek-V2 论文（DeepSeek-AI 2024，arXiv 2405.04434，§2.1.2）把压缩写成三条式子，$W^{DKV}$ 压缩，$W^{UK}$、$W^{UV}$ 展开：
+
+$$
+c_t = W^{DKV} h_t,\qquad k_{t,i} = W^{UK}_i\, c_t,\qquad v_{t,i} = W^{UV}_i\, c_t
+$$
+
+K、V 共用同一个 $c_t$，所以叫联合压缩。关键在打分和取回两处都能换个顺序算。第 $i$ 个头给前文第 $j$ 个 token 打分：
+
+$$
+q_{t,i}^{\top} k_{j,i} = q_{t,i}^{\top} W^{UK}_i c_j = \big(W^{UK\top}_i q_{t,i}\big)^{\top} c_j
+$$
+
+括号里只和当前词有关：每一步先把 128 维的 $q_{t,i}$ 乘成一个 512 维的向量，只算一次，再直接和前文每个 $c_j$ 做点积。取回也一样，加权和可以先在压缩向量上做：
+
+$$
+o_{t,i} = \sum_j p_{ij}\, W^{UV}_i c_j = W^{UV}_i \Big(\sum_j p_{ij}\, c_j\Big)
+$$
+
+这就是论文说的“$W^{UK}$ 可以吸收进 q 的投影，$W^{UV}$ 可以吸收进输出投影”（§2.1.2、附录 C）。数学上和先展开再算完全相同，浮点上因为乘法顺序不同会有极小差别。DeepSeek-V3 官方推理代码（`inference/model.py` 的 `MLA`）就是这么写的：缓存里只有 512 维的 `kv_cache` 和 64 维的 `pe_cache`，`q_nope` 先乘 `wkv_b` 里 K 的那一块，再和 `kv_cache` 打分。
+
+所以图里 MLA 那一行只多出两次和长度无关的小矩阵乘。生成时 128 个头都对着同一个 576 维的 key、512 维的 value 打分和取回，计算形状和 <PartLink id="mqa" /> 一样（<PartLink id="gqa" label="GQA 页" />最后讨论过）；区别是共用的那份宽得多，每个头再用自己的矩阵从中读出不同的部分。
+
+### 为什么位置要单独走一条
+
+DeepSeek 想用 <PartLink id="rope" />。如果直接把 RoPE 加在展开出来的 $k_{j,i}$ 上，打分变成
+
+$$
+q_{t,i}^{\top} R_t^{\top} R_j W^{UK}_i c_j = q_{t,i}^{\top} R_{j-t}\, W^{UK}_i c_j
+$$
+
+$R_{j-t}$ 是按相对距离转的旋转矩阵，夹在 $q$ 和 $W^{UK}_i$ 中间，对前文每个 $j$ 都不一样。矩阵乘法不能交换顺序，$W^{UK}_i$ 没法再提前并进 $q$，只能对每个前文 token 重新展开，又回到上一节坏掉的那一行（论文 §2.1.3）。
+
+论文的办法叫解耦 RoPE（decoupled RoPE）：位置单独走一条小路。每个头另算一段 64 维的 $q^R_{t,i}$，所有头共用一段 64 维的 $k^R_t$，它直接从 $h_t$ 投影、旋转以后存进缓存，不经过压缩向量。打分是两部分相加：
+
+$$
+q_{t,i}^{\top} k_{j,i} = \underbrace{\big(W^{UK\top}_i q^C_{t,i}\big)^{\top} c_j}_{\text{内容，可以吸收}} + \underbrace{{q^R_{t,i}}^{\top} k^R_j}_{\text{位置，带 RoPE}}
+$$
+
+再除以 $\sqrt{128 + 64}$。这就是 576 = 512 + 64 的来历：512 维的 $c_j$ 同时管 K、V 的内容，64 维的 $k^R_j$ 只管位置，各头共用。
+
+<details class="aside">
+<summary>不带位置编码的 MLA：两种情况别混在一起</summary>
+
+有的模型的 MLA 层不加位置编码，词序交给别的层（例如 <PartLink id="kda" />）。这里有两个独立的条件：要不要旋转，有没有那条额外的 key。Kimi K3.1 Pro 的 config 写着 `mla_use_nope = true`，`qk_rope_head_dim` 仍是 64，权重 `kv_a_proj_with_mqa` 是 576 维：那 64 维不旋转，但照样存，每层每 token 还是 576 个数。GLM-5.3-Flash 的 config 里 `qk_rope_head_dim = 0`：没有这条额外的 key，主缓存只有 512 维（它所在的 DSA 层另存索引器的 key）。不旋转时内容部分本来就能吸收，额外那条 key 就不再是为了吸收而设。
+
+</details>
+
+## 为什么是这个形式
+
+省缓存有好几条路，DeepSeek-V2 论文表 1 按每个 token 存几个数对比（$n_h$ 头数，$d_h$ 每头维度，$l$ 层数）：
+
+| 做法 | 每 token 存几个数 | DeepSeek-V3 的维度代进去，每层 |
+|---|---|--:|
+| MHA | $2 n_h d_h l$ | 32,768 |
+| GQA（$n_g$ 组） | $2 n_g d_h l$ | 8 组时 2,048 |
+| MQA | $2 d_h l$ | 256 |
+| MLA | $(d_c + d^R_h)\, l$ | 576 |
+
+MLA 的缓存相当于只有 2.25 组的 GQA（论文表 1：$d_c = 4 d_h$，$d^R_h = d_h / 2$）。几种替代方案为什么没选：
+
+- **少存几组 K、V（GQA、MQA）。** 论文附录 D.1 表 8 在 7B 稠密模型、1.33T 个 token 上比过（三个模型靠调层数把参数对齐到约 7B）：MMLU 上 MHA 45.2、GQA-8 41.2、MQA 37.9。这是一组设置下的结果，<PartLink id="gqa" label="GQA 页" />列了别的实验，差距有大有小。
+- **压缩但每步展开。** 就是上面图里坏掉的那一行。
+- **存每层的输入 $h_t$，用时再乘出 K、V。** 也行，但 $h_t$ 是 7168 维，比 576 大 12 倍。
+- **MLA。** 附录 D.2 表 9 在两个规模的 MoE 模型上把 MLA 和 MHA 对比：MLA 的缓存只有 MHA 的 14%（小模型，约 16B 参数、1.33T 个 token）和 4%（大模型，约 250B 参数、420B 个 token）。四项较难的基准、两个规模共 8 组比较里，MLA 有 7 组更高，小模型的 C-Eval 低 0.7 分（51.6 比 50.9）；论文的结论是 MLA 表现好于 MHA。这是论文在它的设置下的结果，每个规模只训了一次，论文也没有解释低秩压缩为什么不掉分。
+
+代价也要算清楚。图里第三个读数：吸收以后，每个头在 576 维上打分、512 维上取回，一层生成一步的乘加是 MHA 的约 4 倍（前文很长时）。可它要读的缓存只有 MHA 的约 1/57，每读 1 字节缓存要做约 120 次乘加，MHA 只有 0.5 次（`scripts/mla/mla_numbers.py`）。生成时的速度主要卡在显存读取上，这笔交换才划算。另一处代价：生成时从不展开每个头的 $k$。像 Qwen3 那样对每个头的 $k$ 做 <PartLink id="qk-norm" />，要除以每个 token、每个头各自的范数，这一步不是线性的，直接插进去会破坏上面的纯线性吸收；数学上范数仍然算得出来（$k = W c$ 时 $\lVert k \rVert^2 = c^\top W^\top W c$），但要另外为每个头算范数和缩放，本页讲的方案里没有这一步。
+
+## 用在哪些模型里
+
+DeepSeek-V3、V3.2 都是每层 512 + 64；V3.2 在 MLA 上加了 <PartLink id="dsa" />，每层每 token 还要多存 128 维的索引 key。GLM-5.3、Kimi K3.1 Pro 的 MLA 层也是 576 维（Kimi 那 64 维不旋转），GLM-5.3-Flash 只有 512 维。DeepSeek-V4 不再是这种 MLA：它把 K、V 合成同一条 512 维的条目，RoPE 只转其中最后 64 维，远处的前文另外压缩（见 <PartLink id="csa" />）。
+
+## 换一个情境想想
+
+<Predict
+  client:visible={{ rootMargin: "400px" }}
+  prompt="读一段 1 万个 token 的提示词（预填充），1 万个 query 一起算。这时还是吸收着算更省吗？"
+  options={["还是吸收更省，展开永远亏", "先把 1 万个 token 的 K、V 展开一次更省", "两种一样"]}
+  answer={1}
+  explain="生成时只有 1 个 query，展开的成本由它一个承担，所以亏。预填充时 1 万个 query 共用同一份展开结果：按 DeepSeek-V3 一层粗算（因果遮罩按一半算），先展开约 2.2 万亿次乘加，每个 query 都吸收着算约 7.1 万亿次，展开省约 3 倍（脚本 scripts/mla/mla_numbers.py 最后一段）。DeepSeek-V3.2 论文把这两种算法叫 MLA 的 MHA 模式和 MQA 模式，两者算的是同一个东西，按场景选：V3.1-Terminus 训练和预填充用 MHA 模式，生成用 MQA 模式（arXiv 2512.02556，附录 A）。"
+/>
+
+再想一步：如果把压缩向量从 512 维加到 1024 维，缓存会怎样？每层每 token 变成 1024 + 64 = 1088 个数，约是现在的 1.9 倍；位置那 64 维和压缩向量无关，不跟着变。

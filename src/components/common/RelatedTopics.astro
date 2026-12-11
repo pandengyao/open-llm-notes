@@ -1,0 +1,82 @@
+---
+import { partById, parts, type Part, type Relation } from '../../data/parts';
+import { rich } from '../../lib/rich';
+
+interface Props { part: Part; ready: Set<string> }
+const { part, ready } = Astro.props;
+const base = import.meta.env.BASE_URL;
+type Candidate = Relation & { incoming?: true };
+
+const written = new Set(part.relations.map((relation) => relation.to));
+const incoming: Candidate[] = parts.flatMap((source) => source.relations
+  .filter((relation) => relation.to === part.id && !written.has(source.id))
+  .map((relation) => ({
+    ...relation,
+    to: source.id,
+    incoming: true as const,
+    why: relation.reverseWhy ?? (relation.type === 'pairs_with' ? relation.why : source.question),
+  })));
+
+function direction(relation: Candidate) {
+  if (relation.type === 'needs' && !relation.incoming) return '先补概念';
+  if (relation.type === 'alternative') return '对照做法';
+  if (relation.type === 'evolves_from') return relation.incoming ? '看后续变体' : '看原有做法';
+  const target = partById[relation.to];
+  if (part.map === 'model' && target.map === 'serving') return '看工程实现';
+  if (part.map === 'serving' && target.map === 'model') return '回到模型原理';
+  return relation.type === 'needs' ? '用到这一节' : '一起理解';
+}
+
+const related = [...part.relations, ...incoming].sort((a, b) =>
+  Number(ready.has(b.to)) - Number(ready.has(a.to)) || Number(!!b.recommended) - Number(!!a.recommended),
+);
+const shown = related.slice(0, 4);
+const rest = related.slice(4);
+---
+{related.length > 0 && (
+  <section class="related" aria-labelledby="related-title">
+    <h2 id="related-title">接着看</h2>
+    {related.every((relation) => !ready.has(relation.to)) && (
+      <p>下一组链接提供简短回答。也可以在 <a href={`${base}models/`}>热门模型</a> 对照真实配置。</p>
+    )}
+    {[shown, rest].map((group, i) => {
+      if (!group.length) return null;
+      const list = (
+        <ul class="relation-list">
+          {group.map((relation) => (
+            <li><a href={`${base}${relation.to}/`} id={`part-${relation.to}`}>
+              <span class="direction">{direction(relation)}</span>
+              <span class="relation-text">
+                <strong set:html={rich(partById[relation.to].name)} />
+                {!ready.has(relation.to) && <span class="draft">简短回答</span>}
+                <span class="relation-reason" set:html={rich(relation.why)} />
+              </span>
+            </a></li>
+          ))}
+        </ul>
+      );
+      return i === 0 ? list : <details><summary>更多技术关联（{group.length}）</summary>{list}</details>;
+    })}
+  </section>
+)}
+
+<style>
+  .related { margin-top: var(--space-12); }
+  .related h2 { font-size: 1.15rem; margin: 0 0 var(--space-3); }
+  /* No rules: whitespace separates the rows */
+  .relation-list { list-style: none; padding: 0; margin: 0; display: grid; gap: var(--space-1); }
+  .relation-list li + li { margin-top: 0; }
+  .relation-list a { display: grid; grid-template-columns: minmax(6rem, 0.22fr) minmax(0, 1fr); gap: 0.3rem var(--space-4); padding: var(--space-2) var(--space-2); border-radius: var(--r-sm); line-height: 1.55; transition: background-color var(--dur-1) var(--ease-out); }
+  .relation-list a:is(:hover, :focus-visible) { background: var(--brand-wash); }
+  .direction { font-size: 0.8rem; color: var(--brand); padding-top: 0.15em; }
+  .relation-text strong { font-size: 0.95rem; color: var(--ink); }
+  .draft { font-size: 0.76rem; margin-inline-start: var(--space-2); color: var(--soft); }
+  .relation-reason { display: block; margin-top: var(--space-1); font-size: 0.87rem; color: var(--text); }
+  details { margin-top: var(--space-2); }
+  summary { padding: var(--space-2); color: var(--soft); font-size: 0.88rem; cursor: pointer; }
+  summary:hover { color: var(--brand); }
+  details[open] .relation-list { margin-top: var(--space-1); }
+  @media (max-width: 32rem) {
+    .relation-list a { grid-template-columns: minmax(0, 1fr); }
+  }
+</style>

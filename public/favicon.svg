@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 22 22">
+  <style>
+    .side { fill: #18181b; opacity: .35; }
+    .mid { fill: #0f766e; }
+    @media (prefers-color-scheme: dark) {
+      .side { fill: #f4f4f5; opacity: .45; }
+      .mid { fill: #2dd4bf; }
+    }
+  </style>
+  <rect class="side" x="1" y="7" width="5" height="8" rx="1.5" />
+  <rect class="mid" x="8.5" y="3" width="5" height="16" rx="1.5" />
+  <rect class="side" x="16" y="7" width="5" height="8" rx="1.5" />
+</svg>

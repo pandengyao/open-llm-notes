@@ -1,0 +1,206 @@
+---
+// Single model page: parameter card, per-layer attention strip, and the components used, listed by position (linked to component pages).
+import Base from '../../layouts/Base.astro';
+import Sidebar from '../../components/common/Sidebar.astro';
+import Catalog from '../../components/home/Catalog.astro';
+import PrevNext from '../../components/common/PrevNext.astro';
+import { getCollection } from 'astro:content';
+import { models, archGroups, familyName, partNote, type Model } from '../../data/models';
+import { partById } from '../../data/parts';
+import layerPatterns from '../../data/layer-patterns.json';
+import { tone, toneLabel, kindAlias, byKind } from '../../data/tones';
+import { kvModels, kvBytes, fmtBytes } from '../../data/kv';
+import { modelEvidence } from '../../data/model-evidence';
+import { connectionIds } from '../../data/learning';
+
+export function getStaticPaths() {
+  return models.map((m) => ({ params: { id: m.id }, props: { m } }));
+}
+const { m } = Astro.props as { m: Model };
+const base = import.meta.env.BASE_URL;
+const ready = (await getCollection('topics')).map((e: any) => e.id.replace(/^zh\//, ''));
+const layers = (layerPatterns as Record<string, string[]>)[m.id] ?? [];
+const counts = [...new Set(layers)].sort(byKind).map((l) => [l, layers.filter((x) => x === l).length] as const);
+const name = (id: string) => kindAlias[id]?.name ?? partById[id]?.name ?? id;
+const evidence = modelEvidence(m);
+const systemTopics = [...m.attention.parts, ...m.ffn.parts].filter((part) => connectionIds.some((id) => id === part));
+const fam = archGroups.find((g) => g.id === m.arch)!.title;
+
+// The component this model uses at each position, with the model's own config numbers
+const kv = m.attention.kvHeads;
+const usesRope = m.position.includes('rope');
+const slots = [
+  // The component list comes from the mechanisms the model config actually uses; the layer strip only shows which layer is which kind
+  { id: 'attention', title: '注意力', items: m.attention.parts.filter((p) => partById[p]).map((p) => ({ id: p, variant: p === 'mla' && !usesRope ? (m.attention.ropeDim ? 'nope' : 'nope0') : undefined, note: partNote(m, p, layers) })) },
+  { id: 'ffn', title: 'FFN', items: m.ffn.parts.map((p) => ({ id: p, variant: p === 'moe' && !m.ffn.sharedExperts ? 'noshared' : undefined, note: partNote(m, p, layers) })) },
+  { id: 'position', title: '位置', items: (m.position.length ? m.position : m.related?.includes('rope') ? [] : ['nope']).map((p) => ({ id: p, note: partNote(m, p, layers) })) },
+  { id: 'extras', title: '其他', items: m.extras.map((p) => ({ id: p, note: partNote(m, p, layers) })) },
+  // Components the model does not use but whose mechanism is similar: a separate group; the card title names what the model actually uses, and the subtitle reads “最接近的组件” (closest component)
+  { id: 'related', title: '对照阅读', question: '这个模型用的是相近的机制，没有这几个组件本身；点进去看最接近的那一页。', items: (m.related ?? []).map((p) => ({ id: p, label: m.cardLabel?.[p], note: partNote(m, p, layers) })) },
+].filter((s) => s.items.length);
+
+const facts = [
+  { k: m.blocksNote ? '处理前文的层' : '层数', v: m.layers, note: m.blocksNote ?? (m.loop ? `第 ${m.loop.from + 1}–${m.loop.to} 层跑 ${m.loop.passes} 遍，共 ${m.layers + (m.loop.to - m.loop.from) * (m.loop.passes - 1)} 层` : undefined) },
+  { k: '隐藏维度', v: m.hidden },
+  { k: '注意力头', v: m.attention.heads },
+  evidence?.mlaHeads ? { href: 'mla', k: 'KV 头（配置）', v: `${kv} / ${evidence.mlaHeads}`, note: 'HCA 共享一条；MLA-DSA 缓存压缩表示' }
+    : m.attention.kvLoraRank
+    ? { href: 'mla', k: m.arch === 'linear' ? 'MLA 层每层缓存' : '每层缓存', v: m.attention.kvLoraRank + (m.attention.ropeDim ?? 0), note: `个数 / token，${m.attention.heads} 个头共用` }
+    : m.id === 'gemma-4-31b' ? { href: 'gqa', k: 'KV 头', v: '16 / 4', note: '窗口层 16 组，全局层 4 组' }
+    : { href: kv === 1 ? 'mqa' : kv < m.attention.heads ? 'gqa' : 'mha', k: 'KV 头', v: kv, note: kv === 1 ? `${m.attention.heads} 个头共用 1 组` : kv < m.attention.heads ? `每 ${m.attention.heads / kv} 个头共用 1 组` : '每个头各一组' },
+  ...(m.ffn.experts ? [{ href: 'moe', k: '专家', v: `${m.ffn.experts} 选 ${m.ffn.activeExperts}` }] : []),
+];
+// KV cache at 128K context and how it is reduced: numbers come from kv.ts, the same algorithm as the calculator on the KV cache page
+const kvm = kvModels.find((x) => x.id === m.id);
+const kv128 = kvm ? kvBytes(kvm, 131072) : null;
+const mha128 = kvm ? kvBytes(kvm, 131072, true) : null;
+const GiB = 2 ** 30;
+// Classify savings by how the cache is stored, not by guessing from component names: DSA and block-sparse attention only cut compute; the K and V of all prior tokens are still stored in full
+const saves = [
+  ...(m.attention.parts.some((p) => ['gqa', 'mqa', 'mla'].includes(p)) ? ['少存一点'] : []),
+  ...(kvm?.parts.some((p) => p.fixed === 'window' || /每 \d+ 个 token|压成/.test(p.how)) || layers.some((l) => ['csa', 'hca'].includes(l) || l.startsWith('csa2')) ? ['只存一部分'] : []),
+  ...(kvm?.parts.some((p) => p.state === 'recurrent') ? ['不存'] : []),
+];
+const kvFmt = kv128 ? fmtBytes(kv128.total) : null;
+const overLen = kvm ? kvm.maxLen < 131072 : false;
+
+---
+<Base title={m.name} description={m.highlight} section="models">
+  <Sidebar slot="sidebar" section="models" current={m.id} />
+  <main class="page">
+    <header class="page-head">
+      <p class="eyebrow"><a href={`${base}models/`}>热门模型</a><span class="sep">/</span><a href={`${base}models/#${m.arch}`}>{fam}</a></p>
+      <h1>{m.name}</h1>
+      <p class="maker">{familyName[m.family]} · <span title="Hugging Face 仓库的创建时间，不一定是正式发布日期">{m.released}</span></p>
+      <p class="lead">{m.highlight}</p>
+      <nav class="model-next" aria-label="进一步比较">
+        <a href={`${base}compare/?a=${m.id}&b=${m.id === 'deepseek-v3' ? 'qwen3-0.6b' : 'deepseek-v3'}`}>用同一组条件对比模型</a>
+        {systemTopics.map((part) => <a href={`${base}${part}/#${part}-connection`}>追踪 {partById[part].name} 的工程影响</a>)}
+      </nav>
+    </header>
+
+    <section class="spec" aria-labelledby="spec-title">
+      <h2 id="spec-title">模型规格</h2>
+      {kv128 && mha128 && (
+        <p class="kvline">
+          <span class="kv-k">{overLen ? "128K 的 KV cache 公式外推" : "128K 上下文的 KV cache 估算"}</span>
+          <strong class="num">{kvFmt!.v} {kvFmt!.unit}</strong>
+          <span class="kv-s">每层都用 MHA 时 {(mha128.total / GiB).toFixed(0)} GiB</span>
+          {saves.length > 0 && <span class="kv-s">省法：{saves.join('、')}</span>}
+          <a href={`${base}kv-cache/?kv=${m.id}#kv-calc`}>在 KV cache 页的计算器里看 →</a>
+        </p>
+      )}
+      {kvm && (
+        <p class="kv-basis">按 config 估算：一条序列，K、V 按 BF16，不算权重和激活{kvm.parts.some((p) => p.state === 'recurrent') && '；含线性注意力或状态空间层的固定大小状态'}。{overLen && `128K 超出这个模型 config 的上限（${kvm.maxLen.toLocaleString('en-US')}），只是按同样的存法外推。`}{kvm.caveat && <span class="kv-cav">口径：{kvm.caveat}</span>}</p>
+      )}
+      <dl class="facts num">
+        {facts.map((f) => (
+          <div class:list={['fact', { linked: !!f.href }]}>
+            <dt>{f.k}</dt>
+            <dd>
+              <span class="value">{f.v}</span>
+              {f.note && <span class="fnote">{f.note}</span>}
+              {f.href && <a class="go" href={`#part-${f.href}`}>看 {partById[f.href]?.name ?? f.href} 这张卡</a>}
+            </dd>
+          </div>
+        ))}
+      </dl>
+      <div class="strip-wrap">
+        <p class="label">每一层的注意力</p>
+        <div class="strip" role="img" aria-label={counts.map(([p, n]) => `${name(p)} ${n} 层`).join('，')}>
+          {layers.map((l, i) => <span data-k={l} title={`第 ${i + 1} 层：${name(l)}`} style={`background:${tone[l] ?? 'var(--fig-ink)'}`} />)}
+        </div>
+        <div class="ticks num" aria-hidden="true">
+          {Array.from({ length: Math.floor(layers.length / 10) }, (_, j) => (j + 1) * 10).map((n) => <span style={`left: ${(n - 0.5) / layers.length * 100}%`}>{n}</span>)}
+        </div>
+        {m.loop && (
+          <div class="strip-mark" style={`--a: ${m.loop.from / layers.length}; --b: ${m.loop.to / layers.length}`}>
+            <span class="bracket"></span><span class="bl">第 {m.loop.from + 1}–{m.loop.to} 层跑 {m.loop.passes} 遍</span>
+          </div>
+        )}
+        {m.id === 'deepseek-v4.1-flash' && (
+          <div class="strip-mark split">
+            <span class="half">编码器：第 1–20 层</span><span class="half">解码器：第 21–40 层（共用编码器最后的表示算出的 KV）</span>
+          </div>
+        )}
+        <div class="strip-foot">
+          <ul class="legend">
+            {counts.map(([p, n]) => <li><span class="sw" data-k={p} style={`background:${tone[p] ?? 'var(--fig-ink)'}`} /><a href={`${base}${kindAlias[p]?.page ?? p}/`}>{name(p)}</a><span class="num">{n} 层</span>{toneLabel[p] && <span class="kind">{toneLabel[p]}</span>}</li>)}
+          </ul>
+          <span class="dir">第 1 层 → 第 {m.layers} 层{m.blocksNote && '（不含只有 MoE 的块）'}</span>
+        </div>
+      </div>
+      <p class="source">数据来源：<a href={evidence?.config ?? m.configUrl} target="_blank" rel="noopener">配置快照</a>{evidence && <> · <a href={evidence.card} target="_blank" rel="noopener">官方模型卡</a></>}{kvm?.source && <> · <a href={kvm.source} target="_blank" rel="noopener">缓存实现</a></>}。</p>
+    </section>
+
+    <section class="slot">
+      <h2>{m.name} 用了哪些组件</h2>
+      <p class="slot-note">点进去看每个组件为什么这样设计。</p>
+      <Catalog groups={slots} ready={ready} cols={4} markGeneric long />
+    </section>
+    <PrevNext section="models" id={m.id} />
+  </main>
+</Base>
+<style>
+
+  .spec { margin-top: var(--space-8); padding: clamp(1rem, 2.8vw, 1.65rem); border: 1px solid var(--rule); border-radius: var(--r-lg); background: var(--surface); container-type: inline-size; }
+  .spec h2 { margin: 0 0 var(--space-4); font-size: 1.18rem; }
+  .kvline { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.3rem 1.1rem; margin: 0; font-size: 0.88rem; color: var(--soft); }
+  .kvline strong { font-size: 1.23rem; font-weight: 700; color: var(--ink); }
+  .kvline a { margin-left: auto; color: var(--brand); font-weight: 550; }
+  /* Parameters: one flat row of key-value pairs with a thin rule between columns, no more cards nested in cards */
+  .facts { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 0; margin: 0 0 1.5rem; }
+  .fact { position: relative; min-width: 0; padding: 0.45rem clamp(0.35rem, 1.5vw, 1rem); border-left: 1px solid var(--line); }
+  .fact:first-child { border-left: none; padding-left: 0; }
+  .facts dt { font-size: 0.82rem; color: var(--soft); }
+  .facts dd { margin: 0.2rem 0 0; }
+  .value { display: block; font-family: var(--font-display); font-size: clamp(1.25rem, 2.4cqi, 1.7rem); font-weight: 680; line-height: 1.2; color: var(--ink); letter-spacing: -0.02em; }
+  .eyebrow a:hover { text-decoration: underline; text-underline-offset: 0.2em; }
+  .eyebrow .sep { color: var(--faint); margin: 0 0.1rem; }
+  .maker { margin: -0.25rem 0 0.75rem; font-size: 0.9rem; color: var(--soft); }
+  .fnote { display: block; margin-top: 0.22rem; font-size: 0.78rem; color: var(--soft); text-wrap: pretty; }
+  .facts .go { display: inline-block; margin-top: 0.3rem; font-size: 0.78rem; color: var(--brand); }
+  .facts .go::after { content: ''; position: absolute; inset: 0; }
+  .fact.linked { cursor: pointer; transition: background-color var(--dur-1) var(--ease-out); border-radius: 0 8px 8px 0; }
+  .fact.linked:hover, .fact.linked:focus-within { background: var(--wash); }
+  .fact.linked:hover .go { text-decoration: underline; text-underline-offset: 0.2em; }
+  .label { font-size: 0.8rem; color: var(--soft); margin: 0 0 0.5rem; }
+  .strip { display: flex; align-items: flex-end; gap: 2px; height: 26px; }
+  .strip span { flex: 1; min-width: 0; height: 100%; border-radius: 3px; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--fig-ink) 14%, transparent); }
+  .strip span[data-k='swa'] { height: 45%; }
+  .ticks { position: relative; height: 1.1rem; margin-top: 0.2rem; font-size: 0.7rem; color: var(--faint); }
+  .ticks span { position: absolute; transform: translateX(-50%); }
+  .ticks span::before { content: ''; position: absolute; left: 50%; top: -0.2rem; width: 1px; height: 0.25rem; background: var(--line); }
+  .strip-mark { position: relative; height: 1.6rem; margin-top: 0.35rem; font-size: 0.78rem; color: var(--ink); }
+  .strip-mark .bracket { position: absolute; left: calc(var(--a) * 100%); width: calc((var(--b) - var(--a)) * 100%); top: 0; height: 6px; border: 1.5px solid var(--ink); border-top: none; border-radius: 0 0 3px 3px; }
+  .strip-mark .bl { position: absolute; left: calc((var(--a) + var(--b)) / 2 * 100%); transform: translateX(-50%); top: 0.5rem; white-space: nowrap; }
+  .strip-mark.split { display: grid; grid-template-columns: 1fr 1fr; height: auto; }
+  .strip-mark.split .half { padding-top: 0.3rem; border-top: 1.5px solid var(--ink); }
+  .strip-mark.split .half + .half { margin-left: 4px; }
+  .strip-foot { display: flex; justify-content: space-between; gap: 1rem; margin-top: 0.55rem; font-size: 0.8rem; color: var(--soft); }
+  .legend { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.3rem 1.2rem; color: var(--soft); }
+  .legend li { display: inline-flex; align-items: center; gap: 0.4rem; }
+  .legend a { color: var(--ink); font-weight: 550; }
+  .dir { white-space: nowrap; }
+  .sw { width: 10px; height: 10px; border-radius: 3px; }
+  .sw[data-k='swa'] { height: 5px; border-radius: 2px; align-self: flex-end; margin-bottom: 0.25em; }
+  .kv-basis { margin: 0.4rem 0 1.1rem; padding-bottom: 1rem; border-bottom: 1px solid var(--line); font-size: 0.76rem; line-height: 1.6; color: var(--soft); }
+  .kv-cav { display: block; }
+  .model-next { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); margin-top: var(--space-4); font-size: 0.9rem; }
+  .model-next a { color: var(--brand); }
+  .source { margin: 1.25rem 0 0; font-size: 0.8rem; color: var(--soft); }
+  .source a { color: var(--brand); }
+
+  .slot { margin-top: 2.75rem; }
+  .slot h2 { font-size: clamp(1.26rem, 2vw, 1.65rem); margin: 0; }
+  .slot-note { margin: 0.35rem 0 1.75rem; font-size: 0.88rem; color: var(--soft); }
+  .kind { color: var(--soft); }
+  @container (max-width: 36rem) {
+    .facts { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); }
+    .fact, .fact:first-child { border-left: none; border-top: 1px solid var(--line); padding: var(--space-2); }
+    .kvline a { margin-left: 0; }
+    .strip { gap: 1px; }
+    .strip-foot { flex-direction: column; gap: 0.3rem; }
+    .dir { white-space: normal; }
+  }
+</style>

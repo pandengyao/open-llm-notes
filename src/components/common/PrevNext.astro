@@ -1,0 +1,33 @@
+---
+// The “上一个 / 下一个” (previous / next) links at the page foot: after finishing a page, readers continue in sidebar order. The order comes from nav.ts and is never hand-written in pages.
+import { neighbors, type SectionId } from '../../data/nav';
+import { rich } from '../../lib/rich';
+import { getCollection } from 'astro:content';
+interface Props { section: SectionId; id: string }
+const { section, id } = Astro.props;
+const base = import.meta.env.BASE_URL;
+const { prev, next } = neighbors(section, id);
+// Pages with a complete write-up, listed across sections so readers can move through them in sequence; model pages are excluded
+const readyIds = (await getCollection('topics')).map((e: any) => e.id.replace(/^zh\//, ''));
+const isReady = (x?: { id: string }) => section === 'models' || (!!x && readyIds.includes(x.id));
+const previousLabel = section === 'models' ? '上一个' : '上一篇';
+const nextLabel = section === 'models' ? '下一个' : '下一篇';
+---
+{(prev || next) && (
+  <nav class="pn" aria-label="上一个和下一个">
+    {prev ? <a class="pn-a prev" href={`${base}${prev.href}`}><span class="pn-k">← {previousLabel} · {prev.group}{!isReady(prev) && ' · 简短回答'}</span><span class:list={['pn-t', { soon: !isReady(prev) }]} set:html={rich(prev.label)} /></a> : <span />}
+    {next ? <a class="pn-a next" href={`${base}${next.href}`}><span class="pn-k">{!isReady(next) && '简短回答 · '}{next.group} · {nextLabel} →</span><span class:list={['pn-t', { soon: !isReady(next) }]} set:html={rich(next.label)} /></a> : <span />}
+  </nav>
+)}
+<style>
+  /* No divider: whitespace separates the two halves; a light background appears only on hover */
+  .pn { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-4); margin-top: calc(var(--space-12) + var(--space-4)); }
+  .pn-a { display: flex; flex-direction: column; gap: .26rem; padding: .85rem .85rem; border-radius: var(--r-sm); transition: background-color var(--dur-1) var(--ease-out); }
+  .pn-a:is(:hover, :focus-visible) { background: var(--wash); }
+  .pn-a:hover .pn-t { color: var(--brand); }
+  .next { text-align: right; }
+  .pn-k { font-size: 0.75rem; color: var(--soft); }
+  .pn-t { font-size: 0.98rem; font-weight: 600; color: var(--ink); }
+  .pn-k, .pn-t { overflow-wrap: anywhere; }
+  .pn-t.soon { font-weight: 500; color: var(--soft); }
+</style>

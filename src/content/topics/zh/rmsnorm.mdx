@@ -1,0 +1,95 @@
+---
+title: RMSNorm：只管尺度，不管均值
+question: LayerNorm 要减均值、再除以标准差；RMSNorm 去掉了减均值这一步。为什么去掉了效果也差不多？
+takeaway: 残差流一路累加、本身不归一化，Qwen3-0.6B 里它的均方根从第 1 层的 0.027 涨到第 28 层的 20；每个注意力、FFN 子层的输入先做一次 RMSNorm，按这个 token 自己的均方根除掉，再乘一组可学习的逐维缩放 γ，子层看到的输入尺度就固定了（Pre-Norm）。RMSNorm 比 LayerNorm 少了减均值和偏置：均值为 0、逐维缩放相同、稳定项 ε 相同，且 LayerNorm 偏置为 0 时，两者数学上逐项相同，Qwen3 里送进归一化的向量均值只有均方根的 1%～4%，换成 LayerNorm 不再训练，困惑度只差 3.7%。论文的假设是 LayerNorm 起作用主要靠“整体放大不改变输出”（忽略 ε 时成立，保留 ε 时通常只是近似不变），不靠减均值；省掉这一步，计算更少，论文的翻译模型上每 1000 步的训练时间少 6.9%～34%。把归一化放在子层输入上（Pre-Norm）比放在残差相加之后（Post-Norm）好训，代价是越深的层改动越小。
+---
+import NormCompare from '../../../components/widgets/NormCompare.svelte';
+import Predict from '../../../components/common/Predict.svelte';
+import PartLink from '../../../components/common/PartLink.astro';
+
+<PartLink id="residual" label="残差" />把每个子层的输出加回主干，主干上的向量一路累加，本身不归一化。Qwen3-0.6B-Base 里，第 1 层输入时这个向量的均方根约 0.027，第 28 层输入时约 20，涨了七百多倍（WikiText-2 的 1024 个 token，每层取中位数，脚本 `scripts/rmsnorm/qwen_norm_probe.py`）。可注意力和 FFN 的权重是固定的，它们希望每次看到的输入大小差不多。现在的模型在每个子层的入口放一次归一化，把这个向量的尺度拉回固定，再交给子层。Qwen3-0.6B 每层两处（注意力前、FFN 前），最后送进输出层前再一处，一共 57 处，全是 RMSNorm。
+
+<Predict
+  client:visible={{ rootMargin: "400px" }}
+  prompt="把 Qwen3-0.6B 的 57 处 RMSNorm 都改成只乘那组可学习的缩放、不再除以均方根，不再训练。会怎样？"
+  options={["几乎不变：缩放已经学好了", "变差一些，但还能用", "数值一路变大，算到中途溢出"]}
+  answer={2}
+  explain="溢出。主干的均方根本来只有 0.03 左右，前十几层还算正常，第 16 层开始越来越快：第 17 层输出的最大值约 1 万，第 19 层到 10¹⁶，第 21 层全变成了 NaN（脚本 scripts/rmsnorm/trace_overflow.py）。输入较大时，FFN 的输出大约随输入的平方增长（SwiGLU 是两路线性变换相乘），输入大一倍，输出大约四倍，再加回主干，下一层的输入就更大。"
+/>
+
+## 亲手把它弄坏
+
+上面的题已经看到：不归一化，数值会失控。那归一化一定要按每个 token 自己算吗？给每一处换一个固定的常数行不行：先在一段文本上量好这一处输入的均方根，以后所有 token 都除以它。下面是 Qwen3-0.6B-Base 上的实测，不再训练，WikiText-2 测试集前 4 × 1024 个 token：
+
+| 57 处归一化换成 | 怎么算 | 困惑度 |
+|---|---|--:|
+| RMSNorm | 原模型 | 13.94 |
+| LayerNorm | 先减均值，再除以标准差，同一组 γ | 14.45 |
+| 固定常数 | 都除以这一处在同一段文本上均方根的中位数 | 溢出（NaN） |
+| 不归一化 | 只乘 γ | 溢出（NaN） |
+
+固定常数坏得更快，第 7 层就全成了 NaN。先出问题的是第 0 个 token：第 3 层输出时，它的均方根到了 1800，其余 token 还在 0.4 左右。原模型里，前 3 层会在第 0 个 token 上写出一个很大的激活：第 4 层输入时，它的主干均方根约 200，同一处其余 token 只有 0.4 左右；RMSNorm 按每个 token 自己的大小除，这个 token 送进子层时和别的 token 一样大。换成固定常数，它就带着 200 倍的尺度进了 FFN，几层以后连带其余 token 一起溢出（第 0 个 token 的大激活和 <PartLink id="attention-sink" label="attention sink" /> 有关）。所以归一化要按每个 token 单独算，这一步不能省；能省的是减均值，下一节看。
+
+还要注意：这是训练好的模型事后改，模型是在 RMSNorm 下学出来的，不能说明从头训练时不归一化一定训不出来。RMSNorm 论文在 Transformer 翻译上试过从头训练不加归一化，没能训出来（Zhang 和 Sennrich 2019，arXiv 1910.07467，表 4）。
+
+## 它改了哪一处
+
+LayerNorm（Ba 等 2016）对一个 $d$ 维向量 $x$ 先减均值、再除以标准差，最后乘一组逐维的缩放 $\gamma$、加一组偏置 $\beta$：
+
+$$
+\mathrm{LN}(x)_i = \frac{x_i - \mu}{\sigma}\,\gamma_i + \beta_i,\qquad \mu = \frac{1}{d}\sum_j x_j,\quad \sigma = \sqrt{\frac{1}{d}\sum_j (x_j-\mu)^2 + \epsilon}
+$$
+
+RMSNorm 去掉了 $\mu$ 和 $\beta$，只除以均方根：
+
+$$
+\mathrm{RMSNorm}(x)_i = \frac{x_i}{\mathrm{RMS}(x)}\,\gamma_i,\qquad \mathrm{RMS}(x) = \sqrt{\frac{1}{d}\sum_j x_j^2 + \epsilon}
+$$
+
+$\epsilon$ 是防止除以 0 的小数，Qwen3 取 $10^{-6}$（config.json 的 `rms_norm_eps`）。忽略 $\epsilon$ 时，两种写法都满足一条性质：把 $x$ 整体乘一个正数，输出不变（保留 $\epsilon$ 时只是近似不变，均方根小到和 $\sqrt{\epsilon}$ 相当时才看得出差别）。区别只在 $x$ 的均值不为 0 时：LayerNorm 先把它减掉，RMSNorm 把它当成向量的一部分一起除。下面的图里，“整体放大”看共有的那条性质，“整体平移”看区别。
+
+<NormCompare client:visible={{ rootMargin: "400px" }} />
+
+均值为 0 时，只要两者用同一组 $\gamma$、同一个 $\epsilon$，LayerNorm 的 $\beta$ 为 0，两者就逐项相同（RMSNorm 论文 §4）。均值不为 0 时，两个输出的方向差多少，有一个简单的式子。记不含 $\epsilon$ 的原始均方根 $R_0(x) = \sqrt{\tfrac{1}{d}\sum_j x_j^2}$。不加偏置、乘 $\gamma$ 之前，LayerNorm 的输出和 $x - \mu\mathbf{1}$ 同向，RMSNorm 的输出和 $x$ 同向（$\epsilon$ 只给两边各乘一个正数，不改方向），所以只要 $x$ 和 $x - \mu\mathbf{1}$ 都不为零，两个输出夹角的余弦就是 $\sqrt{1 - \mu^2 / R_0(x)^2}$。均值是均方根的 4% 时，余弦是 0.9992；到 50%，才降到 0.87。
+
+真实模型里均值有多大？Qwen3-0.6B-Base 的 57 处归一化，送进来的向量（不算第 0 个 token），$|\mu|/R_0(x)$ 每一处的中位数在 0.013 到 0.042 之间，最大的 99 分位是 0.092；在乘可学习缩放 $\gamma$ 之前，同一个向量两种归一化结果的方向余弦最低 0.995（乘上逐维的 $\gamma$ 以后余弦会变，脚本没有量这一步）。所以上表里把 RMSNorm 直接换成 LayerNorm，困惑度只从 13.94 变成 14.45。只换最后那一处是 13.95，几乎全部差别来自 56 处子层输入。这是一个用 RMSNorm 训出来的模型，它的均值小，可能正是训练适应了 RMSNorm 的结果；换个模型、换个位置，这个比例不一定这么小。
+
+为什么可以不减均值？RMSNorm 论文的假设是：LayerNorm 起作用，靠的是“整体放大不改变输出”（re-scaling invariance），不是“整体平移不改变输出”（re-centering invariance）（§1、§4）。减均值不会让隐藏状态或梯度的方差变小，作者认为它对 LayerNorm 的效果影响不大。论文用实验支持这个假设，没有给出证明：
+
+newstest2014 上的 BLEU（Zhang 和 Sennrich 2019）：
+
+| 模型 | LayerNorm | RMSNorm | RMSNorm 每 1000 步少用的时间 |
+|---|--:|--:|--:|
+| RNNSearch（Theano，表 3） | 22.3 | 22.5 | 34.0% |
+| RNNSearch（PyTorch，表 3） | 23.2 | 22.9 | 11.0% |
+| Transformer base（表 4） | 26.6 | 26.8 | 6.9% |
+
+效果有高有低，差距在 0.3 BLEU 以内；省下的时间取决于模型里归一化占多大比重，Transformer 里归一化次数少，只省 6.9%。
+
+偏置 $\beta$ 也去掉了。ViT-22B（Dehghani 等 2023，arXiv 2302.05442，§2）沿用 PaLM 的做法，所有 LayerNorm 都不加偏置、不减均值，报告说加速器利用率提高 3%，效果没有下降。现在常见的 RMSNorm 实现（例如 Qwen3 的 `Qwen3RMSNorm`）只有一组 $\gamma$。
+
+## 为什么放在子层的入口
+
+归一化放在哪也有讲究。原版 Transformer（Vaswani 等 2017）放在残差相加之后，叫 Post-Norm；现在的模型放在子层的输入上，叫 Pre-Norm：
+
+$$
+\text{Post-Norm:}\quad x_{l+1} = \mathrm{Norm}\big(x_l + F_l(x_l)\big)\qquad\quad \text{Pre-Norm:}\quad x_{l+1} = x_l + F_l\big(\mathrm{Norm}(x_l)\big)
+$$
+
+Post-Norm 每一层都把主干本身归一化一次，主干就不再是 $x_0$ 一路加上去的样子，<PartLink id="residual" label="残差那一页" />讲的那条不经过任何子层的直通路径，被每层的归一化挡住了。Xiong 等 2020（arXiv 2002.04745，摘要）用平均场理论证明：初始化时，Post-Norm Transformer 靠近输出层的参数梯度的期望很大，直接用大学习率训练不稳，所以离不开学习率预热（warm-up）；Pre-Norm 初始化时梯度表现正常，可以去掉预热。
+
+Pre-Norm 也有代价。Hyper-Connections 论文（Zhu 等 2024，arXiv 2409.19606，§1）总结说：Pre-Norm 解决了梯度消失，但可能让深层的表示“坍缩”，相邻几层的隐藏状态变得很像，多加的层贡献越来越小；Post-Norm 减轻了这个问题，又把梯度消失带了回来，两者像跷跷板。一个直观的原因：主干一路累加、越来越大，而每个子层的输入被归一化成固定大小，输出大小也就有限，加到越来越大的主干上，相对改动越来越小。Qwen3-0.6B 里，第 2 层的注意力和 FFN 写进来的改动量分别是主干长度的 31% 和 53%，第 23 到 27 层降到 16%～32%（第 28 层的 FFN 是 62%，例外；每层取 token 的中位数）。这和上面的解释一致，但不能证明坍缩一定会发生。<PartLink id="hyper-connections" label="残差流加宽" />就是冲着这个跷跷板去的。
+
+最后一处归一化（送进输出层之前）也是因为 Pre-Norm：主干从不归一化，到最后一层均方根有 20 左右，输出层需要一个尺度固定的输入。
+
+## 换一个情境想想
+
+<Predict
+  client:visible={{ rootMargin: "400px" }}
+  prompt="Pre-Norm 的一层里，送进来的主干向量整体乘 10（方向不变）。这一层的子层输出会变成原来的几倍？加回主干以后，这一层的改动量相对主干占多少？"
+  options={["输出 ×10，相对占比不变", "输出不变，相对占比变成原来的 1/10", "输出 ×100，相对占比 ×10"]}
+  answer={1}
+  explain="RMSNorm 把整体放大除掉了，子层看到的输入和原来一样，输出也一样（忽略 ε）。可主干大了 10 倍，同样大小的改动量相对主干只占原来的 1/10。这就是上面说的：主干越往后越大，Pre-Norm 下每层的相对改动容易越来越小。"
+/>
+
+同样的 RMSNorm 也用在注意力内部：Qwen3 对每个头的 $q$、$k$ 各做一次 RMSNorm，管的是注意力分数的大小，见 <PartLink id="qk-norm" />。

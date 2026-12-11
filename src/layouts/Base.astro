@@ -1,0 +1,522 @@
+---
+// Site shell: top bar (logo, search, GitHub, light/dark toggle) plus the three section tabs.
+// Pages with a sidebar name the current section via section and put the sidebar content in the sidebar slot.
+import 'katex/dist/katex.min.css';
+import '@fontsource-variable/noto-serif-sc';
+import '../styles/global.css';
+import Icon from '../components/common/Icon.astro';
+import Search from '../components/common/Search.svelte';
+import { gists } from '../data/gists';
+import { rich } from '../lib/rich';
+// Chinese aliases: only terms readers might search for that appear in neither the name nor the full name
+const aliases: Record<string, string> = {
+  'kv-cache': '缓存 键值缓存', 'attention-scaling': '根号 缩放 除以根号d √d 缩放因子 sdpa scaled_dot_product_attention', gqa: '分组 分组查询', mqa: '多查询 共用', mha: '多头', mla: '潜在 压缩',
+  rope: '旋转 位置编码', yarn: '长上下文 外推', nope: '无位置编码', swa: '滑动窗口', moe: '专家 混合专家', 'expert-parallel': '专家并行',
+  rmsnorm: '残差 归一化', 'qk-norm': '归一化', tokenizer: '分词 切词', embedding: '词向量 嵌入', sampling: '采样 温度',
+  'flash-attention': '算子 显存', 'paged-attention': '分页', 'radix-attention': '前缀缓存 基数树', quantization: '量化 低精度',
+  'speculative-decoding': '投机 草稿', 'continuous-batching': '批处理 调度', 'gated-deltanet': '线性注意力', kda: '线性注意力',
+};
+import { t } from '../i18n';
+import { learningPaths } from '../data/learning';
+import { sections, type SectionId } from '../data/nav';
+import { parts } from '../data/parts';
+import { models, familyName } from '../data/models';
+import { getCollection } from 'astro:content';
+
+interface Props { title?: string; description?: string; section?: SectionId | null; toc?: boolean; sidebarLabel?: string }
+const { title, description, section = null, sidebarLabel = title } = Astro.props;
+const s = t('zh');
+const base = import.meta.env.BASE_URL;
+const brandMark = `${base}favicon.svg?v=4`;
+const hasSidebar = Astro.slots.has('sidebar');
+// Pages can state explicitly whether they have a sidebar: slots.has still reports a conditionally rendered slot as present, which would leave an extra empty column on placeholder pages
+const hasToc = Astro.props.toc ?? Astro.slots.has('toc');
+
+// The search index is generated at build time from each section's content data.
+const readyIds = new Set((await getCollection('topics')).map((e: any) => e.id.replace(/^zh\//, '')));
+const searchIndex = [
+  // Search also covers short answers and Chinese aliases: readers often search with words like “缓存”, “根号” or “分组” (cache, square root, grouping) without knowing the English name
+  ...parts.map((p) => ({ title: p.name, sub: p.full ?? '', q: p.question, extra: `${gists[p.id] ?? ''} ${aliases[p.id] ?? ''}`, href: `${base}${p.id}/`, kind: '组件', ready: readyIds.has(p.id) })),
+  ...learningPaths.map((path) => ({ title: path.title, sub: '学习路径', q: path.goal, extra: path.outcome, href: base + 'paths/' + path.id + '/', kind: '路径' })),
+  ...models.map((m) => ({ title: m.name, sub: familyName[m.family], q: m.highlight, extra: '', href: `${base}models/${m.id}/`, kind: '模型' })),
+];
+---
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title ? `${title} | ${s.siteTitle}` : s.siteTitle}</title>
+    <meta name="description" content={description ?? s.siteTagline} />
+    <link rel="icon" type="image/svg+xml" href={brandMark} />
+    <script is:inline>
+      // Set the color scheme before first paint to avoid a flash
+      (() => {
+        if (!/Mac|iPhone|iPad/.test(navigator.platform)) document.documentElement.dataset.keyboard = 'ctrl';
+        const saved = localStorage.getItem('llmu-theme');
+        const dark = saved ? saved === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+        document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+        // Sidebar width and collapsed state: once the reader adjusts them they persist across pages and apply before paint, so there is no flash
+        const w = +localStorage.getItem('llmu-side-w');
+        if (w >= 200 && w <= 420) document.documentElement.style.setProperty('--sidebar', w + 'px');
+        if (localStorage.getItem('llmu-side-closed') === '1') document.documentElement.dataset.side = 'closed';
+        // When the KV cache page is opened with ?kv=, the calculator stays hidden until it has loaded (see KvCalc.svelte)
+        if (/[?&]kv=/.test(location.search)) document.documentElement.classList.add('kv-deeplink');
+      })();
+    </script>
+  </head>
+  <body class:list={{ 'has-sidebar': hasSidebar, 'has-toc': hasToc }}>
+    <a class="skip-link" href="#main-content">跳到正文</a>
+    <header class="header" style="view-transition-name: site-header">
+      <div class="topbar">
+        <a class="logo" href={base} aria-label="Open LLM Notes 首页">
+          <svg class="mark" width="22" height="22" viewBox="0 0 22 22" aria-hidden="true">
+            <rect x="1" y="7" width="5" height="8" rx="1.5" fill="var(--ink)" opacity="0.35" />
+            <rect x="8.5" y="3" width="5" height="16" rx="1.5" fill="var(--brand)" />
+            <rect x="16" y="7" width="5" height="8" rx="1.5" fill="var(--ink)" opacity="0.35" />
+          </svg>
+          <span>Open LLM Notes</span>
+        </a>
+        <nav class="tabbar" aria-label="入口">
+          {sections.map((sec) => (
+            <a href={`${base}${sec.href}`} aria-current={section === sec.id ? 'page' : undefined}>{sec.label}{section === sec.id && <span class="tab-line" style="view-transition-name: tab-line" aria-hidden="true"></span>}</a>
+          ))}
+        </nav>
+        <div class="search-slot">
+          <Search client:load items={searchIndex} />
+        </div>
+        <div class="tools">
+          <a class="tool" href="https://github.com/pandengyao/open-llm-notes" aria-label="GitHub 仓库">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5a11.5 11.5 0 0 0-3.64 22.41c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.37-3.88-1.37-.53-1.33-1.28-1.69-1.28-1.69-1.05-.71.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.71 1.26 3.37.96.1-.75.4-1.26.73-1.55-2.56-.29-5.25-1.28-5.25-5.68 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.41-2.69 5.39-5.26 5.67.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .5Z"/></svg>
+          </a>
+          <button class="tool" type="button" id="theme-toggle" aria-label="切换深浅色">
+            <span class="sun"><Icon name="Sun" size={17} /></span>
+            <span class="moon"><Icon name="Moon" size={17} /></span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    {hasSidebar && (
+      <div class="knowledge-strip">
+        <button type="button" class="side-toggle mobile-toggle" id="knowledge-toggle" aria-controls="sidebar" aria-expanded="false" aria-haspopup="dialog">
+          <Icon name="List" size={17} /><span>知识目录</span>
+        </button>
+        <span class="knowledge-location" set:html={rich(sidebarLabel ?? '')} />
+      </div>
+    )}
+
+    <div class="shell">
+      {hasSidebar && (
+        <>
+          <button type="button" class="tool side-toggle rail-toggle" id="side-toggle" aria-controls="sidebar" aria-expanded="true" aria-label="收起知识目录">
+            <Icon name="PanelLeftClose" size={16} class="when-open" /><Icon name="PanelLeftOpen" size={16} class="when-closed" />
+          </button>
+          <aside class="sidebar" id="sidebar" aria-labelledby="sidebar-title" style="view-transition-name: site-side">
+            <div class="side-head">
+              <h2 id="sidebar-title">知识目录</h2>
+              <button class="tool drawer-close" id="drawer-close" type="button" aria-label="关闭知识目录"><Icon name="X" size={19} /></button>
+            </div>
+            <div class="side-inner" tabindex="-1"><slot name="sidebar" /></div>
+            <div class="resizer" role="separator" aria-controls="sidebar" aria-valuemin="200" aria-valuemax="420" aria-orientation="vertical" aria-label="调整知识目录宽度" title="拖动调整宽度，双击恢复默认" tabindex="0"></div>
+          </aside>
+          <button class="side-scrim" type="button" tabindex="-1" aria-label="关闭目录"></button>
+        </>
+      )}
+      <div class="content" id="main-content" tabindex="-1"><slot /></div>
+      {hasToc && <aside class="toc" aria-label="本页目录"><slot name="toc" /></aside>}
+    </div>
+
+    <button class="to-top" id="to-top" type="button" aria-label="回到顶部" title="回到顶部">
+      <Icon name="ArrowUp" size={18} />
+    </button>
+
+    <footer class="footer">
+      <p><strong>Open LLM Notes</strong><span>模型数据来自 Hugging Face 上的公开配置文件。</span></p>
+      <a href="https://github.com/pandengyao/open-llm-notes">在 GitHub 上参与</a>
+    </footer>
+
+    <script is:inline>
+      (() => {
+        const root = document.documentElement;
+        const btn = document.getElementById('side-toggle');
+        const mobile = document.getElementById('knowledge-toggle');
+        const close = document.getElementById('drawer-close');
+        const side = document.getElementById('sidebar');
+        if (!btn || !side || !mobile || !close) return;
+        const compact = matchMedia('(max-width: 64rem)');
+        const scrim = document.querySelector('.side-scrim');
+        const box = side.querySelector('.side-inner');
+        const shell = side.closest('.shell');
+        const behindDrawer = document.querySelectorAll('.header, .content, .footer, .knowledge-strip, .skip-link');
+        const drawerOpen = () => compact.matches && root.hasAttribute('data-drawer');
+        const expanded = () => compact.matches ? drawerOpen() : root.dataset.side !== 'closed';
+        const sync = () => {
+          const modal = drawerOpen();
+          const visible = expanded();
+          btn.setAttribute('aria-label', visible ? '收起知识目录' : '展开知识目录');
+          btn.title = visible ? '收起知识目录（[）' : '展开知识目录（[）';
+          btn.setAttribute('aria-expanded', String(visible && !compact.matches));
+          mobile.setAttribute('aria-expanded', String(modal));
+          side.inert = !visible;
+          if (modal) {
+            side.setAttribute('role', 'dialog');
+            side.setAttribute('aria-modal', 'true');
+          } else {
+            side.removeAttribute('role');
+            side.removeAttribute('aria-modal');
+          }
+          behindDrawer.forEach((el) => { el.inert = modal; });
+          if (scrim) scrim.disabled = !modal;
+        };
+        // Collapse and expand: the grid column width changes in one step (no per-frame relayout of long pages), then transforms slide the content and footer from their old positions to the new ones (FLIP),
+        // while the sidebar slides out or in. Pressing again mid-animation first measures where each element is on screen right now and reverses from there, without jumping
+        const motion = () => !matchMedia('(prefers-reduced-motion: reduce)').matches;
+        // Durations and easing are read from CSS variables (--dur-* / --ease-* in global.css), defined in exactly one place for the whole site
+        const css = (k) => getComputedStyle(root).getPropertyValue(k).trim();
+        // After the build the CSS is minified to “.32s”, so convert to milliseconds according to the unit
+        const ms = (k) => { const v = css(k); const n = parseFloat(v); return Number.isFinite(n) ? (/ms$/.test(v) ? n : n * 1000) : 0; };
+        const movers = () => [document.querySelector('.content .page') || document.querySelector('.content'), document.querySelector('.footer > p')].filter(Boolean);
+        let anims = [];
+        const toggle = () => {
+          if (compact.matches) {
+            const open = root.toggleAttribute('data-drawer');
+            sync();
+            if (open) {
+              // The drawer's visibility only flips to visible once the transition starts, so a synchronous focus() call would not land; wait two frames before focusing
+              requestAnimationFrame(() => requestAnimationFrame(() => close.focus({ preventScroll: true })));
+              showCurrent();
+            } else mobile.focus({ preventScroll: true });
+            return;
+          }
+          const closing = root.dataset.side !== 'closed';
+          const els = movers();
+          const before = els.map((e) => e.getBoundingClientRect().left);
+          // Where the sidebar is right now: its actual position if an animation is running; otherwise, when expanding, start from fully hidden
+          const busy = anims.some((a) => a.playState === 'running');
+          const sideLeft = busy ? side.getBoundingClientRect().left - shell.getBoundingClientRect().left : closing ? 0 : -side.getBoundingClientRect().width;
+          const sideOpacity = busy ? +getComputedStyle(side).opacity : closing ? 1 : 0;
+          anims.forEach((a) => a.cancel()); anims = [];
+          if (closing) root.dataset.side = 'closed'; else delete root.dataset.side;
+          localStorage.setItem('llmu-side-closed', closing ? '1' : '0');
+          sync(); fitToc();
+          if (!closing) showCurrent();
+          if (!motion()) return;
+          const opts = { duration: ms('--dur-3'), easing: css('--ease-move') };
+          els.forEach((e, i) => {
+            const dx = before[i] - e.getBoundingClientRect().left;
+            if (Math.abs(dx) > 0.5) anims.push(e.animate([{ transform: `translateX(${dx}px)` }, { transform: 'none' }], opts));
+          });
+          const w = side.getBoundingClientRect().width;
+          const start = sideLeft;
+          anims.push(side.animate(closing
+            ? [{ transform: `translateX(${start}px)`, opacity: sideOpacity, visibility: 'visible' }, { transform: `translateX(${-w}px)`, opacity: 0, visibility: 'visible' }]
+            : [{ transform: `translateX(${start}px)`, opacity: sideOpacity }, { transform: 'none', opacity: 1 }], opts));
+        };
+        btn.addEventListener('click', toggle);
+        mobile.addEventListener('click', toggle);
+        close.addEventListener('click', toggle);
+        // If the current item is outside the sidebar's visible area, scroll it to the middle (so readers opening a deep page can see where they are)
+        const cur = side.querySelector('[aria-current="page"]');
+        function showCurrent() {
+          if (!cur || !box) return;
+          const r = cur.getBoundingClientRect(), b = box.getBoundingClientRect();
+          if (r.top < b.top || r.bottom > b.bottom) box.scrollTop += r.top - b.top - b.height / 2 + r.height / 2;
+        }
+        scrim?.addEventListener('click', toggle);
+        compact.addEventListener('change', () => {
+          const hadFocus = side.contains(document.activeElement);
+          anims.forEach((animation) => animation.cancel());
+          anims = [];
+          root.removeAttribute('data-drawer');
+          sync();
+          if (hadFocus) (compact.matches ? mobile : btn).focus({ preventScroll: true });
+          if (!compact.matches && expanded()) showCurrent();
+        });
+        if (!compact.matches && expanded()) showCurrent();
+        document.addEventListener('keydown', (e) => {
+          if (e.defaultPrevented || document.querySelector('[aria-modal="true"]:not(#sidebar)')) return;
+          if (drawerOpen()) {
+            if (e.key === 'Escape') { e.preventDefault(); toggle(); return; }
+            if (e.key === 'Tab') {
+              const items = [close, ...side.querySelectorAll('nav a[href], nav summary')].filter((el) => {
+                const parent = el.matches('summary') ? el.parentElement.parentElement : el.parentElement;
+                return !parent.closest('details:not([open])');
+              });
+              const last = items.at(-1);
+              if (e.shiftKey && document.activeElement === close) { e.preventDefault(); last.focus(); }
+              else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); close.focus(); }
+              return;
+            }
+          }
+          if (e.key === '[' && !e.metaKey && !e.ctrlKey && !e.altKey && !/input|textarea|select/i.test(document.activeElement?.tagName || '') && !document.activeElement?.isContentEditable) {
+            if (!compact.matches && expanded() && side.contains(document.activeElement)) btn.focus();
+            toggle();
+          }
+        });
+        sync();
+        // Text comes first: after the sidebar is dragged wider, if the text column drops below 46rem (reading width plus side margins), the “本页内容” TOC on the right gives way first
+        const toc = document.querySelector('.toc');
+        const fitToc = () => {
+          if (!toc) return;
+          const rem = parseFloat(getComputedStyle(root).fontSize) || 16;
+          const sideW = root.dataset.side === 'closed' ? parseFloat(css('--closed-rail')) * rem : side.getBoundingClientRect().width;
+          const tocW = parseFloat(css('--toc')) * rem || 200;
+          root.classList.toggle('toc-off', compact.matches || shell.clientWidth - sideW - tocW < 47 * rem);
+        };
+        fitToc(); addEventListener('resize', fitToc);
+        // Drag the right edge to resize: 200–420px, tracking the pointer (no easing), at most one update per frame, saved only on release; double-click restores the default (sliding over at dur-3);
+        // the left/right arrow keys move 16px per press
+        const rz = side.querySelector('.resizer');
+        new ResizeObserver(() => {
+          if (compact.matches) return;
+          const width = String(Math.round(side.getBoundingClientRect().width));
+          rz.setAttribute('aria-valuenow', width);
+          rz.setAttribute('aria-valuetext', width + ' 像素');
+        }).observe(side);
+        const clamp = (w) => Math.max(200, Math.min(420, Math.round(w)));
+        // Resizing and deciding whether the right-hand TOC should give way happen in the same frame, so the text never narrows first and then jumps on release
+        const apply = (w) => { root.style.setProperty('--sidebar', clamp(w) + 'px'); fitToc(); };
+        const store = () => localStorage.setItem('llmu-side-w', String(Math.round(side.getBoundingClientRect().width)));
+        rz.addEventListener('pointerdown', (e) => {
+          if (root.dataset.side === 'closed') return;
+          e.preventDefault(); rz.setPointerCapture(e.pointerId); root.classList.add('resizing');
+          anims.forEach((a) => a.finish()); anims = [];
+          const x0 = e.clientX, w0 = side.getBoundingClientRect().width;
+          let x = x0, raf = 0;
+          const move = (ev) => { x = ev.clientX; if (!raf) raf = requestAnimationFrame(() => { raf = 0; apply(w0 + x - x0); }); };
+          const end = () => {
+            cancelAnimationFrame(raf); apply(w0 + x - x0); store(); root.classList.remove('resizing');
+            rz.removeEventListener('pointermove', move); rz.removeEventListener('pointerup', end); rz.removeEventListener('pointercancel', end); rz.removeEventListener('lostpointercapture', end);
+          };
+          rz.addEventListener('pointermove', move); rz.addEventListener('pointerup', end); rz.addEventListener('pointercancel', end); rz.addEventListener('lostpointercapture', end);
+        });
+        rz.addEventListener('dblclick', () => {
+          const els = movers(); const before = els.map((e) => e.getBoundingClientRect().left); const w0 = side.getBoundingClientRect().width;
+          anims.forEach((a) => a.cancel()); anims = [];
+          root.style.removeProperty('--sidebar'); localStorage.removeItem('llmu-side-w'); fitToc();
+          if (!motion()) return;
+          const opts = { duration: ms('--dur-3'), easing: css('--ease-move') };
+          // Shares one animation list with collapse/expand: dragging right after a double-click finishes those animations first
+          els.forEach((e, i) => { const dx = before[i] - e.getBoundingClientRect().left; if (Math.abs(dx) > 0.5) anims.push(e.animate([{ transform: `translateX(${dx}px)` }, { transform: 'none' }], opts)); });
+          const w1 = side.getBoundingClientRect().width;
+          if (Math.abs(w1 - w0) > 0.5) anims.push(rz.animate([{ transform: `translateX(${w0 - w1}px)` }, { transform: 'none' }], opts));
+        });
+        rz.addEventListener('keydown', (e) => {
+          const cur = side.getBoundingClientRect().width;
+          if (e.key === 'ArrowLeft') { apply(cur - 16); store(); e.preventDefault(); }
+          if (e.key === 'ArrowRight') { apply(cur + 16); store(); e.preventDefault(); }
+        });
+      })();
+      // Expandable blocks in the text and interactive figures (details.aside, the calculator's “是怎么算的” (how it's computed)): clicking the summary smoothly expands or collapses the height (dur-2, move easing);
+      // a click mid-animation reverses from the current height. The sidebar has its own implementation (it also has to remember state) and does not use this. details added later get this automatically
+      document.addEventListener('click', (e) => {
+        const sum = e.target instanceof Element && e.target.closest('summary');
+        const d = sum?.parentElement;
+        if (!d || d.tagName !== 'DETAILS' || d.hasAttribute('data-instant') || d.closest('.side') || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+        e.preventDefault();
+        const want = d.dataset.want ? d.dataset.want !== 'open' : !d.open;
+        d.dataset.want = want ? 'open' : 'closed';
+        const from = d.getBoundingClientRect().height;
+        d._anim?.cancel();
+        d.open = true;
+        const to = want ? d.scrollHeight + (d.offsetHeight - d.clientHeight) : sum.getBoundingClientRect().height + parseFloat(getComputedStyle(d).paddingTop) + parseFloat(getComputedStyle(d).paddingBottom) + (d.offsetHeight - d.clientHeight);
+        d.style.overflow = 'hidden';
+        const cs = getComputedStyle(document.documentElement);
+        const dv = cs.getPropertyValue('--dur-2').trim(), dn = parseFloat(dv);
+        d._anim = d.animate([{ height: from + 'px' }, { height: to + 'px' }], { duration: Number.isFinite(dn) ? (/ms$/.test(dv) ? dn : dn * 1000) : 200, easing: cs.getPropertyValue('--ease-move').trim() });
+        d._anim.onfinish = () => { d.open = want; d.style.overflow = ''; delete d.dataset.want; d._anim = null; };
+      });
+      // Back to top: appears after scrolling more than one screen; one click returns to the top of the page
+      (() => {
+        const btn = document.getElementById('to-top');
+        if (!btn) return;
+        const sync = () => btn.toggleAttribute('data-visible', scrollY > 900);
+        addEventListener('scroll', sync, { passive: true });
+        btn.addEventListener('click', () => scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' }));
+        sync();
+      })();
+      // Switching color scheme: the whole page cross-fades at once (dur-2) instead of each element changing color on its own transition; without View Transitions support, or under reduced motion, switch instantly
+      document.getElementById('theme-toggle')?.addEventListener('click', () => {
+        const root = document.documentElement;
+        const next = root.dataset.theme === 'dark' ? 'light' : 'dark';
+        const apply = () => { root.dataset.theme = next; localStorage.setItem('llmu-theme', next); };
+        if (!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) return apply();
+        root.classList.add('theme-swap');
+        document.startViewTransition(apply).finished.finally(() => root.classList.remove('theme-swap'));
+      });
+    </script>
+  </body>
+</html>
+<style>
+  .header {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    /* First-version top bar: translucent background + slight blur + a thin bottom rule.
+       On 2026-12-03 the blur was removed while chasing a 33ms frame; the old code showed the same occasional spike, proving it was headless-Chrome jitter, so the blur was restored */
+    background: color-mix(in srgb, var(--bg) 88%, transparent);
+    backdrop-filter: saturate(1.4) blur(12px);
+    -webkit-backdrop-filter: saturate(1.4) blur(12px);
+    border-bottom: 1px solid var(--line);
+  }
+  /* The global section tabs and the sidebar use separate layouts. */
+  .topbar {
+    height: var(--topbar);
+    max-width: 100rem; margin-inline: auto; padding: 0 var(--gutter);
+    display: grid;
+    grid-template-columns: auto auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.5rem 1rem;
+  }
+  .skip-link { position: fixed; top: 0.55rem; left: 0.75rem; z-index: 50; background: var(--surface); color: var(--brand); padding: 0.5rem 0.75rem; transform: translateY(-150%); }
+  .skip-link:focus { transform: none; }
+  .side-scrim { display: none; }
+  .logo { display: inline-flex; align-items: center; gap: 0.6rem; color: var(--ink); font-weight: 700; font-size: 1rem; letter-spacing: -0.01em; white-space: nowrap; }
+  .search-slot { justify-self: end; width: min(22rem, 100%); }
+  .tools { display: flex; align-items: center; gap: 0.25rem; }
+  .tool {
+    width: 36px; height: 36px; display: grid; place-items: center;
+    border: none; border-radius: var(--r-sm); background: transparent; color: var(--soft); cursor: pointer;
+    transition: background-color var(--dur-1) var(--ease-out), color var(--dur-1) var(--ease-out), transform var(--dur-1) var(--ease-out);
+  }
+  .tool:hover { background: var(--wash); color: var(--ink); }
+  .tool:active { transform: scale(0.96); }
+  /* Sun and moon are stacked in one cell and cross-fade, so the button size stays the same */
+  #theme-toggle { position: relative; }
+  .sun, .moon { position: absolute; inset: 0; display: grid; place-items: center; transition: opacity var(--dur-1) var(--ease-out), transform var(--dur-2) var(--ease-out); }
+  :global([data-theme='dark']) .sun, :global([data-theme='light']) .moon { opacity: 0; transform: rotate(-30deg) scale(0.8); }
+
+  .tabbar { height: 100%; display: flex; align-items: stretch; gap: 0.35rem; margin-left: clamp(0rem, 2vw, 2rem); }
+  .tabbar a {
+    display: inline-flex; align-items: center; padding: 0 0.72rem;
+    font-size: var(--t-ui); font-weight: 500; color: var(--soft); white-space: nowrap;
+  }
+  .tabbar a { transition: color var(--dur-1) var(--ease-out); }
+  .tabbar a:hover { color: var(--ink); }
+  /* Current section: not bold (bold would shift the three tabs sideways); only the text color and underline change */
+  .tabbar a { position: relative; }
+  .tabbar a[aria-current] { color: var(--ink); }
+  /* Current section's underline: a separate element that slides from the old tab to the new one during the page transition when the section changes */
+  .tab-line { position: absolute; left: 0.7rem; right: 0.7rem; bottom: 0; height: 2px; border-radius: 1px; background: var(--brand); }
+
+  .shell { display: grid; grid-template-columns: minmax(0, 1fr); min-height: calc(100vh - var(--header)); }
+  :global(body.has-sidebar) .shell {
+    max-width: var(--knowledge-frame); margin-inline: auto;
+    grid-template-columns: var(--sidebar) minmax(0, 1fr);
+  }
+  :global(body.has-sidebar.has-toc) .shell { grid-template-columns: var(--sidebar) minmax(0, 1fr) var(--toc); }
+  .sidebar {
+    grid-area: 1 / 1; position: sticky; top: var(--header);
+    height: calc(100dvh - var(--header)); display: flex; flex-direction: column;
+    border-inline-end: 1px solid var(--line); background: var(--side-bg);
+  }
+  .side-head { display: flex; align-items: center; justify-content: space-between; flex: none; padding: var(--space-8) var(--side-padding) var(--space-2); }
+  .side-head h2 { margin: 0; font-size: 0.77rem; font-weight: 650; color: var(--soft); }
+  .side-inner { min-height: 0; flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: var(--space-2) var(--side-padding) var(--space-8); scrollbar-width: thin; outline-offset: -3px; }
+  .rail-toggle { grid-area: 1 / 1; position: sticky; top: calc(var(--header) + 1.5rem); align-self: start; justify-self: end; margin: 1.5rem 0.85rem 0 0; z-index: 6; }
+  .rail-toggle :global(.when-closed), .drawer-close, .knowledge-strip { display: none; }
+  .resizer { position: absolute; top: 0; right: -4px; width: 8px; height: 100%; cursor: col-resize; z-index: 5; }
+  .resizer::after { content: ''; position: absolute; top: 0; bottom: 0; left: 3px; width: 2px; background: transparent; transition: background-color var(--dur-2) var(--ease-out); }
+  .resizer:hover::after, .resizer:focus-visible::after, :global(html.resizing) .resizer::after { background: var(--brand-line); }
+  :global(html.resizing) { cursor: col-resize; user-select: none; }
+  :global(html[data-side='closed']) .rail-toggle :global(.when-open) { display: none; }
+  :global(html[data-side='closed']) .rail-toggle :global(.when-closed) { display: inline-flex; }
+  :global(html[data-side='closed']) .rail-toggle { justify-self: center; margin-inline-end: 0; background: var(--wash); color: var(--ink); }
+  :global(html[data-side='closed']) .sidebar { visibility: hidden; pointer-events: none; width: var(--sidebar); }
+  :global(html[data-side='closed']) :global(body.has-sidebar) .shell { grid-template-columns: var(--closed-rail) minmax(0, 1fr); }
+  :global(html[data-side='closed']) :global(body.has-sidebar.has-toc) .shell { grid-template-columns: var(--closed-rail) minmax(0, 1fr) var(--toc); }
+  .content { min-width: 0; background-color: var(--bg); }
+  :global(body:not(.has-sidebar)) .content { background-image: var(--dots); background-size: 22px 22px; }
+  .toc {
+    position: sticky; top: var(--header); height: calc(100dvh - var(--header));
+    overflow-y: auto; padding: clamp(2rem, 3.85vw, 3.5rem) 1.35rem 3rem 0.65rem;
+  }
+
+  /* Back to top: bottom-right corner, appears after scrolling more than one screen; at least 44px in size */
+  .to-top {
+    position: fixed; right: clamp(0.75rem, 2vw, 1.5rem); bottom: clamp(0.75rem, 2vw, 1.5rem); z-index: 25;
+    width: 2.75rem; height: 2.75rem; display: grid; place-items: center;
+    border: 1px solid var(--line); border-radius: 999px;
+    background: color-mix(in srgb, var(--surface) 92%, transparent);
+    color: var(--ink); box-shadow: var(--shadow-sm); backdrop-filter: blur(8px); cursor: pointer;
+    opacity: 0; visibility: hidden; transform: translateY(6px);
+    transition: opacity var(--dur-2) var(--ease-out), transform var(--dur-2) var(--ease-out), visibility var(--dur-2), border-color var(--dur-1) var(--ease-out);
+  }
+  .to-top[data-visible] { opacity: 1; visibility: visible; transform: none; }
+  .to-top:hover { border-color: var(--soft); }
+  .footer {
+    border-top: 1px solid var(--line);
+    padding: var(--space-8) var(--gutter) var(--space-12);
+    display: flex;
+    justify-content: space-between;
+    gap: 2rem;
+    font-size: 0.82rem;
+    color: var(--soft);
+  }
+  :global(body.has-sidebar) .footer {
+    max-width: var(--knowledge-frame); margin-inline: auto;
+    padding-inline-start: calc(var(--sidebar) + var(--knowledge-gutter));
+  }
+  :global(html[data-side='closed']) :global(body.has-sidebar) .footer { padding-inline-start: calc(var(--closed-rail) + var(--knowledge-gutter)); }
+  .footer p { margin: 0; display: flex; flex-wrap: wrap; gap: 0.35rem var(--space-4); }
+  .footer strong { font-family: var(--font-display); color: var(--ink); }
+  .footer a:hover { text-decoration: underline; }
+  .footer a { color: var(--ink); white-space: nowrap; }
+
+  :global(html.toc-off) :global(body.has-sidebar.has-toc) .shell { grid-template-columns: var(--sidebar) minmax(0, 1fr); }
+  :global(html.toc-off[data-side='closed']) :global(body.has-sidebar.has-toc) .shell { grid-template-columns: var(--closed-rail) minmax(0, 1fr); }
+  :global(html.toc-off) .toc { display: none; }
+  @media (max-width: 64rem) {
+    :global(html[data-drawer]) { overflow: hidden; }
+    :global(body.has-sidebar) .header { position: static; }
+    .knowledge-strip {
+      position: sticky; top: 0; z-index: 21; display: flex; align-items: center;
+      gap: 0.85rem; height: var(--knowledge-strip); padding-inline: var(--gutter);
+      border-bottom: 1px solid var(--line); background: var(--bg);
+    }
+    .mobile-toggle {
+      display: inline-flex; align-items: center; gap: .5rem; flex-shrink: 0;
+      min-height: 2.5rem; padding: 0; color: var(--brand); background: none;
+      border: 0; cursor: pointer; font: 650 .86rem var(--font-ui);
+    }
+    .knowledge-location { min-width: 0; padding-inline-start: 0.85rem; border-inline-start: 1px solid var(--line); color: var(--soft); font-size: .83rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    :global(html) :global(body.has-sidebar) .shell,
+    :global(html) :global(body.has-sidebar.has-toc) .shell,
+    :global(html.toc-off) :global(body.has-sidebar.has-toc) .shell,
+    :global(html[data-side='closed']) :global(body.has-sidebar) .shell,
+    :global(html[data-side='closed']) :global(body.has-sidebar.has-toc) .shell,
+    :global(html.toc-off[data-side='closed']) :global(body.has-sidebar.has-toc) .shell { grid-template-columns: minmax(0, 1fr); }
+    .rail-toggle, .resizer, .toc { display: none; }
+    .sidebar, :global(html[data-side='closed']) .sidebar {
+      position: fixed; inset: 0 auto 0 0; z-index: 40; width: min(23rem, 88vw); height: 100dvh;
+      visibility: hidden; pointer-events: none; transform: translateX(-100%);
+      background: var(--surface);
+      transition: transform var(--dur-3) var(--ease-move), visibility var(--dur-3);
+    }
+    :global(html[data-drawer]) .sidebar { visibility: visible; pointer-events: auto; transform: none; }
+    .side-head { padding: var(--space-4) var(--side-padding) var(--space-3); border-bottom: 1px solid var(--line); }
+    .side-head h2 { color: var(--ink); font-size: 1rem; }
+    .drawer-close { display: grid; width: 2.75rem; height: 2.75rem; margin-inline-end: -.5rem; }
+    .side-inner { padding-top: var(--space-3); }
+    .side-scrim {
+      display: block; position: fixed; inset: 0; z-index: 39; padding: 0; border: 0;
+      background: rgb(10 19 16 / 40%); opacity: 0; visibility: hidden;
+      transition: opacity var(--dur-2) var(--ease-out), visibility var(--dur-2);
+    }
+    :global(html[data-drawer]) .side-scrim { visibility: visible; opacity: 1; }
+    :global(body.has-sidebar) .footer, :global(html[data-side='closed']) :global(body.has-sidebar) .footer { padding-inline-start: var(--gutter); }
+  }
+  @media (max-width: 23rem) { .tools > a { display: none; } }
+  @media (max-width: 46rem) {
+    .topbar { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-rows: var(--topbar) 2.5rem; gap: 0 var(--space-2); height: var(--header); }
+    .tabbar { grid-row: 2; grid-column: 1 / -1; margin-left: 0; gap: var(--space-4); }
+    .tabbar a { padding: 0 0.2rem; }
+    .tab-line { inset-inline: 0; }
+    .logo { font-size: 1rem; gap: var(--space-2); }
+    .mark { width: 20px; height: 20px; }
+    .tool { width: 44px; height: 44px; }
+    .search-slot { width: auto; }
+    .footer { flex-direction: column; gap: var(--space-3); }
+  }
+</style>

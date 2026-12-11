@@ -1,0 +1,40 @@
+---
+import Base from '../layouts/Base.astro';
+import ModelCompare from '../components/compare/ModelCompare.svelte';
+import katex from 'katex';
+const base = import.meta.env.BASE_URL;
+const kv = katex.renderToString('M_{\\mathrm{KV}}=B\\sum_i n_i(T)\\,d_i\\,s_i', { displayMode: true });
+const weights = katex.renderToString('M_{\\mathrm{weights}}=P\\cdot b/8', { displayMode: true });
+const ffn = katex.renderToString('C_{\\mathrm{FFN}} = \\sum_j r_j\\,d_{\\mathrm{in},j}\\,d_{\\mathrm{out},j}', { displayMode: true });
+---
+<Base title="模型对比" description="按相同上下文、序列数和精度比较模型结构、KV cache 与静态权重的理论存储开销。" section="models">
+  <main class="page compare-page">
+    <header class="page-head">
+      <p class="eyebrow"><a href={`${base}models/`}>热门模型</a></p>
+      <h1>模型对比</h1>
+      <p class="lead">把两到三个模型放在同一组条件下，看注意力和 FFN 的设计怎样改变存储开销。</p>
+    </header>
+    <ModelCompare client:load {base} />
+    <section class="methods" id="estimate-method" aria-labelledby="method-title">
+      <h2 id="method-title">公式与假设</h2>
+      <div set:html={kv} />
+      <p><i>B</i> 是序列数，<i>T</i> 是每条序列已有的 token 数。每种缓存或状态 <i>i</i> 存 <i>nᵢ(T)</i> 份，每份 <i>dᵢ</i> 个数，每个数占 <i>sᵢ</i> 字节。全量缓存按 token 增长，滑动窗口饱和后保持固定，压缩缓存按分组写入。递归状态、卷积状态、压缩器缓冲与标明固定精度的索引摘要沿用各模型的估算精度。</p>
+      <div set:html={weights} />
+      <p><i>P</i> 是模型卡披露或按配置和张量形状复算的参数个数，<i>b</i> 是假设每个参数占的位数。参数量中的 B 表示十亿个参数，GiB 表示 2<sup>30</sup> 字节。权重结果对应表中的统计范围。MoE 只路由部分专家参与每个 token 的计算，完整权重仍需由系统保存。激活参数量的披露口径因模型而异，无法直接换算成 FLOPs、延迟或吞吐。</p>
+      <p>DeepSeek-V3.2 和 GLM-5.3 按语言主干复算。用官方张量索引确认实际有权重的索引层，计入输出投影，MTP 和量化辅助张量另计。<a href="https://github.com/pandengyao/open-llm-notes/blob/main/scripts/moe/dsa_params.py">查看复算脚本</a>。</p>
+      <div set:html={ffn} />
+      <p>每种线性投影 <i>j</i> 的输入和输出宽度分别为 <i>d<sub>in,j</sub></i> 和 <i>d<sub>out,j</sub></i>，<i>r<sub>j</sub></i> 是它在处理一个 token 时的执行次数。三矩阵门控 FFN 每次需要 3 <i>H</i> × <i>d</i> 次乘加，双矩阵需要 2 <i>H</i> × <i>d</i>，其中 <i>H</i> 是输入宽度，<i>d</i> 是中间宽度。</p>
+      <p>MoE 计入每次路由打分、选中的专家和共享专家。LatentMoE 另算路由专家前后的降维和升维。把所有执行层的乘加相加后除以 10<sup>9</sup>，得到 GMAC / token。1 MAC 是一次乘加。表中的范围是 FFN 和路由的矩阵乘法，激活函数、排序、注意力和通信另计。</p>
+      <p>估算省略页对齐、量化缩放、运行时工作区、激活和并行通信。8 位和 4 位表示理论载荷，能否部署取决于模型与推理内核。公开配置给出位置上限，可用上下文还受模型卡、扩展设置、任务和部署限制。</p>
+      <p><a href={`${base}paths/attention-cache/`}>沿着 Attention 和 KV cache 学下去</a></p>
+    </section>
+  </main>
+</Base>
+<style>
+  .compare-page { max-width: 71rem; margin-inline: auto; }
+  .methods { border-top: 1px solid var(--rule); padding-top: var(--space-4); margin-top: var(--space-10); }
+  .methods h2 { font-size: 1.35rem; }
+  .methods p { max-width: var(--measure); line-height: 1.75; }
+  .methods :global(.katex-display) { overflow-x: auto; }
+  .methods a { color: var(--brand); }
+</style>

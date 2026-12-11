@@ -1,0 +1,83 @@
+---
+import Base from '../../layouts/Base.astro';
+import { learningPaths, flashKernel } from '../../data/learning';
+import { partById } from '../../data/parts';
+import { experimentAnchor } from '../../data/experiments';
+import { rich } from '../../lib/rich';
+
+export function getStaticPaths() {
+  return learningPaths.map((path) => ({ params: { id: path.id }, props: { path } }));
+}
+const { path } = Astro.props as { path: (typeof learningPaths)[number] };
+const base = import.meta.env.BASE_URL;
+---
+<Base title={path.title} description={path.goal}>
+  <main class="page narrow path">
+    <header class="page-head">
+      <p class="eyebrow"><a href={`${base}paths/`}>学习路径</a></p>
+      <h1>{path.title}</h1>
+      <p class="lead">{path.goal}</p>
+    </header>
+    <dl class="brief">
+      <div><dt>前置知识</dt><dd>{path.prerequisite} {path.prior?.map((part) => <a href={`${base}${part}/`} set:html={rich(partById[part].name)} />)}</dd></div>
+      <div><dt>学完能做什么</dt><dd>{path.outcome}</dd></div>
+    </dl>
+    <section aria-labelledby="steps-title" class="route">
+      <h2 id="steps-title">推荐顺序</h2>
+      <ol>
+        {path.steps.map((step) => 'reading' in step ? (
+          <li id={step.reading.id}>
+            <span class="step-title">{step.reading.title}</span>
+            <div><p class="question">{step.question}</p><p>{step.reading.text}</p>
+              <div class="step-links">{step.reading.sources.map((source) => <a href={source.url}>{source.label}</a>)}</div>
+            </div>
+          </li>
+        ) : (
+          <li>
+            <a class="step-title" href={`${base}${step.topic}/${step.anchor ? `#${step.anchor}` : ''}`} set:html={rich(step.label ?? partById[step.topic].name)} />
+            <div><p class="question">{step.question}</p>
+              {path.id === 'attention-kernel' && step.anchor === '四代各自在解决什么' && <p>读前向内核的 <code>compute_attn_1rowblock</code>，定位读取 K/V 的循环、<code>softmax_rescale_o</code> 和累加输出的矩阵乘法。</p>}
+              <div class="step-links">
+                {step.experiment && <a href={`${base}${step.topic}/#${experimentAnchor(step.experiment)}`}>做这一节的实验</a>}
+                {path.id === 'attention-kernel' && step.anchor === '四代各自在解决什么' && <a href={flashKernel.url}>{flashKernel.label}</a>}
+              </div>
+            </div>
+          </li>
+        ))}
+      </ol>
+    </section>
+    <section class="transfer" aria-labelledby="transfer-title">
+      <h2 id="transfer-title">换个条件试着回答</h2>
+      <p>{path.task.question}</p>
+      <details><summary>查看解释</summary><p>{path.task.answer}</p></details>
+      {path.compare && <p><a href={`${base}compare/?a=${path.compare.a}&b=${path.compare.b}`}>用真实模型验证存储变化</a></p>}
+    </section>
+    <p><a class="paths-link" href={`${base}paths/`}>查看全部学习路径</a></p>
+  </main>
+</Base>
+<style>
+  .path { margin-inline: auto; }
+  .route code { overflow-wrap: anywhere; }
+  h2 { font-size: 1.23rem; margin: 0 0 var(--space-3); }
+  .brief { margin: 0 0 var(--space-8); padding-block: var(--space-3); display: grid; gap: var(--space-2); border-block: 1px solid var(--rule); }
+  .brief div { display: grid; grid-template-columns: 8em minmax(0, 1fr); gap: var(--space-2); }
+  dt { font-weight: 650; }
+  dd { margin: 0; }
+  .route ol { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--rule); }
+  .route li { padding-block: var(--space-3); display: grid; align-items: baseline; gap: var(--space-1) var(--space-4); grid-template-columns: minmax(10rem, 1fr) minmax(0, 2fr); border-bottom: 1px solid var(--line); }
+  .step-title { font-weight: 650; color: var(--ink); }
+  a.step-title:hover { color: var(--brand); text-decoration: underline; text-underline-offset: 0.2em; }
+  .route p { margin: 0; line-height: 1.65; }
+  .question { color: var(--text); }
+  .question + p { color: var(--soft); margin-top: var(--space-1); }
+  .step-links:not(:empty) { display: flex; flex-wrap: wrap; margin-top: var(--space-1); gap: 0 var(--space-3); }
+  .step-links a { font-size: 0.88rem; }
+  .step-links a, .brief a, .transfer a, .paths-link { color: var(--brand); }
+  .transfer { margin-block: var(--space-8); padding: var(--space-4); border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); }
+  .transfer p { line-height: 1.7; }
+  summary { color: var(--brand); cursor: pointer; }
+  @media (max-width: 40rem) {
+    .route li, .brief div { grid-template-columns: minmax(0, 1fr); }
+    .brief { gap: var(--space-3); }
+  }
+</style>

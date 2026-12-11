@@ -1,0 +1,464 @@
+/* Color conventions:
+   the brand color (ink green) is for the UI only; concept colors (Q blue, K orange, V green, residual purple, failure red) are for figures only. */
+
+:root {
+  color-scheme: light;
+  --bg: #fbfbfa;
+  --surface: #ffffff;
+  --ink: #18181b;
+  --text: #3f3f46;
+  --soft: #6b6b74;
+  --faint: #71717a;
+  --line: #e4e4e7;
+  --hair: #f0f0f1;
+  /* Rule above family titles: originally black, which was too harsh; now a gray one step darker than the normal border */
+  --rule: #d4d4d8;
+  --side-bg: #f6f6f4;
+  --wash: #f4f4f5;
+
+  --brand: #0f766e;
+  --brand-wash: #effaf8;
+  --brand-line: #b8e3dd;
+
+  --c-query: #2f6fde;
+  --c-key: #d9822b;
+  --c-value: #16a17a;
+  --c-residual: #7a5af0;
+  --c-bad: #e0444f;
+  --c-good: var(--c-value);
+  /* “答对 / 答错” (correct / wrong) in the UI: named separately from the figures' V green and failure red so they can be tuned independently later */
+  --ok: #0e7a5c;
+  --no: #c62f3b;
+
+  /* Neutral colors in figures: lines, secondary text, empty cells */
+  --fig-ink: #27272a;
+  --fig-soft: #8a8a93;
+  --fig-line: #d4d4d8;
+  --fig-fill: #efeff1;
+  --tone-compress: #3f6f8f;
+  --tone-linear: #76752a;
+  /* Colors for text: same hue, darker, so contrast on white reaches 4.5. Fills and strokes still use the concept colors above */
+  --fig-text: #6b6b74;
+  --c-key-ink: #a85a10;
+  --c-value-ink: #0e7a5c;
+  --c-bad-ink: #c62f3b;
+  --c-residual-ink: #6a48e8;
+  /* Distinguishing colors: only for telling apart individuals of the same kind within one figure (different tokens, phrases, requests, experts, tiles, frequency bands, axes);
+     they denote no concept. Fixed order: sky blue, amber, rose, yellow-green (any two adjacent ones remain distinguishable for color-vision-deficient readers, verified with the dataviz validation script).
+     Large areas use a light tint (fill-opacity 0.2–0.3), dots and thin lines the full color; for text use the -ink step (contrast on white ≥ 4.8).
+     They share hue families with the concept colors (sky blue↔Q, amber↔K, yellow-green↔V, rose↔failure red), so when a figure uses concept colors, avoid distinguishing colors of the same family. */
+  --c-obj-1: #1b9fd0;
+  --c-obj-2: #c98f00;
+  --c-obj-3: #d6408c;
+  --c-obj-4: #6da312;
+  --c-obj-1-ink: #086f99;  /* The original #0a7aa8 reached only 4.37:1 on the 9% sky-blue tint; darkened to 5.09:1 */
+  --c-obj-2-ink: #8a6400;
+  --c-obj-3-ink: #b0246b;
+  --c-obj-4-ink: #4b7a0c;
+
+  --font-ui: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB', 'Inter', 'Noto Sans SC', 'Microsoft YaHei', sans-serif;
+  --font-display: 'Avenir Next', 'Segoe UI', var(--font-ui);
+  --font-serif: 'Noto Serif SC Variable', 'Noto Serif SC', 'Songti SC', serif;
+  --font-code: ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, monospace;
+
+  /* Type scale: the whole site uses only these steps; new UI elements take their size from here instead of ad-hoc values like 0.71rem.
+     Body 1.0625rem (17px); secondary 0.875rem (14px); small 0.8125rem (13px, the macOS minimum of 10pt);
+     anything smaller than 0.8125 is allowed only for tick labels inside figures, and never below 0.75rem (12px). */
+  --t-display: 2.5rem;      /* 40px  page title */
+  --t-section: 1.75rem;     /* 28px  level-2 heading */
+  --t-sub: 1.25rem;         /* 20px  level-3 heading */
+  --t-lead: 1.125rem;       /* 18px  lead, essence sentence */
+  --t-body: 1.0625rem;      /* 17px  body text */
+  --t-ui: 0.875rem;         /* 14px  UI, sidebar */
+  --t-small: 0.875rem;      /* 14px  captions (the floor for Chinese, one step above Latin) */
+  --t-micro: 0.75rem;       /* 12px  tags, ticks */
+  /* Old aliases are kept to avoid touching too many files at once */
+  --t-title: var(--t-section);
+
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --space-12: 3rem;
+  --max-home: 83rem;
+  --gutter: clamp(1.1rem, 3.5vw, 3.25rem);
+  --topbar: 3.5rem;
+  --header: var(--topbar);
+  --sidebar: 15.5rem;
+  --side-padding: 1.45rem;
+  --closed-rail: 3.25rem;
+  --knowledge-frame: 94rem;
+  --knowledge-gutter: clamp(1.4rem, 3.1vw, 3.1rem);
+  --knowledge-strip: 2.75rem;
+  --toc: 13rem;
+  --measure: 45rem;
+  --control-min: 2.125rem;
+  --control-text: 0.875rem;
+  --figure-pad: clamp(0.85rem, 4cqi, 1.75rem);
+  --shadow-sm: 0 1px 2px rgba(24, 24, 27, 0.05);
+  /* Three corner radii: buttons and inputs / cards / interactive figures and large containers */
+  --r-sm: 6px;
+  --r-md: 12px;
+  --r-lg: 16px;
+  --shadow: 0 1px 2px rgba(24, 24, 27, 0.04), 0 6px 20px rgba(24, 24, 27, 0.06);
+  --diagram-bg: #fafafa;
+  --grid-line: #f0f0f1;
+  /* Dot grid behind the home and overview pages: the paper feel of the first version, 22px spacing, very faint */
+  --dots: radial-gradient(circle at 1px 1px, rgba(24, 24, 27, 0.07) 1px, transparent 0);
+  --code-bg: #1b1c1f;
+  --code-text: #e7e7ea;
+  --code-muted: #a8a8b0;
+  --code-line: #34353a;
+
+  /* Motion language: the whole site uses only these durations and three easing curves (JS uses src/lib/motion.ts, with the same values).
+     Dragging, continuous keyboard adjustment and restoring saved state: no easing, straight into place.
+     --dur-1 small repeated feedback: hover, press, frequently toggled small tags, exits;
+     --dur-2 state handoffs: appearance, text cross-fades, moving selection highlights, partial reveals, collapsing;
+     --dur-3 structural changes: sidebar collapse/expand, large regions expanding, bars moving to new values.
+     --ease-out for appearance and feedback: quick start, soft landing; --ease-move for one thing changing position or size */
+  --dur-1: 120ms;
+  --dur-2: 200ms;
+  --dur-3: 320ms;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-move: cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #111214;
+  --surface: #18191c;
+  --ink: #f4f4f5;
+  --text: #d4d4d8;
+  --soft: #a1a1aa;
+  --faint: #8f8f98;
+  --line: #303136;
+  --hair: #232428;
+  --rule: #3a3b40;
+  --side-bg: #141517;
+  --wash: #1f2023;
+  --brand: #2dd4bf;
+  --brand-wash: #10231f;
+  --brand-line: #1e5a52;
+  --c-query: #6b9cf5;
+  --c-key: #f0a64a;
+  --c-value: #3cc79c;
+  --c-residual: #a08cf7;
+  --c-bad: #f2727b;
+  --ok: #3cc79c;
+  --no: #f2727b;
+  --fig-ink: #e4e4e7;
+  --fig-soft: #8b8b94;
+  --fig-line: #3f3f46;
+  --fig-fill: #26272b;
+  --tone-compress: #7fb0d0;
+  --tone-linear: #c2bf6a;
+  --fig-text: #a0a0a8;
+  --c-key-ink: var(--c-key);
+  --c-value-ink: var(--c-value);
+  --c-bad-ink: var(--c-bad);
+  --c-residual-ink: var(--c-residual);
+  --c-obj-1: #2a9fd2;
+  --c-obj-2: #bb8812;
+  --c-obj-3: #d95a92;
+  --c-obj-4: #68a028;
+  --c-obj-1-ink: #4fb6e3;
+  --c-obj-2-ink: #d9a63a;
+  --c-obj-3-ink: #e77fae;
+  --c-obj-4-ink: #8cc24f;
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 6px 20px rgba(0, 0, 0, 0.3);
+  --diagram-bg: #151618;
+  --grid-line: #232428;
+  --dots: radial-gradient(circle at 1px 1px, rgba(255, 255, 255, 0.06) 1px, transparent 0);
+}
+
+/* Browser-native surfaces belong to this design too: selection color, caret, scrollbars, underline offset. All use the first version's teal and neutral gray.
+   These are cheap signals that “this page was crafted, not thrown together”. */
+::selection { background: color-mix(in srgb, var(--brand) 22%, transparent); color: inherit; }
+html { caret-color: var(--brand); scrollbar-color: color-mix(in srgb, var(--ink) 28%, transparent) transparent; scrollbar-width: thin; }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--ink) 22%, transparent); border-radius: 999px; border: 3px solid transparent; background-clip: padding-box; }
+::-webkit-scrollbar-thumb:hover { background: color-mix(in srgb, var(--ink) 38%, transparent); background-clip: padding-box; }
+::-webkit-scrollbar-track { background: transparent; }
+input::placeholder, textarea::placeholder { color: var(--soft); opacity: 1; }
+
+html { -webkit-text-size-adjust: 100%; scroll-padding-top: calc(var(--header) + 1.5rem); }
+@media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+@media (max-width: 82.5rem) { :root { --toc: 11.25rem; } }
+@media (max-width: 46rem) { :root { --topbar: 3.5rem; --header: calc(var(--topbar) + 2.5rem); } }
+*, *::before, *::after { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-ui);
+  font-size: 1rem;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+  font-synthesis: none;
+}
+
+a { color: inherit; text-decoration: none; }
+:focus-visible { outline: 2px solid var(--brand); outline-offset: 3px; }
+h1, h2, h3, h4 { color: var(--ink); font-weight: 600; letter-spacing: -0.01em; }
+
+code {
+  font-family: var(--font-code);
+  font-size: 0.86em;
+  padding: 0.12em 0.4em;
+  border-radius: 5px;
+  background: var(--wash);
+  color: var(--ink);
+}
+
+/* Every page with a sidebar uses the same content container: same left edge and width, so headings don't jump when switching sections. */
+/* The text column comes in a wide and a narrow measure; interactive canvases can fill the reading column. */
+.page { width: 100%; max-width: 75rem; padding: clamp(2rem, 4vw, 3.5rem) var(--gutter) 5rem; }
+.page.narrow { max-width: 57rem; }
+body.has-sidebar .page { padding-inline: var(--knowledge-gutter); margin-inline: auto; }
+@media (max-width: 64rem) {
+  html:has(body.has-sidebar) { scroll-padding-top: calc(var(--knowledge-strip) + 1rem); }
+  body.has-sidebar .page { margin-inline: auto; padding-inline: var(--gutter); }
+}
+/* Center the text column when the sidebar is collapsed */
+html[data-side='closed'] .page { margin-inline: auto; }
+/* Top-level page headers: the same visual language as article pages. Small monospace breadcrumb, large title, Songti lead.
+   Chinese headings get no tightened letter-spacing (-0.034em is tuned for Latin fonts and would crowd Chinese characters). */
+.page-head { margin-bottom: var(--space-8); }
+.page-head .eyebrow { display: flex; align-items: center; gap: 0.6rem; margin: 0 0 0.85rem; font-family: var(--font-code); font-size: var(--t-micro); font-weight: 500; letter-spacing: 0.08em; color: var(--soft); }
+.page-head .eyebrow a { color: var(--soft); }
+.page-head .eyebrow a:hover { color: var(--brand); }
+.page-head h1 { font-family: var(--font-display); font-size: clamp(2.2rem, 3.6vw, 3.3rem); line-height: 1.14; margin: 0 0 0.85rem; letter-spacing: 0; font-weight: 700; color: var(--ink); overflow-wrap: anywhere; }
+.page-head .lead { font-family: var(--font-serif); font-size: var(--t-lead); line-height: 1.85; color: var(--text); margin: 0; max-width: 34rem; text-wrap: pretty; }
+
+.group-links { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); }
+.group-links a { display: inline-flex; align-items: center; min-height: var(--control-min); padding: 0 0.55rem; border: 1px solid transparent; border-radius: var(--r-sm); font-size: var(--control-text); color: var(--brand); transition: background-color var(--dur-1) var(--ease-out), border-color var(--dur-1) var(--ease-out); }
+.group-links a:is(:hover, :focus-visible) { background: var(--brand-wash); border-color: var(--brand-line); }
+
+/* Body text */
+/* Body: 17px / 1.8 line height / 40 characters per line. 1.8 is the comfortable value for long-form Chinese (1.55 is enough for Latin, but Chinese glyphs fill the em box).
+   text-autospace automatically adds 1/8 em at Chinese–Latin boundaries; don't type extra spaces in the text. The two don't stack into double spacing, but mixing them makes spacing uneven. */
+.prose { max-width: var(--measure); font-size: 16.5px; line-height: 1.8; line-break: strict; text-autospace: normal; }
+/* Body text is left-aligned: when a Chinese line contains English and code, justification spreads the leftover space between every Chinese character */
+.prose > p, .prose > ul > li, .prose > ol > li, .prose > blockquote p { text-align: start; text-justify: auto; }
+.prose :is(h2, h3, h4) { letter-spacing: 0; }
+.prose p, .prose li { text-wrap: pretty; }
+.prose :is(p, li, td) code { overflow-wrap: anywhere; }
+.prose > p, .prose li { color: var(--text); }
+.prose p { margin: 0 0 1.15em; }
+.prose a { color: var(--ink); text-decoration: underline; text-decoration-color: var(--brand-line); text-decoration-thickness: 2px; text-underline-offset: 0.22em; }
+.prose a:hover { text-decoration-color: var(--brand); }
+/* Level-2 headings: hairline + monospace number (like section marks on engineering drawings). The number comes from a span prepended during MDX rendering. */
+.prose h2 { font-size: 1.45rem; line-height: 1.35; font-weight: 650; margin: 3rem 0 1rem; padding-top: 0.25rem; }
+.prose h3 { font-size: 1.15rem; line-height: 1.45; font-weight: 650; margin: 2.25rem 0 0.75rem; }
+.prose strong { color: var(--ink); font-weight: 650; }
+/* Chinese has no italic glyphs, so the browser synthesizes a slant for <em>, and slanted Chinese characters look bad. Chinese emphasis uses emphasis dots instead. */
+.prose em { font-style: normal; text-emphasis: filled dot; text-emphasis-position: under right; text-emphasis-color: var(--ink); }
+/* Table captions follow paper style: centered when they fit on one line; longer ones span the full width, left-aligned as usual (like singlelinecheck in the LaTeX caption package).
+   Captions are written as <p> and must override the margin of .prose p, hence .prose in the selector */
+.prose .table-caption, .table-caption { width: fit-content; max-width: 100%; margin: var(--space-6) auto 0.5rem; font-size: var(--t-small); font-weight: 600; color: var(--text); }
+.table-caption + .table-scroll { margin-top: 0; }
+/* In a table under a caption, the last column fits at least three or four characters, so “加载时” (at load time) is not split across two lines */
+.table-caption + .table-scroll th:last-child { min-width: 5.5rem; }
+.table-scroll { max-width: 100%; overflow-x: auto; margin: var(--space-6) 0 var(--space-8); }
+.table-scroll:focus-visible { outline-offset: -2px; }
+.prose table:not(astro-island table) { width: 100%; max-width: var(--measure); margin: 0; border-collapse: collapse; font-size: 0.92rem; line-height: 1.65; }
+.prose table:not(astro-island table) th { white-space: nowrap; text-align: left; font-weight: 600; color: var(--ink); font-size: 0.82rem; padding: 0 1rem 0.5rem 0; border-bottom: 1px solid var(--rule); }
+.prose table:not(astro-island table) td { padding: 0.65rem 1rem 0.65rem 0; border-bottom: 1px solid var(--line); vertical-align: top; color: var(--text); }
+.prose table:not(astro-island table) td:first-child { color: var(--ink); font-weight: 550; }
+.prose table:not(astro-island table) th[align='right'], .prose table:not(astro-island table) td[align='right'] { text-align: right; }
+.prose table:not(astro-island table) td[align='right'] { white-space: nowrap; }
+.prose table:not(astro-island table) td:nth-child(n+3) { font-variant-numeric: tabular-nums; }
+/* Code in tables doesn't wrap: file and parameter names split in two are the hardest to read */
+.prose table:not(astro-island table) :where(td, th) code { white-space: nowrap; }
+/* “Details” disclosure blocks in the text: derivations and exceptions, collapsed by default */
+.prose details.aside { max-width: var(--measure); margin: var(--space-4) 0 var(--space-8); padding: var(--space-3) var(--space-4); border-block: 1px solid var(--line); background: var(--side-bg); font-size: 0.95rem; color: var(--text); }
+.prose details.aside summary { cursor: pointer; color: var(--text); font-size: 0.9rem; font-weight: 600; transition: color var(--dur-1) var(--ease-out); }
+.prose details.aside summary:hover { color: var(--ink); }
+/* Every details element uses the same disclosure triangle: pointing right when collapsed, down when expanded, rotating at dur-2 */
+details > summary { list-style: none; }
+details > summary::-webkit-details-marker { display: none; }
+details:not(.group):not(.seg) > summary::before { content: ''; display: inline-block; width: 5px; height: 5px; margin: 0 0.55rem 0.12em 0.1rem; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(-45deg); opacity: 0.7; transition: transform var(--dur-2) var(--ease-move); }
+details[open]:not([data-want='closed']):not(.group):not(.seg) > summary::before, details[data-want='open'] > summary::before { transform: rotate(45deg); }
+.prose details.aside[open] summary { margin-bottom: 0.5rem; }
+.prose details.aside p { margin: 0 0 0.6em; }
+/* Block quotes use Songti + a thin vertical rule, so they look different from disclosure blocks (sans-serif + light background + rounded corners): one looks like a book, the other like a tool */
+.prose blockquote {
+  margin: 2rem 0;
+  padding: 0.35rem 0 0.35rem 1.25rem;
+  border-left: 2px solid var(--brand-line);
+  background: transparent;
+  font-family: var(--font-serif);
+  font-size: 1.05rem;
+  line-height: 1.9;
+  color: var(--ink);
+}
+.prose blockquote p:last-child { margin-bottom: 0; }
+
+.katex { font-size: 1.05em; }
+.katex-display { max-width: min(100%, var(--measure)); overflow: auto hidden; padding: var(--space-2) 0; margin: var(--space-6) 0; }
+.katex-display > .katex { width: max-content; min-width: 100%; }
+.prose .katex { overflow-wrap: normal; }
+@media (max-width: 44rem) {
+  /* On narrow screens only tables whose columns don't fit scroll horizontally: tables with five or more columns get 29rem;
+     a table under a caption (such as a page's Tables 1 and 2) has long file names in its first column and gets 24rem. Tables with few columns wrap as usual without extra width */
+  .prose table:not(astro-island table):has(> thead > tr > th:nth-child(5)) { min-width: 29rem; }
+  .table-caption + .table-scroll table { min-width: 24rem; }
+  .prose :is(ul, ol):not(astro-island *) { padding-inline-start: 1.45em; }
+}
+
+/* Figures: three widths (text 1.0× / wide 1.26× / bleed 1.52×), set by each figure's own data-width.
+   Captions always return to the text width: when a figure widens, the text stays put. That is the difference between a magazine and a slide deck.
+   Vertical spacing is about twice a paragraph's (48px), giving figures room to breathe. */
+.figure {
+  width: var(--fig-width, 100%);
+  margin: 3rem 0;
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  line-height: 1.5;
+  overflow: clip;
+  container-type: inline-size;
+}
+/* Wide and bleed: negative margins push the figure outside the text column, then margin-inline: auto centers it.
+   Margins are computed from the viewport, so narrow screens fall back to 1.0× automatically. */
+@media (min-width: 78rem) {
+  .prose > .figure[data-width='wide'] { margin-inline: calc((var(--measure) - var(--measure) * 1.26) / 2); }
+  .prose > .figure[data-width='full'] { margin-inline: calc((var(--measure) - var(--measure) * 1.52) / 2); }
+}
+.figure-body { padding: var(--figure-pad); }
+.figure :where(button, select, input:not([type='range'])) { touch-action: manipulation; }
+.figure :where(input[type='range']) { max-width: 100%; }
+.figure :where(.num, output) { font-variant-numeric: tabular-nums; font-feature-settings: 'tnum' 1; }
+@container (max-width: 32rem) {
+  .figure-body { overflow-x: auto; }
+  figure.figure .readout { column-gap: clamp(0.45rem, 2.5cqi, 1rem); }
+  figure.figure .v { font-size: clamp(1.2rem, 5.5cqi, 1.85rem); white-space: normal; overflow-wrap: anywhere; }
+  figure.figure .v small { font-size: 0.75rem; }
+}
+.figure .caption {
+  margin: 0;
+  padding: 0.85rem var(--figure-pad);
+  border-top: 1px solid var(--hair);
+  background: var(--bg);
+  font-size: var(--t-small);
+  color: var(--text);
+  line-height: 1.7;
+}
+
+/* Shared parameter buttons, including models, experiment options and diagram stages. */
+.chip-btn {
+  font: inherit;
+  -webkit-tap-highlight-color: transparent;
+  font-size: 0.84rem;
+  min-height: 32px;
+  padding: 0 0.85rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+  transition: border-color var(--dur-1) var(--ease-out), background-color var(--dur-2) var(--ease-out), color var(--dur-2) var(--ease-out), transform var(--dur-1) var(--ease-out);
+}
+/* Shrink slightly on press and spring back on release, confirming the click registered */
+.chip-btn:active { transform: scale(0.97); }
+@media (hover: none) { .chip-btn { min-height: 44px; } }
+.chip-btn:hover { border-color: var(--soft); color: var(--ink); }
+.chip-btn[aria-pressed='true'], .chip-btn[aria-checked='true'] { background: var(--ink); border-color: var(--ink); color: var(--surface); }
+/* In dark mode --ink is near white, so a selected button would outshine the figures; tone it down one step */
+[data-theme='dark'] .chip-btn[aria-pressed='true'], [data-theme='dark'] .chip-btn[aria-checked='true'] { background: #c9c9cf; border-color: #c9c9cf; color: #111214; }
+.chip-btn:disabled { cursor: default; opacity: 0.6; transform: none; }
+
+input[type='range'] { -webkit-appearance: none; appearance: none; height: 36px; background: transparent; cursor: pointer; }
+input[type='range']::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: var(--line); }
+input[type='range']::-moz-range-track { height: 4px; border-radius: 2px; background: var(--line); }
+input[type='range']::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none;
+  width: 18px; height: 18px; margin-top: -7px; border-radius: 50%;
+  background: var(--surface); border: 2px solid var(--brand); box-shadow: var(--shadow-sm);
+}
+input[type='range']::-moz-range-thumb { width: 14px; height: 14px; border-radius: 50%; background: var(--surface); border: 2px solid var(--brand); }
+
+.num { font-variant-numeric: tabular-nums; }
+
+/* √d: radical and radicand joined, in the KaTeX font, matching how it is written in formulas. */
+.sqrt { display: inline-flex; align-items: flex-start; white-space: nowrap; margin: 0 0.04em; vertical-align: -0.05em; }
+.sqrt-sign { font-family: 'KaTeX_Main', 'Times New Roman', serif; font-style: normal; line-height: 1; }
+.sqrt-arg { font-family: 'KaTeX_Math', 'Times New Roman', serif; font-style: italic; line-height: 1; padding: 0.04em 0.06em 0 0.02em; border-top: 0.07em solid currentColor; margin-left: -0.08em; margin-top: 0.04em; }
+
+/* Reduced motion: cancel all translation and scaling, keeping only very short fades so state changes stay visible */
+@media (prefers-reduced-motion: reduce) {
+  :root { --dur-1: 0ms; --dur-2: 80ms; --dur-3: 0ms; }
+  /* Every transition is reduced to opacity and color at no more than 80ms; translation, scale, size and position all jump straight into place */
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important;
+    transition-property: opacity, color, background-color, border-color, fill, stroke !important; transition-duration: 80ms !important;
+  }
+  /* Cancel every press-down scale (including :active rules in components) */
+  button:active, a:active, [role='radio']:active, [role='tab']:active { transform: none !important; }
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
+}
+
+/* Transitions between pages: on same-site navigation the top bar and sidebar stay put and only the content area cross-fades (cross-document View Transitions;
+   unsupported browsers navigate as usual). No sliding: the reader is changing pages, not moving within one page */
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition { navigation: auto; }
+}
+/* The old page stays still while the new page fades in on top: the two layers swap stacked, with no white or black flash in between */
+::view-transition-old(root) { animation: none; }
+::view-transition-new(root) { animation: vt-in var(--dur-2) var(--ease-out) both; }
+@keyframes vt-out { to { opacity: 0; } }
+@keyframes vt-in { from { opacity: 0; } }
+::view-transition-group(site-header), ::view-transition-group(site-side) { animation: none; }
+/* Section underline: position and width move from the old tab to the new one (dur-3, move easing); it stays put for page changes within a section */
+::view-transition-group(tab-line) { animation-duration: var(--dur-3); animation-timing-function: var(--ease-move); }
+::view-transition-old(tab-line), ::view-transition-new(tab-line) { animation: none; height: 100%; }
+::view-transition-old(site-header), ::view-transition-old(site-side) { display: none; }
+::view-transition-new(site-header), ::view-transition-new(site-side) { animation: none; }
+/* When the color scheme switches, the whole page cross-fades together: the top bar and sidebar must fade too, overriding the page-change rule that they stay put */
+html.theme-swap::view-transition-new(root) { animation: vt-in var(--dur-2) var(--ease-out) both; }
+html.theme-swap::view-transition-old(site-header), html.theme-swap::view-transition-old(site-side) { display: block; animation: none; }
+html.theme-swap::view-transition-new(site-header), html.theme-swap::view-transition-new(site-side) { animation: vt-in var(--dur-2) var(--ease-out) both; }
+
+/* Deep links and code in the article scroll with the content, and controls stay reachable by keyboard. */
+:is(.prose, .lead-figure) .heading-link {
+  display: inline-block;
+  margin-inline-start: 0.45em;
+  color: var(--brand);
+  font-family: var(--font-code);
+  font-size: 0.74em;
+  text-decoration: none;
+  opacity: 0;
+  transition: opacity var(--dur-1) var(--ease-out);
+}
+:is(.prose h2, .prose h3, .lead-figure-head):hover .heading-link,
+:is(.prose, .lead-figure) .heading-link:focus-visible { opacity: 1; }
+@media (hover: none) { :is(.prose, .lead-figure) .heading-link { opacity: 1; } }
+
+.code-frame { max-width: var(--measure); margin: var(--space-6) 0 var(--space-8); border: 1px solid var(--code-line); border-radius: var(--r-md); background: var(--code-bg); color: var(--code-text); }
+.code-bar { display: flex; align-items: center; gap: var(--space-2); padding: 0.5rem 0.65rem 0.5rem 1rem; border-bottom: 1px solid var(--code-line); font-size: 0.8rem; }
+.code-bar > span:first-child { font-family: var(--font-code); font-weight: 600; }
+.code-result { margin-inline-start: auto; color: var(--code-muted); }
+.code-bar button { color: inherit; background: transparent; border: 1px solid var(--code-line); border-radius: var(--r-sm); min-height: var(--control-min); padding: 0.26rem 0.55rem; font: inherit; cursor: pointer; white-space: nowrap; }
+.code-bar button:hover { border-color: var(--code-muted); }
+.code-frame :is(button, pre):focus-visible { outline-color: var(--code-muted); }
+.code-frame pre, .prose > pre { max-width: 100%; margin: 0; padding: var(--space-4); overflow-x: auto; background: var(--code-bg) !important; color: var(--code-text); font-family: var(--font-code); font-size: 0.88rem; line-height: 1.8; border-radius: 0 0 var(--r-md) var(--r-md); }
+.code-frame pre:focus-visible { outline-offset: -3px; }
+.code-frame code, .prose > pre code { background: none; padding: 0; border-radius: 0; color: inherit; font-size: inherit; }
+.code-frame pre:has(.line) { counter-reset: code-line; padding-inline-start: 0; }
+.code-frame .line::before {
+  counter-increment: code-line;
+  content: counter(code-line);
+  display: inline-block;
+  width: 3.6ch;
+  margin-inline-end: 1.35ch;
+  border-inline-end: 1px solid var(--code-line);
+  padding-inline-end: 0.8ch;
+  color: var(--code-muted);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+}

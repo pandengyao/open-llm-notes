@@ -1,0 +1,34 @@
+---
+// Component page. Written components render from MDX; unwritten ones get a placeholder page stating what the page will answer and who uses the component.
+import { getCollection, render } from 'astro:content';
+import Topic from '../layouts/Topic.astro';
+import TkFigure from '../components/common/TkFigure.astro';
+import { parts } from '../data/parts';
+
+export async function getStaticPaths() {
+  const topics = await getCollection('topics', (e: any) => e.id.startsWith('zh/'));
+  const written = new Set(topics.map((e: any) => e.id.replace(/^zh\//, '')));
+  return [
+    ...topics.map((entry: any) => ({ params: { slug: entry.id.replace(/^zh\//, '') }, props: { entry, partId: entry.id.replace(/^zh\//, '') } })),
+    ...parts.filter((p) => !written.has(p.id)).map((p) => ({ params: { slug: p.id }, props: { entry: null, partId: p.id } })),
+  ];
+}
+const { entry, partId } = Astro.props;
+let Content: any = null; let headings: any[] = [];
+if (entry) ({ Content, headings } = await render(entry));
+// The tokenizer page puts the full-sentence tokenization right below the lead: no extra subheading; the figure and its caption say what it is
+const leadFigure = partId === 'tokenizer' && entry ? true : null;
+---
+<Topic entry={entry} partId={partId} headings={headings}>
+  {leadFigure && (
+    <div slot="lead-figure" class="lead-figure">
+      <TkFigure id="fig1" label="图 1　Qwen3 切出的 token 及其 ID" />
+    </div>
+  )}
+  {Content && <Content />}
+</Topic>
+
+<style>
+  .lead-figure { margin-block: 0 clamp(1.25rem, 3vw, 2rem); }
+  .lead-figure > :global(figure) { margin-block: 0; }
+</style>

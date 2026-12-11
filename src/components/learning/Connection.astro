@@ -1,0 +1,36 @@
+---
+import { systemConnections, type ConnectionId } from '../../data/learning';
+import { experimentAnchor, type ExperimentId } from '../../data/experiments';
+import { partById } from '../../data/parts';
+import { rich } from '../../lib/rich';
+
+interface Props { id: ConnectionId }
+const { id } = Astro.props;
+const base = import.meta.env.BASE_URL;
+const connection = systemConnections[id];
+const steps: { topic: string; label?: string; anchor?: string; experiment?: ExperimentId; note: string }[] = connection.steps;
+---
+<section class="connection" aria-labelledby={`${id}-connection`}>
+  <h2 id={`${id}-connection`}>{connection.title}</h2>
+  <ol>
+    {steps.map((step) => {
+      const anchor = step.anchor ?? (step.experiment && experimentAnchor(step.experiment));
+      return <li>
+        <a href={`${base}${step.topic}/${anchor ? `#${anchor}` : ''}`} set:html={rich(step.label ?? partById[step.topic].name)} />
+        <p>{step.note}</p>
+      </li>;
+    })}
+  </ol>
+  <a class="route-link" href={`${base}paths/${connection.path}/`}>沿这条路径继续</a>
+</section>
+<style>
+  .connection { margin-block: var(--space-10); }
+  h2 { font-size: 1.17rem; margin: 0 0 var(--space-3); }
+  ol { list-style: none; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: var(--space-4); margin: 0 0 var(--space-3); padding: 0; }
+  li { border-top: 1px solid var(--rule); padding-top: var(--space-2); }
+  li a { color: var(--ink); font-weight: 650; text-decoration: underline; text-decoration-color: var(--brand-line); text-underline-offset: 0.22em; }
+  li a:hover { color: var(--brand); }
+  p { color: var(--soft); font-size: 0.88rem; margin: var(--space-1) 0 0; line-height: 1.65; }
+  .route-link { color: var(--brand); font-size: 0.88rem; }
+  @media (max-width: 40rem) { ol { grid-auto-flow: row; } }
+</style>

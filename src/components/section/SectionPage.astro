@@ -1,0 +1,97 @@
+---
+// Section landing page (model structure / engineering): the sidebar on the left lists this section's contents; the main column holds its overview diagram and grouped card wall.
+import Base from '../../layouts/Base.astro';
+import Sidebar from '../common/Sidebar.astro';
+import StructureMap from './StructureMap.astro';
+import Catalog from '../home/Catalog.astro';
+import Thumb from '../home/Thumb.astro';
+import Icon from '../common/Icon.astro';
+import { getCollection } from 'astro:content';
+import { sections, type SectionId } from '../../data/nav';
+
+interface Props { section: SectionId }
+const { section } = Astro.props;
+const base = import.meta.env.BASE_URL;
+const sec = sections.find((s) => s.id === section)!;
+const ready = (await getCollection('topics')).map((e: any) => e.id.replace(/^zh\//, ''));
+
+// Overview diagram for the engineering section: the stages a request passes through, in order
+const pipeline = [
+  { id: 'continuous-batching', label: '调度', note: '请求排队、拼成一批' },
+  { id: 'radix-attention', label: '前缀缓存', note: '开头相同的部分不重算' },
+  { id: 'kv-cache', label: 'KV cache', note: '存在显存、内存或外部存储' },
+  { id: 'flash-attention', label: '注意力算子', note: '少读写显存' },
+  { id: 'speculative-decoding', label: '解码循环', note: '一次验证多个候选 token' },
+];
+---
+<Base title={sec.label} description={sec.tagline} section={section} sidebarLabel={sec.label + '总览'}>
+  <Sidebar slot="sidebar" section={section} current={section} />
+  <main class="page knowledge-overview">
+    <header class="page-head">
+      <nav class="eyebrow" aria-label="知识路径"><a href={base}>首页</a><span aria-hidden="true">/</span><span>{sec.label}</span></nav>
+      <h1>{sec.label}总览</h1>
+      <p class="lead">{sec.tagline}</p>
+      {(section === 'structure' || section === 'systems') && (
+        <nav class="path-suggestions" aria-label="推荐学习路径">
+          <span>学习路径</span>
+          {section === 'systems' ? <><a href={base + 'paths/serving/'}>沿请求走一遍推理系统</a><a href={base + 'paths/distributed-cache/'}>学习分布式 KV cache</a></> : <><a href={base + 'paths/transformer/'}>从 token 走到下一个词</a><a href={base + 'paths/attention-cache/'}>从 Attention 看 KV cache</a></>}
+        </nav>
+      )}
+    </header>
+
+    {section === 'systems' && (
+      <section class="flow" aria-labelledby="pipeline-title">
+        <h2 id="pipeline-title">推理请求经过哪些环节</h2>
+        <ol>
+          {pipeline.map((s, i) => (
+            <li>
+              <a href={`${base}${s.id}/`}>
+                <span class="f-thumb"><Thumb id={s.id} /></span>
+                <span class="f-label">{s.label}</span>
+                <span class="f-note">{s.note}</span>
+              </a>
+              {i < pipeline.length - 1 && <span class="f-arrow" aria-hidden="true"><Icon name="ArrowRight" size={16} /></span>}
+            </li>
+          ))}
+        </ol>
+      </section>
+    )}
+
+    {section === 'structure' ? <StructureMap /> : <nav class="overview-jumps" aria-label={sec.label + '分组'}>
+      {sec.groups.map((group) => <a href={'#' + group.id}>{group.title}</a>)}
+    </nav>}
+    <Catalog groups={sec.groups.map((g) => ({ ...g, items: g.items.map((i) => ({ id: i.id })) }))} ready={ready} cols={4} headingLevel="h2" />
+  </main>
+</Base>
+<style>
+  .knowledge-overview .page-head { margin-bottom: var(--space-6); }
+  .eyebrow > span { color: var(--soft); }
+  .eyebrow a:hover { text-decoration: underline; text-underline-offset: 0.2em; }
+  .flow { margin: 0 0 var(--space-12); padding: var(--space-4); border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--surface); }
+  .flow h2 { margin: 0 0 var(--space-4); font-size: 1.13rem; }
+  .flow ol { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.35rem; }
+  .flow li { position: relative; min-width: 0; }
+  .flow a { display: flex; flex-direction: column; align-items: center; gap: 0.2rem; padding: 0.6rem 0.4rem; border-radius: var(--r-sm); text-align: center; transition: background-color var(--dur-1) var(--ease-out); height: 100%; }
+  .flow a:hover { background: var(--wash); }
+  .f-thumb { width: 100%; max-width: 10rem; }
+  .f-thumb :global(.aux) { display: none; }
+  .f-label { font-weight: 650; color: var(--ink); font-size: 0.92rem; margin-top: 0.25rem; }
+  .f-note { font-size: 0.82rem; color: var(--soft); }
+  .f-arrow { position: absolute; right: -0.65rem; top: 36%; color: var(--soft); pointer-events: none; }
+  .path-suggestions { display: flex; align-items: baseline; flex-wrap: wrap; gap: .4rem 1.25rem; margin-top: var(--space-6); font-size: .87rem; }
+  .path-suggestions span { color: var(--soft); }
+  .path-suggestions a { color: var(--brand); font-weight: 600; }
+  .path-suggestions a:hover { text-decoration: underline; text-underline-offset: .2em; }
+  .overview-jumps { display: flex; flex-wrap: wrap; gap: .25rem .9rem; padding-block: .55rem; margin-bottom: .4rem; }
+  .overview-jumps a { display: inline-block; padding: .3rem .48rem; margin-inline-start: -.48rem; border-radius: var(--r-sm); font-size: .86rem; color: var(--soft); }
+  .overview-jumps a:hover, .overview-jumps a:focus-visible { color: var(--brand); background: var(--wash); }
+  @media (max-width: 46rem) {
+    .flow ol { grid-template-columns: minmax(0, 1fr); gap: 0; }
+    .flow li + li { border-top: 1px solid var(--line); }
+    .flow a { display: grid; grid-template-columns: 4.5rem minmax(0, 1fr); grid-template-rows: auto auto; gap: 0 var(--space-3); text-align: left; justify-items: start; }
+    .f-thumb { grid-row: 1 / 3; }
+    .f-label { align-self: end; }
+    .f-note { align-self: start; }
+    .f-arrow { z-index: 1; top: auto; right: auto; bottom: -0.55rem; left: 2.15rem; background: var(--surface); transform: rotate(90deg); }
+  }
+</style>

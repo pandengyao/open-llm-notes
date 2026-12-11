@@ -1,0 +1,72 @@
+---
+title: QK-Norm：打分前先把 q、k 拉回固定尺度
+question: 已经除以 √d 了，Qwen3 为什么还要给 q、k 各做一次 RMSNorm？
+takeaway: 除以 √d 是一个固定的常数，抵消的是维度带来的尺度增长；它管不住训练中 q、k 自己变长。q、k 都由投影矩阵算出来，两个矩阵各放大 g 倍，分数就放大 g² 倍，softmax 塌到一个词上。ViT-22B 在 8B 参数时就遇到了：注意力分数涨到 5 万以上，权重几乎变成 one-hot，loss 发散。QK-Norm 在打分前对每个头的 q、k 各做一次归一化（Qwen3 用 RMSNorm，再乘一组可学习的逐维缩放），分数和投影矩阵的整体大小无关，尺度改由这组缩放决定，Qwen3 的实现仍然除以 √d。代价是每个头的 k 必须真的算出来才能归一化，MLA 推理时不展开每个头的 k，所以用不了，Kimi K2 改用 QK-Clip。
+---
+import QkNormGrowth from '../../../components/widgets/QkNormGrowth.svelte';
+import Predict from '../../../components/common/Predict.svelte';
+import PartLink from '../../../components/common/PartLink.astro';
+
+<PartLink id="attention-scaling" label="缩放点积那一页" />讲过：$q \cdot k$ 是 $d$ 项相加，在初始化时分量独立的假设下，方差随维度线性增长，除以 $\sqrt{d}$ 把它拉回 1。那个推导只管开局。训练开始以后，投影矩阵 $W_Q$、$W_K$ 会变，$q$、$k$ 的长度也跟着变，除以的却始终是同一个常数。
+
+Qwen3 在打分之前多做了一步：每个头的 $q$、$k$ 各过一次 <PartLink id="rmsnorm" />。技术报告的原话是，去掉 Qwen2 用的 QKV 偏置，引入 QK-Norm，“以保证 Qwen3 训练稳定”（Yang 等 2025，arXiv 2505.09388，§2）。这一页讲它防的是什么。
+
+<Predict
+  client:visible={{ rootMargin: "400px" }}
+  prompt="训练中 q、k 的两个投影矩阵整体各变成原来的 2 倍（方向不变）。只除以 √d、不做 QK-Norm 时，注意力分数变成原来的几倍？"
+  options={["2 倍", "4 倍", "不变：除以 √d 已经把尺度管住了"]}
+  answer={1}
+  explain="4 倍。q 和 k 各大 2 倍，点积大 2 × 2 = 4 倍。√d 只和维度有关，训练中不变，挡不住这种增长。Wortsman 等 2023（arXiv 2309.14322，§3.1.1）把这叫作分数对参数范数的二次依赖，并在附录里发现分数变大主要是因为 q、k 变长，而不是方向变得更对齐。"
+/>
+
+## 看它怎么坏的
+
+下面的分数是 Qwen3-0.6B-Base 一个头的真实分数：第 7 层第 15 个头，“小说”对“我昨天在书店买了一本小说”8 个 token 的打分（QK-Norm、RoPE 之后，已除以 $\sqrt{128}$；脚本 `scripts/qk-norm/qwen_qknorm_probe.py`）。保持“不归一化”，把 $W_Q$、$W_K$ 的放大倍数往右拖。
+
+<QkNormGrowth client:visible={{ rootMargin: "400px" }} />
+
+放大 1.5 倍，分数就到了 2.25 倍，最大的权重从 35.4% 升到 59.8%；放大 4 倍，分数是 16 倍，99.2% 的注意力都给了第一个 token，权重对分数的敏感度只剩 3.2%。切到 QK-Norm，再怎么拖分数都不动。
+
+这不只是推演。ViT-22B（Dehghani 等 2023，arXiv 2302.05442，§2、附录 B）在把 ViT 做大时遇到了：大约 8B 参数时，学习率 1e-3 下 loss 先正常下降，2000 步以内又一路涨上去。原因是注意力分数涨到了 5 万以上，softmax 之后几乎是 one-hot，熵接近 0，训练的 loss 和梯度跟着失稳（图 1）。加上 QK-Norm 以后，同样的学习率能稳定训练。Wortsman 等 2023 发现小模型在学习率够大时也会出现同样的分数增长，而且没有 QK-Norm 时，模型越大，能用的最大学习率越小（§3.1.1，图 1、图 2）。
+
+## 它改了哪一处
+
+只在打分之前，对每个头的 $q$、$k$ 各做一次归一化：
+
+$$
+\text{score}_{ij} = \frac{\mathrm{Norm}_q(q_i) \cdot \mathrm{Norm}_k(k_j)}{\sqrt{d}}
+$$
+
+Qwen3 的 Norm 是 RMSNorm，沿每个头的 128 维做，$q$、$k$ 各有一组 128 维的可学习缩放 $\gamma$（transformers 的 `Qwen3Attention` 里的 `q_norm`、`k_norm`，每层各一个，这一层的所有头共用），之后才做 RoPE、除以 $\sqrt{128}$。ViT-22B 原文的公式里写的是 LayerNorm（§2），但同一节也说明，它沿用 PaLM 的做法，所有 LayerNorm 都不加偏置、不减均值，实际上和 RMSNorm 是同一种归一化（见 <PartLink id="rmsnorm" /> 那一页）。
+
+**为什么这样就管住了**：RMSNorm 满足 $\mathrm{RMSNorm}(c\,x) = \mathrm{RMSNorm}(x)$（$c > 0$，忽略数值稳定项 $\epsilon$）。不管 $W_Q$、$W_K$ 整体变大多少，归一化以后的 $q$、$k$ 都一样，分数也一样。分数的尺度改由 $\gamma$ 决定：RMSNorm 之后每个分量的均方根是 1，长度约为 $\sqrt{d}$，乘上 $\gamma$ 以后，$|q \cdot k| / \sqrt{d}$ 不超过 $\sqrt{d}\,\max|\gamma_q|\,\max|\gamma_k|$（柯西-施瓦茨不等式；RoPE 是旋转，不改长度）。
+
+这个上界并不紧。Qwen3-0.6B-Base 的 $\gamma$ 学得不小：$k$ 的 $\gamma$ 最大到 96.5（第 1 层），按上式算出的上界在 184 到 12,897 之间；实际在 WikiText-2 的 512 个 token 上，每层出现的最大 $|$分数$|$ 只有 15 到 48。QK-Norm 不保证分数小，它保证的是分数不再随 $W_Q$、$W_K$ 的整体大小平方增长。分数的上界由 $\gamma$ 这 256 个数控制；在上界以内，实际分数仍取决于归一化后 $q$、$k$ 的方向和对齐程度，两者越对齐，分数越大。
+
+训练好的模型离不开这一步。同一个模型，推理时把 28 层的 `q_norm`、`k_norm` 都去掉，不再训练，WikiText-2 上的困惑度从 13.9 变成 30 万（4 × 1024 个 token）。这不能说明没有 QK-Norm 就训不出来：模型是在 QK-Norm 下学出来的，投影矩阵本来就没有被约束成合适的大小。实测归一化之前 $q$ 的均方根，从第 2 层的 0.16 到第 28 层的 14.7，差了九十倍，靠 RMSNorm 才把每层的分数拉到同一个量级。
+
+## 为什么是这个形式
+
+几个合理的替代办法：
+
+- **把分数截住（logit soft-capping）**：Gemma 2 对注意力分数做 $50 \tanh(\text{score}/50)$，分数再大也不超过 50（Gemma Team 2024，arXiv 2408.00118，§2）。它限制的是送进 softmax 的结果，$q$、$k$ 本身仍可以变得很大。Kimi K2 的报告认为，截断之前点积仍可能涨得过大（arXiv 2507.20534，§2.1）。Gemma 3 把 Gemma 2 的 soft-capping 换成了 QK-Norm（arXiv 2503.19786，§2）。
+- **归一化成单位长度，再乘一个可学习的数**：Henry 等 2020（arXiv 2010.04245）的 QKNorm 用 L2 归一化，点积变成余弦，范围固定在 −1 到 1，不再除以 $\sqrt{d}$，改乘一个可学习的标量 $g$。余弦太小，softmax 分不开，所以 $g$ 不能太小，作者按训练数据的句长给了一个初始化公式（式 3）。在 5 个低资源翻译任务上平均提高 0.928 BLEU。缩放点积那一页的最后一节讲过为什么这时不能再除以 $\sqrt{d}$。
+- **直接缩小投影权重（QK-Clip）**：<PartLink id="mla" /> 推理时不为每个头展开 $k$（矩阵被吸收进了 $q$ 一侧），没有一个可以归一化的 $k$，Kimi K2 报告因此说 QK-Norm 不适用于 MLA。它的办法是每步更新之后看每个头这一批的最大分数，超过阈值 $\tau = 100$ 就把这个头的 $W_Q$、$W_K$ 按比例缩小（§2.1）。前向计算不变，所以和 MLA 兼容；代价是要在训练里另外监控每个头的最大分数。报告说，用 Muon 优化器的中等规模模型（激活 9B）不加 QK-Clip 时最大分数很快超过 1000（图 2）。
+
+QK-Norm 和除以 $\sqrt{d}$ 并不冲突。Qwen3 的实现两个都做：先归一化，再除以 $\sqrt{128}$（`self.scaling = head_dim ** -0.5`）。归一化以后每个头 $q$、$k$ 的长度约为 $\sqrt{d}$（乘 $\gamma$ 之前），量级和缩放点积那一页的估计一致，所以照样除以 $\sqrt{d}$。
+
+## 用在哪些模型里
+
+DeepSeek-V4-Pro 用的是 MQA 式的压缩条目：每层只有 1 条 512 维的 KV 条目，它对 128 个 query 头和这 1 条条目各做一次 RMSNorm，之后仍除以 $\sqrt{512}$。条目只有一条、在推理时是真的存下来的，所以能归一化，这和 MLA 的情况不同。其余模型的写法见各自的模型页。
+
+## 换一个情境想想
+
+<Predict
+  client:visible={{ rootMargin: "400px" }}
+  prompt="一个用了 QK-Norm 的模型（像 Qwen3 一样，每层一组 128 维的 γ_q、一组 128 维的 γ_k，这一层的各个头共用）。固定归一化之前的 q、k 不变，把这一层的 γ_q、γ_k 都乘 3。某个头的分数会怎样？"
+  options={["不变：QK-Norm 已经把尺度固定了", "变成 9 倍", "变成 3 倍"]}
+  answer={1}
+  explain="9 倍。归一化之前的 q、k 没变，归一化以后也没变；γ 乘在归一化之后，q、k 各大 3 倍，点积大 9 倍。所以 QK-Norm 不是硬上限：分数还能变大。整体尺度从由两个大矩阵决定，换成了由每层两组、各头共用的 128 维缩放决定。真实训练里 γ 和别的参数同时在变，q、k 的方向变得更对齐，分数也会变大，就不会恰好是 9 倍。这些数会不会长得太快，取决于优化器和学习率；Qwen3-0.6B 里 k 的 γ 最大就到了 96.5。"
+/>
+
+<PartLink id="attention-sink" label="门控与 Attention Sink 那一页" />讲过另一种和分数大小有关的现象：很多头把大部分权重放在开头的 token 上。QK-Norm 不阻止这种模式，它只管分数整体的尺度，不管权重放在哪里。本页图里的那个头，第一个 token 本来就得分最高。

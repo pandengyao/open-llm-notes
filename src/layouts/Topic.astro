@@ -1,0 +1,301 @@
+---
+// Component page layout: section sidebar on the left, article in the middle, on-page TOC on the right.
+// When entry is empty, this is a “正在写” (in progress) placeholder page: it shows only the question the page will answer, who uses the component, and related components.
+import Base from './Base.astro';
+import Sidebar from '../components/common/Sidebar.astro';
+import RelatedTopics from '../components/common/RelatedTopics.astro';
+import Thumb from '../components/home/Thumb.astro';
+import { getCollection, getEntries } from 'astro:content';
+import { partById } from '../data/parts';
+import { models, partNote } from '../data/models';
+import layerPatterns from '../data/layer-patterns.json';
+import { sections, sectionOf } from '../data/nav';
+import { rich } from '../lib/rich';
+import { gists } from '../data/gists';
+import PrevNext from '../components/common/PrevNext.astro';
+import { essence, views } from '../data/essence';
+import { experiments, experimentAnchor, type ExperimentId } from '../data/experiments';
+import TopicEvidence from '../components/common/TopicEvidence.astro';
+import Connection from '../components/learning/Connection.astro';
+import { connectionIds, learningPaths } from '../data/learning';
+
+const { entry, partId, headings = [] } = Astro.props;
+// Edit link: one click from the rendered page to the exact MDX file on GitHub's web editor.
+// Only pages that exist as MDX get it; placeholder pages have nothing to edit.
+const editUrl = entry
+  ? `https://github.com/pandengyao/open-llm-notes/edit/main/src/content/topics/${entry.id}.mdx`
+  : null;
+const base = import.meta.env.BASE_URL;
+const part = partById[partId];
+const d = entry?.data;
+const title = d?.title ?? part.name;
+const subtitle = part.full && part.full !== part.name ? part.full : '';
+const question = d?.question ?? part.question;
+const section = sectionOf(partId);
+const sec = sections.find((s) => s.id === section)!;
+const group = sec.groups.find((g) => g.items.some((i) => i.id === partId));
+const pre = d?.prerequisites?.length ? await getEntries(d.prerequisites) : [];
+
+const readyList = (await getCollection('topics')).map((e: any) => ({ id: e.id.replace(/^zh\//, ''), title: e.data.title as string }));
+const readyIds = new Set(readyList.map((e) => e.id));
+const usedBy = models.filter((m) => [...m.attention.parts, ...m.ffn.parts, ...m.position, ...m.extras].includes(partId));
+// A model's note on this component; if there is none, don't pad it with the model's general introduction
+const usedNote = (m: any) => partNote(m, partId, (layerPatterns as Record<string, string[]>)[m.id] ?? []);
+const firstExperiment = entry && (Object.keys(experiments) as ExperimentId[]).find((id) => experiments[id].topic === partId);
+const connection = connectionIds.find((id) => id === partId);
+const paths = learningPaths.filter((path) => path.steps.some((step) => 'topic' in step && step.topic === partId));
+const toc = headings.filter((h: any) => h.depth === 2);
+---
+<Base title={title} description={question} section={section} toc={!!entry && toc.length > 0} sidebarLabel={group && group.title !== title ? `${sec.label} › ${group.title} › ${part.name}` : `${sec.label} › ${part.name}`}>
+  <Sidebar slot="sidebar" section={section} current={partId} />
+  {entry && toc.length > 0 && (
+    <nav slot="toc" class="toc" data-article-outline aria-label="本页内容">
+      <p class="toc-title">本页内容</p>
+      <ol>
+        <li class="toc-bar" aria-hidden="true"></li>
+        {toc.map((h: any) => <li><a href={`#${h.slug}`} set:html={rich(h.text)} /></li>)}
+        <li><a href="#takeaway">一句话总结</a></li>
+      </ol>
+    </nav>
+  )}
+
+  <main class="page narrow knowledge-article">
+    <header class="page-head">
+      <nav class="eyebrow" aria-label="知识路径"><a href={base + sec.href}>{sec.label}</a>{group && group.title !== title && <><span class="sep" aria-hidden="true">/</span><a href={base + sec.href + '#' + group.id}>{group.title}</a></>}</nav>
+      <h1 set:html={rich(title)} />
+      {subtitle && <p class="full-name">{subtitle}</p>}
+      <p class="lead" set:html={rich(question)} />
+      {firstExperiment && <a class="experiment-jump" href={`#${experimentAnchor(firstExperiment)}`}>直接做实验 <span aria-hidden="true">↓</span></a>}
+      {pre.length > 0 && (
+        <p class="pre">先看：{pre.map((p: any, i: number) => (<>{i > 0 && '、'}<a href={`${base}${p.id.replace(/^zh\//, '')}/`}>{p.data.title}</a></>))}</p>
+      )}
+    </header>
+
+    {entry && toc.length > 0 && (
+      <details class="inline-toc">
+        <summary>本页内容</summary>
+        <nav data-article-outline aria-label="本页内容">
+          <ol>
+            {toc.map((h: any) => <li><a href={`#${h.slug}`} set:html={rich(h.text)} /></li>)}
+            <li><a href="#takeaway">一句话总结</a></li>
+          </ol>
+        </nav>
+      </details>
+    )}
+
+    <slot name="lead-figure" />
+
+    {essence[partId] && (
+      <section class="essence" aria-label="本质">
+        <p class="e-label">本质</p>
+        <p class="e-text" set:html={rich(essence[partId].text)} />
+        {essence[partId].source && <p class="e-src">出处：{essence[partId].source}</p>}
+        {views[partId] && (
+          <div class="e-view">
+            <p class="e-text soft" set:html={rich(views[partId].text)} />
+            {views[partId].source && <p class="e-src">出处：{views[partId].source}</p>}
+          </div>
+        )}
+      </section>
+    )}
+
+    {entry ? (
+      <article class="prose body"><slot /></article>
+    ) : (
+      <section class="pending">
+        <span class="p-thumb"><Thumb id={partId} /></span>
+        <div>
+          <p class="p-title">简短回答</p>
+          <p class="gist" set:html={rich(gists[partId] ?? '')} />
+          <p class="p-note">完整的讲解还没写。写好的有：{readyList.map((e, i) => <>{i > 0 && '、'}<a href={`${base}${e.id}/`} set:html={rich(e.title)} /></>)}。</p>
+        </div>
+      </section>
+    )}
+
+    {d && (
+      <section class="takeaway" id="takeaway">
+        <p class="label">一句话总结</p>
+        <p class="t-text" set:html={rich(d.takeaway)} />
+      </section>
+    )}
+
+    {usedBy.length > 0 && (
+      <section class="used">
+        <h2 class="label">哪些模型用了它</h2>
+        <ul>
+          {usedBy.filter((m) => usedNote(m)).map((m) => (
+            <li><a href={`${base}models/${m.id}/`}><strong>{m.name}</strong><span>{usedNote(m)}</span></a></li>
+          ))}
+          {usedBy.some((m) => !usedNote(m)) && (
+            <li class="rest"><strong>其余按通用做法</strong><span>{usedBy.filter((m) => !usedNote(m)).map((m, i) => <>{i > 0 && '、'}<a href={`${base}models/${m.id}/`}>{m.name}</a></>)}</span></li>
+          )}
+        </ul>
+      </section>
+    )}
+    {connection && <Connection id={connection} />}
+    <RelatedTopics part={part} ready={readyIds} />
+    {d && <TopicEvidence id={partId} />}
+    {d && paths.length > 0 && <nav class="path-links" aria-label="相关学习路径">
+      <span>放回知识脉络</span>
+      {paths.map((path) => <a href={`${base}paths/${path.id}/`}>{path.title}</a>)}
+    </nav>}
+    {d && (
+      <p class="article-feedback">
+        发现内容有误？<a href={editUrl} target="_blank" rel="noopener">直接在 GitHub 修改这一页</a>，或在 GitHub <a href="https://github.com/pandengyao/open-llm-notes/issues/new?template=correction.yml">提交勘误</a>。
+      </p>
+    )}
+    <PrevNext section={section} id={partId} />
+  </main>
+</Base>
+<script>
+  import { enhanceArticle } from '../lib/article';
+  const article = document.querySelector<HTMLElement>('.prose.body');
+  if (article) enhanceArticle(article);
+
+  // The right rail and the in-article TOC share one current section. On a TOC click the target is marked first, and tracking resumes once scrolling settles.
+  const links = new Map<string, HTMLAnchorElement[]>();
+  document.querySelectorAll<HTMLAnchorElement>('[data-article-outline] a[href^="#"]').forEach((link) => {
+    const id = decodeURIComponent(link.hash.slice(1));
+    links.set(id, [...(links.get(id) ?? []), link]);
+  });
+  const targets = [...links.keys()].map((id) => document.getElementById(id)).filter((node): node is HTMLElement => !!node);
+  const bar = document.querySelector<HTMLElement>('nav.toc .toc-bar');
+  let locked = false, ticking = false, idle = 0;
+  const mark = (id: string | null) => {
+    let visible: HTMLAnchorElement | undefined;
+    links.forEach((rows, key) => rows.forEach((link) => {
+      if (id === key) {
+        link.setAttribute('aria-current', 'location');
+        if (link.closest('nav.toc')) visible = link;
+      } else link.removeAttribute('aria-current');
+    }));
+    if (!bar) return;
+    if (!visible || visible.offsetHeight === 0) { bar.style.opacity = '0'; return; }
+    const first = bar.style.opacity !== '1';
+    if (first) bar.classList.add('jump');
+    bar.style.transform = 'translateY(' + visible.offsetTop + 'px)';
+    bar.style.height = visible.offsetHeight + 'px';
+    bar.style.opacity = '1';
+    if (first) requestAnimationFrame(() => bar.classList.remove('jump'));
+  };
+  const update = () => {
+    ticking = false;
+    if (locked) return;
+    const line = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) + 4;
+    let id: string | null = null;
+    for (const target of targets) if (target.getBoundingClientRect().top <= line) id = target.id;
+    if (innerHeight + scrollY >= document.documentElement.scrollHeight - 2 && targets.length) id = targets[targets.length - 1].id;
+    mark(id);
+  };
+  const unlock = () => { locked = false; clearTimeout(idle); update(); };
+  addEventListener('scroll', () => {
+    if (locked) { clearTimeout(idle); idle = window.setTimeout(unlock, 120); return; }
+    if (!ticking) { ticking = true; requestAnimationFrame(update); }
+  }, { passive: true });
+  addEventListener('resize', update);
+  for (const event of ['wheel', 'touchstart', 'keydown']) addEventListener(event, () => { if (locked) unlock(); }, { passive: true });
+  links.forEach((rows, id) => rows.forEach((link) => link.addEventListener('click', () => {
+    mark(id);
+    locked = true;
+    clearTimeout(idle);
+    idle = window.setTimeout(unlock, 1200);
+  })));
+  update();
+</script>
+<style>
+  /* Text and figures share one width: the whole content column is the text column (45rem), so figures, “先猜一猜” (guess first) blocks, experiments and tables align with the text on both sides
+     and the right edge is a straight line. The text is not widened further: 720px at 16.5px is about 44 Chinese characters, already the comfortable limit for long-form Chinese */
+  .knowledge-article { min-height: 100%; --measure: 45rem; max-width: calc(var(--measure) + 2 * var(--knowledge-gutter)); }
+  .knowledge-article .page-head { margin-bottom: 2.5rem; }
+  .full-name { margin: -0.4rem 0 0.75rem; font-size: 0.95rem; color: var(--soft); }
+  /* Chinese headings get no tightened letter-spacing: negative tracking makes the strokes of adjacent characters collide. The 41px step gives a 2.4× contrast with body text */
+  .knowledge-article .page-head h1 { max-width: none; font-size: 2.1rem; font-weight: 700; letter-spacing: 0; line-height: 1.25; text-wrap: balance; color: var(--ink); }
+  .knowledge-article .lead { max-width: var(--measure); font-family: var(--font-serif); font-size: 1.12rem; line-height: 1.85; color: var(--text); }
+  .page :global(.prose > .code-frame) { margin-block: var(--space-6) var(--space-8); }
+  .page :global(.prose > .katex-display) { margin-block: var(--space-4) var(--space-6); }
+  .page :global(.prose) { max-width: none; }
+  .page :global(.prose > p), .page :global(.prose > h2), .page :global(.prose > h3), .page :global(.prose > blockquote), .page :global(.prose > ul), .page :global(.prose > ol) { max-width: var(--measure); }
+  .inline-toc { display: none; margin: 0 0 var(--space-8); padding-block: var(--space-2); border-block: 1px solid var(--line); }
+  .inline-toc summary { color: var(--ink); font-weight: 600; font-size: .9rem; cursor: pointer; padding-block: .26rem; }
+  .inline-toc ol { list-style: none; display: grid; gap: var(--space-1) var(--space-6); grid-template-columns: repeat(2, minmax(0, 1fr)); margin: var(--space-3) 0 0; padding: 0; }
+  .inline-toc a { display: block; padding: 0.22rem 0; font-size: 0.88rem; color: var(--soft); }
+  .inline-toc a:is(:hover, :focus-visible, [aria-current]) { color: var(--brand); }
+  .inline-toc [aria-current] { font-weight: 650; }
+  :global(html.toc-off) .inline-toc { display: block; }
+  @media (max-width: 64rem) { .inline-toc { display: block; } }
+  .pre { font-size: 0.86rem; color: var(--soft); margin: 1rem 0 0; }
+  .pre a { color: var(--brand); }
+  .experiment-jump { display: inline-block; margin-top: var(--space-3); color: var(--brand); font-size: 0.88rem; font-weight: 600; text-decoration: underline; text-decoration-color: var(--brand-line); text-underline-offset: 0.25em; }
+  .experiment-jump:hover { text-decoration-color: var(--brand); }
+  .experiment-jump span { margin-inline-start: .24rem; }
+
+  .pending { display: grid; grid-template-columns: 17rem 1fr; gap: 2rem; align-items: center; padding: 1.75rem; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
+  .p-thumb { display: block; padding: 0.75rem; border-radius: 12px; background: var(--bg); }
+  .pending p { margin: 0 0 0.75rem; font-size: 0.95rem; line-height: 1.75; color: var(--text); }
+  .pending .gist { font-family: var(--font-serif); font-size: 1.05rem; line-height: 1.85; color: var(--ink); }
+  .pending .p-note { margin: 0.4rem 0 0; font-size: 0.85rem; color: var(--soft); }
+  .pending .p-note a { color: var(--brand); }
+  .p-title { font-weight: 650; color: var(--ink) !important; font-size: 1rem !important; }
+  .pending a { font-size: 0.88rem; color: var(--brand); font-weight: 550; }
+
+  .label { font-size: 0.8rem; font-weight: 600; color: var(--soft); margin: 0 0 0.75rem; letter-spacing: 0; }
+  /* Essence: the one sentence at the top of each component page that states plainly what it does (AGENTS.md, product principle 4) */
+  /* Essence: no box, only an ink-green left rule and Songti type, to set it apart from the frames of interactive figures */
+  .eyebrow a:hover { text-decoration: underline; text-underline-offset: 0.2em; }
+  .eyebrow .sep { color: var(--faint); margin: 0 0.1rem; }
+  /* The essence sentence is the most important line on the page: Songti, 20px, a larger left indent, like an epigraph in a book.
+     No background and no rounded corners, just an ink-green vertical rule, to set it apart from figure cards. */
+  .essence { max-width: var(--measure); margin: 0 0 2.5rem; padding: 0.15rem 0 0.15rem 1.1rem; border-left: 2px solid var(--brand); }
+  .e-label { margin: 0 0 0.35rem; font-size: 0.75rem; font-weight: 650; color: var(--ink); letter-spacing: 0.04em; }
+  .e-text { margin: 0; font-family: var(--font-serif); font-size: 1.08rem; line-height: 1.85; color: var(--ink); text-wrap: pretty; text-align: start; }
+  .e-text.soft { font-size: 0.98rem; color: var(--text); }
+  .e-src { margin: 0.4rem 0 0; font-size: 0.76rem; color: var(--soft); }
+  .e-view { margin-top: 0.85rem; padding-top: 0.8rem; border-top: 1px dashed var(--line); }
+  /* One-sentence summary: no divider; whitespace and the size contrast with the surrounding text set it apart */
+  .takeaway { max-width: var(--measure); margin-top: calc(var(--space-12) + var(--space-4)); }
+  .takeaway .label { color: var(--brand); font-size: 0.86rem; }
+  .t-text { margin: 0; font-family: var(--font-serif); font-size: 1.12rem; line-height: 1.85; color: var(--ink); }
+
+  .used { margin-top: 3rem; }
+  .used .label { font-size: 1.15rem; font-weight: 650; color: var(--ink); margin: 0 0 0.9rem; letter-spacing: 0; }
+  .used ul { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--rule); }
+  .used li { border-bottom: 1px solid var(--line); }
+  .used li > a, .used .rest { display: grid; grid-template-columns: minmax(8rem, 11rem) minmax(0, 1fr); gap: 1.25rem; padding: 0.75rem 0.25rem; font-size: 0.88rem; line-height: 1.65; }
+  .used li > a:hover { background: var(--wash); }
+  .used strong { color: var(--ink); font-weight: 650; }
+  .used span { color: var(--soft); }
+  .used .rest strong { color: var(--soft); font-weight: 600; }
+  .used .rest a { color: var(--text); text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 0.2em; }
+  .used .rest a:hover { text-decoration-color: var(--brand); }
+
+  .path-links { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2) var(--space-4); margin-block: var(--space-8); font-size: 0.88rem; }
+  .path-links span { color: var(--soft); }
+  .path-links a { color: var(--brand); }
+  .article-feedback { margin-top: 3rem; font-size: 0.82rem; color: var(--soft); line-height: 1.8; }
+  .article-feedback a { color: var(--soft); text-decoration: underline; }
+
+  .toc { font-size: var(--t-small); }
+  .toc-title { padding-bottom: 0.25rem; font-weight: 600; color: var(--ink); margin: 0 0 0.6rem; }
+  .toc ol { position: relative; list-style: none; margin: 0; padding: 0; border-left: 1px solid var(--line); }
+  .toc a { display: block; padding: 0.34rem 0 0.34rem 0.85rem; color: var(--soft); line-height: 1.5; transition: color var(--dur-1) var(--ease-out); }
+  .toc a:is(:hover, :focus-visible, [aria-current]) { color: var(--brand); }
+  /* Current-section indicator: a single vertical bar that slides to the new item as the page scrolls */
+  .toc :global(.toc-bar) { position: absolute; left: -1.5px; top: 0; width: 2px; height: 0; border-radius: 1px; background: var(--brand); opacity: 0; pointer-events: none;
+    transition: transform var(--dur-2) var(--ease-move), height var(--dur-2) var(--ease-move), opacity var(--dur-2) var(--ease-out); }
+  .toc :global(.toc-bar.jump) { transition: none; }
+  /* On narrow screens justification widens the gaps between Chinese characters; a ragged right edge reads better */
+  /* With the sidebar collapsed, the top location bar already shows the full path (section › group › page), so the breadcrumb in the article is not repeated */
+  @media (max-width: 64rem) {
+    .page-head .eyebrow { display: none; }
+  }
+  @media (max-width: 46rem) {
+    .e-text { text-align: start; text-justify: auto; }
+    .knowledge-article .page-head { margin-bottom: 1.75rem; }
+  }
+  @media (max-width: 38rem) {
+    .used li > a, .used .rest { grid-template-columns: minmax(0, 1fr); gap: 0.15rem; }
+    .pending { grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
+    .p-thumb { max-width: 16rem; }
+    .inline-toc ol { grid-template-columns: 1fr; }
+  }
+</style>

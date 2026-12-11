@@ -1,0 +1,207 @@
+// Build-time consistency checks for content that the TypeScript compiler cannot see.
+// Run with `node scripts/check-content.mjs`; `npm test` runs it after the unit tests.
+//
+// Errors (exit 1):
+//   - frontmatter is missing, unclosed or not a YAML mapping
+//   - two components share an id, or parts.ts and catalog.ts disagree about an id
+//   - an article's `question` differs from the same component's in parts.ts
+//   - a catalog entry has no article and is not a known post-training placeholder
+//   - a <PartLink> target does not exist in parts.ts
+//   - a <TkFigure> id has no figure
+//   - a component used in the prose of an article is not imported in that file
+// Warnings (printed, exit 0):
+//   - a component has no thumbnail in src/figures/parts.ts (the “待写” placeholder shows)
+//   - a component id or figure id is computed rather than written literally
+//   - the terminology blacklist matches
+//
+// Only the Node standard library plus `yaml` are used. parts.ts and catalog.ts are imported
+// directly: Node strips the TypeScript types, so they stay the single source of truth.
+import { readFile, readdir } from 'node:fs/promises';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { parse as parseYaml } from 'yaml';
+
+const ROOT = path.resolve(import.meta.dirname, '..');
+const TOPICS = path.join(ROOT, 'src/content/topics/zh');
+
+// Post-training components have parts and catalog entries but no article yet. This exemption only
+// covers the missing article; they still need a parts entry and a catalog row.
+const PENDING = new Set(['sft', 'dpo', 'grpo', 'distillation']);
+
+// Colloquial substitutes for standard terms (see the writing rules in AGENTS.md). Warnings only:
+// “编号” is legitimate when quoting a config field name, so a human judges each hit.
+const TERM_BLACKLIST = [{ pattern: /编号/g, hint: 'use “token ID”, “位置索引” or “序号” instead of “编号”' }];
+
+const errors = [];
+const warnings = [];
+const rel = (p) => path.relative(ROOT, p);
+
+const load = (p) => import(pathToFileURL(path.join(ROOT, p)).href);
+
+const { parts } = await load('src/data/parts.ts');
+const { structureFamilies, systemsFamilies, postTrainingFamilies } = await load('src/data/catalog.ts');
+const { FRONTMATTER, attributesOf, stripBlocks, tagsOf } = await load('src/lib/mdx-tags.ts');
+
+// A duplicate id would silently shadow the earlier entry in every lookup below.
+const partById = new Map();
+for (const part of parts) {
+  if (partById.has(part.id)) errors.push(`src/data/parts.ts: “${part.id}” is defined more than once`);
+  partById.set(part.id, part);
+}
+const catalogIds = [...structureFamilies, ...systemsFamilies, ...postTrainingFamilies].flatMap((f) => f.items);
+
+/** Frontmatter as a plain object. Returns {} when the block is unusable; the error is recorded. */
+function readFrontmatter(source, file) {
+  const match = source.match(FRONTMATTER);
+  if (!match) {
+    errors.push(`${rel(file)}: does not start with a frontmatter block closed by a --- line`);
+    return {};
+  }
+  let data;
+  try {
+    data = parseYaml(match[1]);
+  } catch (e) {
+    errors.push(`${rel(file)}: frontmatter is not valid YAML (${String(e.message).split('\n')[0]})`);
+    return {};
+  }
+  if (!data || typeof data !== 'object' || Array.isArray(data)) {
+    errors.push(`${rel(file)}: frontmatter is not a mapping`);
+    return {};
+  }
+  return data;
+}
+
+/** Prose only: code, comments and imports removed, so a component name in an import is not a usage. */
+const proseOf = (source) => stripBlocks(source, { inline: true }).replace(/^\s*import\s[^\n]*$/gm, '');
+
+/** The local names an MDX file imports, from real import statements (not code samples). */
+function importedNames(source) {
+  const names = new Set();
+  for (const m of stripBlocks(source).matchAll(/^[ \t]*import\s+([\s\S]*?)\s+from\s*['"][^'"]+['"]/gm)) {
+    for (const part of m[1].replace(/[{}]/g, ' ').split(',')) {
+      const id = part.trim().match(/^(?:(?:\*|[A-Za-z_$][\w$]*)\s+as\s+)?([A-Za-z_$][\w$]*)$/);
+      if (id) names.add(id[1]);
+    }
+  }
+  return names;
+}
+
+const files = (await readdir(TOPICS)).filter((f) => f.endsWith('.mdx'));
+const pages = new Map();
+
+for (const name of files) {
+  const file = path.join(TOPICS, name);
+  const source = await readFile(file, 'utf8');
+  const id = name.replace(/\.mdx$/, '');
+  const prose = proseOf(source);
+  pages.set(id, { file, fm: readFrontmatter(source, file), prose, imports: importedNames(source) });
+}
+
+// 1. One question per component: the article's frontmatter and parts.ts must agree.
+for (const [id, page] of pages) {
+  const part = partById.get(id);
+  if (!part) {
+    errors.push(`${rel(page.file)}: not listed in src/data/parts.ts`);
+    continue;
+  }
+  const question = typeof page.fm.question === 'string' ? page.fm.question.trim() : '';
+  if (!question) {
+    errors.push(`${rel(page.file)}: frontmatter has no non-empty “question”`);
+  } else if (question !== part.question.trim()) {
+    errors.push(
+      `${rel(page.file)}: question differs from parts.ts\n    frontmatter: ${question}\n    parts.ts:    ${part.question.trim()}`,
+    );
+  }
+}
+
+// 2. Catalog and articles must cover each other, and parts.ts and catalog.ts must agree.
+for (const id of catalogIds) {
+  if (!partById.has(id)) errors.push(`src/data/catalog.ts: “${id}” has no entry in src/data/parts.ts`);
+  else if (!pages.has(id) && !PENDING.has(id)) errors.push(`src/data/catalog.ts: “${id}” has no article and is not a known placeholder`);
+}
+for (const id of partById.keys()) {
+  if (!catalogIds.includes(id)) errors.push(`src/data/parts.ts: “${id}” has no entry in src/data/catalog.ts`);
+}
+for (const id of pages.keys()) {
+  if (!catalogIds.includes(id)) errors.push(`src/content/topics/zh/${id}.mdx: not listed in src/data/catalog.ts`);
+}
+const seen = new Set();
+for (const id of catalogIds) {
+  if (seen.has(id)) errors.push(`src/data/catalog.ts: “${id}” appears in more than one family`);
+  seen.add(id);
+}
+
+// 3. Thumbnails: every component should have an illustration; the placeholder is a warning.
+const figuresSource = await readFile(path.join(ROOT, 'src/figures/parts.ts'), 'utf8');
+const figuresStart = figuresSource.indexOf('const figs');
+const figuresEnd = figuresSource.indexOf('function pending');
+const figureBlock = figuresStart === -1 || figuresEnd === -1 ? '' : figuresSource.slice(figuresStart, figuresEnd);
+if (!figureBlock) errors.push('src/figures/parts.ts: could not locate the `const figs` table');
+const figureIds = new Set([...figureBlock.matchAll(/^ {2}(["']?)([\w-]+)\1:\s*\(/gm)].map((m) => m[2]));
+if (figureBlock && figureIds.size === 0) errors.push('src/figures/parts.ts: `const figs` exists but no ids could be read from it');
+for (const part of parts) {
+  if (!figureIds.has(part.id)) warnings.push(`src/figures/parts.ts: no thumbnail for “${part.id}” (shows the “待写” placeholder)`);
+}
+
+// 4. TkFigure ids, read from the component's own branches so the list has one home.
+const tkFigureSource = await readFile(path.join(ROOT, 'src/components/common/TkFigure.astro'), 'utf8');
+const tkIds = new Set([...tkFigureSource.matchAll(/id === (["'])(fig\d+)\1/g)].map((m) => m[2]));
+if (tkIds.size === 0) errors.push("src/components/common/TkFigure.astro: no `id === 'figN'` branch found");
+
+// 5. Links and components used in the prose of articles.
+for (const page of pages.values()) {
+  for (const [tag, name] of [
+    ['PartLink', 'id'],
+    ['TkFigure', 'id'],
+  ]) {
+    for (const text of tagsOf(page.prose, tag)) {
+      const attr = attributesOf(text, tag).get(name);
+      if (!attr) continue;
+      if (attr.value !== null) {
+        const id = attr.value;
+        if (tag === 'PartLink' && !partById.has(id)) errors.push(`${rel(page.file)}: <PartLink id="${id}"> does not exist in parts.ts`);
+        if (tag === 'TkFigure' && !tkIds.has(id)) {
+          errors.push(`${rel(page.file)}: <TkFigure id="${id}"> has no figure (known ids: ${[...tkIds].sort().join(', ')})`);
+        }
+      } else if (attr.dynamic) {
+        warnings.push(`${rel(page.file)}: <${tag} ${name}> is an expression and cannot be checked statically`);
+      }
+    }
+  }
+
+  // A component used in the prose must be imported in the same file. The build reports this too,
+  // but points at generated code; this message points at the file.
+  for (const m of page.prose.matchAll(/<([A-Z][A-Za-z0-9_]*)[\s/>]/g)) {
+    if (!page.imports.has(m[1])) errors.push(`${rel(page.file)}: <${m[1]}> is used but not imported`);
+  }
+
+  // Terminology warnings, one per hit.
+  for (const { pattern, hint } of TERM_BLACKLIST) {
+    for (const m of page.prose.matchAll(pattern)) warnings.push(`${rel(page.file)}: “${m[0]}” — ${hint}`);
+  }
+}
+
+// 6. Key names in the tokenizer figure data that TkFigure reads.
+const tkData = JSON.parse(await readFile(path.join(ROOT, 'src/data/tokenizer-figures.json'), 'utf8'));
+for (const key of ['cuts', 'bytes', 'train', 'encode', 'pretok', 'rules', 'facts', 'emb']) {
+  if (!(key in tkData)) errors.push(`src/data/tokenizer-figures.json: missing “${key}” (TkFigure reads it)`);
+}
+
+// 7. The page template must be valid when copied: real frontmatter and MDX comments.
+const templateFile = path.join(ROOT, 'docs/templates/topic.mdx');
+const template = await readFile(templateFile, 'utf8');
+const templateFrontmatter = readFrontmatter(template, templateFile);
+for (const key of ['title', 'question', 'takeaway', 'prerequisites']) {
+  if (!(key in templateFrontmatter)) errors.push(`docs/templates/topic.mdx: frontmatter has no “${key}”`);
+}
+if (template.includes('<!--')) errors.push('docs/templates/topic.mdx: uses an HTML comment; MDX needs {/* … */}');
+
+for (const w of warnings) console.warn(`warning  ${w}`);
+for (const e of errors) console.error(`error    ${e}`);
+
+const summary = `${pages.size} articles, ${parts.length} components, ${catalogIds.length} catalog entries`;
+if (errors.length) {
+  console.error(`\n${errors.length} error(s), ${warnings.length} warning(s) — ${summary}`);
+  process.exit(1);
+}
+console.log(`content checks passed: ${summary}, ${warnings.length} warning(s)`);

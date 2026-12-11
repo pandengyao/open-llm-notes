@@ -1,0 +1,156 @@
+---
+// Sidebar: shows the current section's groups. Written pages use normal text; pages still being written use the secondary text color.
+import { sections, type SectionId } from '../../data/nav';
+import { getCollection } from 'astro:content';
+import { rich } from '../../lib/rich';
+import { segmentsOf } from '../../data/catalog';
+
+interface Props { section: SectionId; current?: string }
+const { section, current } = Astro.props;
+const base = import.meta.env.BASE_URL;
+const sec = sections.find((s) => s.id === section)!;
+const ready = new Set((await getCollection('topics')).map((e: any) => e.id.replace(/^zh\//, '')));
+const isModels = section === 'models';
+
+// A group is split into subsections by sub: the first (basics) is listed directly; each of the other, named ones can be collapsed on its own.
+// The part of a subsection label before the colon is the technical name; the plain-language part after it goes in the hover tooltip
+const segs = (g: (typeof sec.groups)[number]) => segmentsOf(g.id, g.items, g.sub).map((x, i) => {
+  const [label, plain = ''] = x.label.split('：');
+  // The sidebar is narrow: use the short name when there is one, and put the full name in the hover tooltip
+  return { key: x.id, label: i === 0 ? '' : (x.short ?? label), plain: x.short ? x.label.replace('：', '：') : plain, items: x.items };
+});
+---
+<nav class="side" aria-label={sec.label + '知识导航'} data-section={section}>
+  <a class="overview" href={base + sec.href} aria-current={current === sec.id ? 'page' : undefined}>
+    {sec.label}总览
+  </a>
+  {sec.groups.map((g) => {
+    const parts = segs(g);
+    const containsCurrent = g.items.some((item) => item.id === current);
+    const collapsible = g.items.length > 1;
+    const Group = collapsible ? 'details' : 'section';
+    const GroupTitle = collapsible ? 'summary' : 'p';
+    return (
+      <Group class="group" open={collapsible && containsCurrent ? true : undefined}
+        data-fold={collapsible ? section + '/' + g.id : undefined} data-current={containsCurrent ? '' : undefined}>
+        <GroupTitle class="g-title">
+          <span>{g.title}</span>
+          {collapsible && <><span class="count">{g.items.length}</span><span class="chev" aria-hidden="true"></span></>}
+        </GroupTitle>
+        <div class="g-body">
+          {parts.map((s) => {
+            const selected = s.items.some((item) => item.id === current);
+            const Segment = s.label ? 'details' : 'div';
+            return (
+              <Segment class:list={['segment', { seg: s.label }]} open={s.label && selected ? true : undefined}
+                data-fold={s.label ? section + '/' + g.id + '/' + s.key : undefined} data-current={selected ? '' : undefined}>
+                {s.label && <summary class="sub" title={s.plain}><span>{s.label}</span><span class="count">{s.items.length}</span><span class="chev" aria-hidden="true"></span></summary>}
+                <ul>
+                  {s.items.map((item) => <li><a href={base + item.href} aria-current={current === item.id ? 'page' : undefined}
+                    class:list={{ pending: !isModels && !ready.has(item.id) }} set:html={rich(item.label)} /></li>)}
+                </ul>
+              </Segment>
+            );
+          })}
+        </div>
+      </Group>
+    );
+  })}
+</nav>
+<script is:inline>
+  // Groups the reader expands or collapses are saved by stable id, staying compatible with the old array that recorded only collapsed groups.
+  // The group and subsection containing the current page are always expanded.
+  // When the reader clicks a heading, the content height animates from its current value to the target (dur-2, move easing) while the arrow rotates; a click mid-animation reverses from the current height.
+  (() => {
+    const KEY = 'llmu-side-fold2';
+    const read = () => {
+      try {
+        const stored = JSON.parse(localStorage.getItem(KEY) || '{}');
+        if (Array.isArray(stored)) return Object.fromEntries(stored.map((id) => [id, false]));
+        return stored && typeof stored === 'object' ? stored : {};
+      } catch { return {}; }
+    };
+    const saved = read();
+    const nav = document.currentScript.previousElementSibling;
+    const reduce = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const save = (id, open) => {
+      saved[id] = open;
+      try { localStorage.setItem(KEY, JSON.stringify({ ...read(), [id]: open })); }
+      catch { /* Expanding and collapsing still work when storage is disabled. */ }
+    };
+    nav.querySelectorAll('details[data-fold]').forEach((d) => {
+      const id = d.dataset.fold;
+      const defaultOpen = d.classList.contains('group') && !matchMedia('(max-width: 64rem)').matches;
+      d.open = d.hasAttribute('data-current') || (saved[id] ?? defaultOpen);
+      const sum = d.querySelector(':scope > summary');
+      const body = d.querySelector(':scope > summary + *');
+      let want = d.open, anim = null;
+      sum.addEventListener('click', (e) => {
+        e.preventDefault();
+        want = !want;
+        save(id, want);
+        // If focus is inside when collapsing, move it back to the heading
+        if (!want && d.contains(document.activeElement) && document.activeElement !== sum) sum.focus();
+        const from = body.getBoundingClientRect().height;
+        anim?.cancel(); anim = null;
+        d.classList.toggle('is-closing', !want);
+        d.open = true;
+        if (reduce()) { body.style.overflow = ''; d.open = want; d.classList.remove('is-closing'); return; }
+        const to = want ? body.scrollHeight : 0;
+        body.style.overflow = 'hidden';
+        const cs = getComputedStyle(document.documentElement);
+        const dv = cs.getPropertyValue('--dur-2').trim(), dn = parseFloat(dv); // may be “.2s” after the build
+        anim = body.animate([{ height: from + 'px' }, { height: to + 'px' }], { duration: Number.isFinite(dn) ? (/ms$/.test(dv) ? dn : dn * 1000) : 200, easing: cs.getPropertyValue('--ease-move').trim() });
+        anim.onfinish = () => { body.style.overflow = ''; d.classList.remove('is-closing'); d.open = want; anim = null; };
+      });
+    });
+  })();
+</script>
+<style>
+  /* First-version look: group names one size smaller, items hung on a thin vertical line, the current item marked by an ink-green bar on its left plus a faint background.
+     Structure and interaction (storage compatibility, keyboard, hover tooltips) follow the later version */
+  .side { font-size: 0.86rem; }
+  .overview { display: block; padding: 0.35rem 0.6rem; border-radius: 6px; font-weight: 650; color: var(--ink); line-height: 1.45; }
+  .overview + .group { margin-top: 1rem; }
+  .group { margin-bottom: 0.9rem; }
+  .group + .group { margin-top: 0; }
+  summary { list-style: none; cursor: pointer; user-select: none; }
+  summary::-webkit-details-marker { display: none; }
+  :is(.g-title, .sub) {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto 11px; align-items: center; gap: .4rem;
+    margin: 0; border-radius: 6px; line-height: 1.45;
+  }
+  .g-title { padding: 0.3rem 0.6rem; font-size: 0.78rem; font-weight: 650; color: var(--ink); }
+  section.group .g-title { grid-template-columns: minmax(0, 1fr); }
+  /* Expandable subgroups (“KV 共享与压缩” (KV sharing and compression), …) sit at the same indent as items, so they share the items' font size and color,
+     just one weight heavier (500); the trailing count and arrow show that they expand. They used to be 0.72rem gray bold, which next to the 0.86rem items made the type sizes look inconsistent */
+  .sub { margin: 0.1rem 0 0; padding: 0.24rem 0.6rem 0.24rem 0.85rem; font-size: 0.86rem; font-weight: 500; color: var(--text); }
+  .sub:hover { color: var(--ink); }
+  [data-current] > :is(.g-title, .sub) { color: var(--ink); }
+  :is(a, summary):focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; border-radius: 6px; }
+  :is(a, summary) { transition: background-color var(--dur-1) var(--ease-out), color var(--dur-1) var(--ease-out), border-color var(--dur-1) var(--ease-out); }
+  .overview:hover, .g-title:hover { background: color-mix(in srgb, var(--ink) 5%, transparent); }
+  summary:hover { color: var(--ink); }
+  .chev { display: grid; place-items: center; width: 11px; height: 11px; transition: transform var(--dur-2) var(--ease-move); }
+  .chev::before { content: ''; width: 5px; height: 5px; border-inline-end: 1.4px solid currentColor; border-block-start: 1.4px solid currentColor; transform: rotate(45deg); opacity: .7; }
+  details[open]:not(.is-closing) > summary .chev { transform: rotate(90deg); }
+  .count { font-size: 0.68rem; font-weight: 500; color: var(--faint); font-variant-numeric: tabular-nums; }
+  details[open]:not(.is-closing) > summary .count { visibility: hidden; }
+  .g-body { margin: 0.15rem 0 0 0.75rem; border-left: 1px solid var(--line); }
+  ul { list-style: none; margin: 0; padding: 0; }
+  .seg ul { margin-left: 0.55rem; }
+  .group a {
+    position: relative; display: block; margin-left: -1px; padding: 0.24rem 0.6rem 0.24rem 0.85rem;
+    border-left: 1px solid transparent; color: var(--text); line-height: 1.45; text-wrap: pretty;
+  }
+  /* Items in a subgroup are indented one more step (1rem) than the subgroup name, so the hierarchy is clear at a glance */
+  .seg a { margin-left: calc(-0.55rem - 1px); padding-left: calc(0.85rem + 0.55rem + 0.6rem); }
+  .group a:hover { color: var(--ink); border-left-color: var(--soft); }
+  .group a.pending { color: var(--soft); }
+  .overview[aria-current='page'] { background: var(--brand-wash); color: var(--brand); }
+  .group a[aria-current='page'] { color: var(--brand); font-weight: 600; border-left-color: var(--brand); background: var(--brand-wash); border-radius: 0 6px 6px 0; }
+  @media (max-width: 64rem) {
+    .overview, .group a { padding-block: .6rem; }
+    :is(.g-title, .sub) { min-height: 2.75rem; }
+  }
+</style>

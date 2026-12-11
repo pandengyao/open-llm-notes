@@ -1,0 +1,100 @@
+---
+// Popular-models landing page: one model comparison table plus a layer strip per model.
+import Base from '../../layouts/Base.astro';
+import Sidebar from '../../components/common/Sidebar.astro';
+import { models, archGroups, familyName } from '../../data/models';
+import { partById } from '../../data/parts';
+import layerPatterns from '../../data/layer-patterns.json';
+import { sections } from '../../data/nav';
+import { tone, kindAlias, byKind } from '../../data/tones';
+
+const base = import.meta.env.BASE_URL;
+const sec = sections.find((s) => s.id === 'models')!;
+const pat = layerPatterns as Record<string, string[]>;
+const name = (id: string) => kindAlias[id]?.name ?? partById[id]?.name ?? id;
+const maxLayers = Math.max(...models.map((m) => m.layers));
+
+---
+<Base title={sec.label} description={sec.tagline} section="models" sidebarLabel="热门模型总览">
+  <Sidebar slot="sidebar" section="models" current="models" />
+  <main class="page">
+    <header class="page-head">
+      <p class="eyebrow"><a href={base}>Open LLM Notes</a></p>
+      <h1>热门模型总览</h1>
+      <p class="lead">{sec.tagline}</p>
+      <nav class="group-links" aria-label="按注意力类型浏览">
+        <a class="compare-link" href={`${base}compare/`}>并排比较模型</a>
+        {archGroups.map((g) => <a href={`#${g.id}`}>{g.title}</a>)}
+      </nav>
+    </header>
+    <section class="strip-guide" aria-label="层图例">
+      <h2>怎么看层条</h2>
+      <p class="rule">每一格代表一层。<span class="k"><i style="background: var(--fig-ink)"></i>墨色：每个词各存一份（GQA、MLA 看全部前文，最浅的 DSA 只挑一部分）</span><span class="k"><i style="background: var(--tone-compress)"></i>灰蓝：远处先压缩</span><span class="k"><i style="background: var(--tone-linear)"></i>橄榄：不存 KV，只存固定大小的状态</span><span class="k"><i class="half" style="background: color-mix(in srgb, var(--fig-ink) 30%, var(--surface))"></i>半高：只看最近一段</span></p>
+      <p class="grp-note">下面按每层注意力怎么看前文，分成四组；FFN 和位置编码不参与分组。</p>
+    </section>
+
+    {archGroups.map((g) => (
+      <section class="family" id={g.id}>
+        <h2>{g.title}<span class="g-note">{g.note}</span></h2>
+        <ul class="rows">
+          {models.filter((m) => m.arch === g.id).map((m) => {
+            const layers = pat[m.id] ?? [];
+            const kinds = [...new Set(layers)].sort(byKind);
+            return (
+              <li>
+                <a href={`${base}models/${m.id}/`} class="row">
+                  <span class="r-name">{m.name}<span class="r-date">{familyName[m.family]} · <span title="Hugging Face 仓库的创建时间，不一定是正式发布日期">{m.released}</span></span></span>
+                  <span class="r-strip" aria-hidden="true" style={`width: ${(m.layers / maxLayers) * 100}%`}>{layers.map((l) => <span data-k={l} style={`background:${tone[l] ?? 'var(--fig-ink)'}`} />)}</span>
+                  <span class="r-facts num">
+                    <span>{m.layers} 层</span>
+                    <span class="r-kinds">{kinds.map((k) => <span class="r-kind"><span class="sw" data-k={k} style={`background:${tone[k] ?? 'var(--fig-ink)'}`} />{name(k)} {layers.filter((l) => l === k).length} 层</span>)}</span>
+                    <span>{m.ffn.experts ? `${m.ffn.experts} 专家选 ${m.ffn.activeExperts}` : '稠密 FFN'}</span>
+                  </span>
+                  <span class="r-hl">{m.highlight}</span>
+                </a>
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+    ))}
+  </main>
+</Base>
+<style>
+  .eyebrow a:hover { text-decoration: underline; text-underline-offset: 0.2em; }
+  .group-links { margin-top: var(--space-6); }
+  .strip-guide { padding: var(--space-4); border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); }
+  .strip-guide h2 { margin: 0; font-size: 1rem; }
+  .family { margin-top: var(--space-12); }
+  .family h2 { font-size: 1.26rem; margin: 0 0 0.9rem; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.3rem 0.8rem; }
+  .g-note { font-size: 0.84rem; font-weight: 400; color: var(--soft); }
+  .compare-link { border: 1px solid var(--brand-line); background: var(--brand-wash); }
+  .grp-note { margin: 0.75rem 0 0; font-size: 0.9rem; color: var(--soft); }
+  .rows { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--rule); }
+  .row {
+    display: grid; grid-template-columns: clamp(9.5rem, 18vw, 13.5rem) minmax(0, 1fr); grid-template-rows: auto auto auto; column-gap: 1.5rem; row-gap: 0.45rem;
+    padding: var(--space-4) var(--space-3); border-bottom: 1px solid var(--line);
+    transition: background-color var(--dur-1) var(--ease-out);
+  }
+  .row:hover, .row:focus-visible { background: var(--brand-wash); }
+  .r-name { grid-row: 1 / 4; font-family: var(--font-display); font-size: 1.06rem; font-weight: 670; color: var(--ink); display: flex; flex-direction: column; gap: 0.2rem; }
+  .r-date { font-family: var(--font-ui); font-weight: 400; font-size: 0.78rem; color: var(--soft); }
+  .r-strip { display: flex; align-items: flex-end; gap: 1.5px; height: 18px; }
+  .r-strip span { flex: 1; min-width: 0; height: 100%; border-radius: 2px; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--fig-ink) 14%, transparent); }
+  .r-strip span[data-k='swa'] { height: 45%; }
+  .r-facts { display: flex; flex-wrap: wrap; gap: 0.3rem 1.25rem; font-size: 0.8rem; color: var(--soft); }
+  .r-kinds { display: inline-flex; flex-wrap: wrap; gap: 0.3rem 0.9rem; }
+  .r-kind { display: inline-flex; align-items: center; gap: 0.35rem; color: var(--text); }
+  .sw { width: 9px; height: 9px; border-radius: 2px; }
+  .sw[data-k='swa'] { height: 4.5px; }
+  .r-hl { font-family: var(--font-serif); font-size: 0.9rem; color: var(--text); line-height: 1.65; }
+  .rule { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 1.2rem; margin: 0.9rem 0 0; font-size: 0.8rem; color: var(--soft); }
+  .rule .k { display: inline-flex; align-items: center; gap: 0.4rem; color: var(--text); }
+  .rule i { flex: none; width: 10px; height: 10px; border-radius: 2px; }
+  .rule i.half { height: 5px; align-self: flex-end; margin-bottom: 0.3em; }
+  @media (max-width: 40rem) {
+    .row { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto; padding-inline: 0; }
+    .r-name { grid-row: auto; }
+    .r-strip { height: 13px; gap: 1px; }
+  }
+</style>

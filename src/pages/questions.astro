@@ -1,0 +1,30 @@
+---
+import Base from '../layouts/Base.astro';
+import QuestionList from '../components/questions/QuestionList.astro';
+import { questionCount, questionGroups } from '../data/questions';
+const base = import.meta.env.BASE_URL;
+---
+<Base title="问答图鉴" description="按主题浏览大语言模型常见问题，展开短答，再去原文或实验验证。">
+  <main class="page narrow question-atlas">
+    <header class="page-head">
+      <p class="eyebrow"><a href={`${base}#question-atlas`}>Open LLM Notes</a></p>
+      <h1>问答图鉴</h1>
+      <p class="lead">{questionCount} 个问题，从分词和注意力，到缓存、推理与量化。点开问题读短答，也可以接着读原文或做实验。</p>
+    </header>
+    <nav class="group-links" aria-label="问答分类">
+      {questionGroups.map((group) => <a href={`#${group.id}`}>{group.title}</a>)}
+    </nav>
+    {questionGroups.map((group) => (
+      <section class="question-group" id={group.id} aria-labelledby={`${group.id}-title`}>
+        <h2 id={`${group.id}-title`}>{group.title}</h2>
+        <QuestionList items={group.items} />
+      </section>
+    ))}
+  </main>
+</Base>
+<style>
+  .question-atlas { margin-inline: auto; }
+  .group-links { margin: 0 0 var(--space-8); }
+  .question-group { margin-block: var(--space-8); }
+  .question-group h2 { margin: 0 0 var(--space-3); font-size: 1.28rem; line-height: 1.35; }
+</style>

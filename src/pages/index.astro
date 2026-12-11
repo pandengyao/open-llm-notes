@@ -1,0 +1,106 @@
+---
+// Home page: keeps the structure of the first version (first launched 2026-11-28). It opens straight onto the architecture-diagram card, with the title and lead inside the card;
+// below that come the “大家最常卡住的问题” (most common sticking points) questions, then two catalog walls: model structure and engineering.
+// The Q&A gallery, learning paths and experiment entries added later still live on their own pages, reachable from the top bar and search; the home page does not list them again.
+import Base from '../layouts/Base.astro';
+import ModelDiagram from '../components/home/ModelDiagram.svelte';
+import Catalog from '../components/home/Catalog.astro';
+import Icon from '../components/common/Icon.astro';
+import { getCollection } from 'astro:content';
+import { parts, partById } from '../data/parts';
+import { models } from '../data/models';
+import { sections } from '../data/nav';
+import { rich } from '../lib/rich';
+
+const base = import.meta.env.BASE_URL;
+const topics = await getCollection('topics', (e: any) => e.id.startsWith('zh/'));
+const ready = topics.map((e: any) => e.id.replace(/^zh\//, ''));
+const structure = sections.find((s) => s.id === 'structure')!;
+const systems = sections.find((s) => s.id === 'systems')!;
+
+// Questions readers get stuck on most (from research on Zhihu, Bilibili and YouTube)
+const asked = [
+  { q: '注意力分数为什么要除以 √d？', id: 'attention-scaling' },
+  { q: 'KV cache 只缓存 K 和 V，为什么不缓存 Q？', id: 'kv-cache' },
+  { q: '把训练好的 Qwen3-0.6B 的 8 组 K、V 两两合并成 4 组、不再训练，模型会坏到什么程度？为什么不能直接取平均、不补训练？', id: 'gqa' },
+  { q: 'DeepSeek-V3 读 128K 只缓存 8.6 GiB。换成 128 个头、每头 K、V 各 128 维的普通多头注意力，要 488 GiB（BF16、一条序列、只算 KV）。MLA 存的是什么？', id: 'mla' },
+  { q: '同一对 q、k，放在第 5、2 位和放在第 9、6 位，转完以后点积为什么一样？', id: 'rope' },
+  { q: '论文的一组注意力测试（前向 + 反向）里，FlashAttention 多算了 13%，用时却不到原来的五分之一。时间省在哪？', id: 'flash-attention' },
+  { q: '开了投机解码，小模型猜错的词会混进输出吗？', id: 'speculative-decoding' },
+  { q: '为什么模型不按字切，也不按词切？', id: 'tokenizer' },
+];
+const toGroups = (sec: typeof structure) => sec.groups.map((g) => ({ ...g, items: g.items.map((i) => ({ id: i.id })) }));
+---
+<Base>
+  <main class="home">
+    <section class="figure-wrap" id="transformer" aria-labelledby="site-title">
+      <ModelDiagram client:load parts={parts} models={models} base={base} ready={ready} />
+    </section>
+
+    <section class="asked" id="question-atlas" aria-labelledby="asked-title">
+      <div class="sec-head">
+        <h2 id="asked-title">大家最常卡住的问题</h2>
+        <p>从这几个问题开始。</p>
+        <a class="more" href={`${base}questions/`}>全部问题<Icon name="ArrowRight" size={14} /></a>
+      </div>
+      <ol class="q-list">
+        {asked.map((a) => {
+          const ok = ready.includes(a.id);
+          return (
+            <li>
+              <a href={`${base}${a.id}/`} class:list={{ soon: !ok }}>
+                <span class="q-text" set:html={rich(a.q)} />
+                <span class="q-part">
+                  <span set:html={rich(partById[a.id].name)} />
+                  {ok ? <span class="q-go">读这一页<Icon name="ArrowRight" size={13} /></span> : <span class="q-soon">看简短回答<Icon name="ArrowRight" size={13} /></span>}
+                </span>
+              </a>
+            </li>
+          );
+        })}
+      </ol>
+    </section>
+
+    {[structure, systems].map((sec) => (
+      <section class="wall" id={`wall-${sec.id}`} aria-labelledby={`wall-${sec.id}-title`}>
+        <div class="sec-head">
+          <h2 id={`wall-${sec.id}-title`}>{sec.label}</h2>
+          <p>{sec.tagline}</p>
+          <a class="more" href={`${base}${sec.href}`}>{sec.label}总览<Icon name="ArrowRight" size={14} /></a>
+        </div>
+        <Catalog groups={toGroups(sec)} ready={ready} />
+      </section>
+    ))}
+  </main>
+</Base>
+<style>
+  .home { max-width: 82rem; margin: 0 auto; padding: 0 2.5rem 6rem; }
+
+  .figure-wrap { margin-top: 2.5rem; }
+
+  .sec-head { display: flex; align-items: baseline; gap: 1rem; margin-bottom: 1.5rem; }
+  .sec-head h2 { font-size: 1.45rem; margin: 0; font-weight: 650; }
+  .sec-head p { margin: 0; font-size: 0.92rem; color: var(--soft); }
+  .more { margin-left: auto; display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.86rem; color: var(--brand); font-weight: 550; white-space: nowrap; }
+  .more:hover { text-decoration: underline; text-underline-offset: 0.2em; }
+
+  .asked { margin-top: 5rem; }
+  .q-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, 1fr); column-gap: 2.75rem; }
+  .q-list a { display: flex; flex-direction: column; gap: 0.55rem; height: 100%; padding: 1.05rem 0 1.1rem; border-top: 1px solid var(--line); }
+  .q-list a:hover .q-text { color: var(--brand); }
+  .q-text { font-family: var(--font-serif); font-size: 1.08rem; color: var(--ink); line-height: 1.7; transition: color var(--dur-1) var(--ease-out); text-wrap: pretty; max-width: 34em; }
+  .q-part { margin-top: auto; display: flex; align-items: center; justify-content: space-between; gap: 1rem; font-size: 0.8rem; color: var(--soft); }
+  .q-go { display: inline-flex; align-items: center; gap: 0.3rem; color: var(--brand); font-weight: 550; }
+  .q-soon { display: inline-flex; align-items: center; gap: 0.3rem; color: var(--soft); }
+
+  .wall { margin-top: 5rem; }
+
+  @media (max-width: 48rem) {
+    .home { padding: 0 var(--gutter) 5rem; }
+    .figure-wrap { margin-top: 1.5rem; }
+    .q-list { grid-template-columns: minmax(0, 1fr); }
+    .sec-head { flex-wrap: wrap; gap: 0.35rem 1rem; }
+    .sec-head p { flex-basis: 100%; order: 3; }
+    .asked, .wall { margin-top: 3.5rem; }
+  }
+</style>

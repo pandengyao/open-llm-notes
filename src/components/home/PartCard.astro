@@ -1,0 +1,71 @@
+---
+// Component card: illustration on top, then the name and the question the page answers. Shared by the home page, section pages, model pages and “接着看” (read next).
+// Written pages show “读这一页 →” (read this page). Unwritten ones show only the question and open a short-answer page: a one-line summary, who uses it, related components.
+// Now that all 47 components have full write-ups, the small green “有完整讲解” (full write-up) dot after the name is no longer shown (removed at the user's request on 2026-11-27).
+import Thumb from './Thumb.astro';
+import { partById } from '../../data/parts';
+import { rich } from '../../lib/rich';
+
+// small: on narrow cards (6 per row on the home page), text in the illustration is drawn at 1.2x so it is at least 11px on screen
+interface Props { id: string; ready: boolean; note?: string; full?: boolean; variant?: string; generic?: boolean; label?: string; long?: boolean; small?: boolean; layout?: 'card' | 'index' }
+const { id, ready, note, full = true, variant, generic = false, label, long = false, small = false, layout = 'card' } = Astro.props;
+const base = import.meta.env.BASE_URL;
+const p = partById[id];
+// When borrowing another component's card (label), the subtitle reads “最接近的组件” (closest component) so readers know which page they will open
+const sub = label ? (label.startsWith(p.name) ? '是否使用，config 没写明' : `最接近的组件：${p.name}`) : full && p.full && p.full !== p.name ? p.full : '';
+---
+<a class:list={['card', { soon: !ready, 'index-card': layout === 'index' }]} href={`${base}${id}/`} id={`part-${id}`}>
+  <span class="thumb"><Thumb id={id} variant={variant} scale={small ? 1.2 : 1} /></span>
+  <span class="body">
+    <span class="name"><span set:html={rich(label ?? p.name)} /></span>
+    {sub && <span class="full" title={sub}>{sub}</span>}
+    {generic && <span class="generic">通用问题</span>}
+    <span class:list={['q', { muted: generic, long }]} title={(note ?? p.question).replace(/<[^>]+>/g, '')} set:html={rich(note ?? p.question)} />
+    {ready ? <span class="go">读这一页 <span class="arr" aria-hidden="true">→</span></span> : <span class="availability">简短回答</span>}
+  </span>
+</a>
+<style>
+  /* First-version card: a 1px ring outline instead of border; on hover the ring darkens and a shadow fades in on a pseudo-element (dur-2).
+     The large blurred shadow itself never animates, and there is no lift or scale: with dozens of cards in the catalog, only one composited layer changes on hover */
+  .card {
+    position: relative;
+    display: flex; flex-direction: column; height: 100%; min-width: 0;
+    border-radius: var(--r-md); background: var(--surface);
+    box-shadow: 0 0 0 1px var(--line);
+    transition: box-shadow var(--dur-1) var(--ease-out);
+  }
+  .card::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: var(--shadow); opacity: 0; pointer-events: none; transition: opacity var(--dur-2) var(--ease-out); }
+  .card:hover, .card:focus-visible { box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink) 28%, var(--line)); }
+  .card:hover::after, .card:focus-visible::after { opacity: 1; }
+  .thumb { display: block; padding: 0; border-radius: var(--r-md) var(--r-md) 0 0; overflow: hidden; }
+  .thumb :global(.aux) { display: none; }
+  .arr { display: inline-block; transition: transform var(--dur-1) var(--ease-out); }
+  .card:hover .arr { transform: translateX(2px); }
+  .body { display: flex; flex-direction: column; gap: 0.1rem; padding: 0.35rem 0.95rem 0.95rem; flex: 1; }
+  .name { display: flex; align-items: center; gap: 0.45rem; font-weight: 650; color: var(--ink); font-size: 0.95rem; line-height: 1.4; overflow-wrap: anywhere; }
+  .generic { margin-top: 0.35rem; align-self: flex-start; font-size: 0.68rem; color: var(--text); padding: 0 0.4rem; border-radius: 4px; background: var(--wash); }
+  .q.muted { color: var(--soft); }
+  .go { margin-top: auto; padding-top: 0.55rem; font-size: 0.76rem; font-weight: 600; color: var(--brand); }
+  .availability { margin-top: auto; padding-top: 0.55rem; font-size: 0.76rem; font-weight: 600; color: var(--soft); }
+  .full { font-size: 0.7rem; letter-spacing: -0.01em; color: var(--soft); line-height: 1.45; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  /* In narrow cards balance splits even short questions in two; pretty only avoids an orphaned character on the last line. Questions show at most 5 lines; the full text goes in title */
+  .q { margin-top: 0.3rem; font-size: 0.82rem; color: var(--text); line-height: 1.6; text-wrap: pretty; display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; }
+  .q.long { -webkit-line-clamp: 8; }
+  /* Arriving from a parameter cell: the outer ring flashes ink-green, holds briefly, then fades back to the normal border instead of staying prominent */
+  .index-card {
+    display: grid; grid-template-columns: clamp(4.4rem, 7vw, 6.5rem) minmax(0, 1fr);
+    gap: .75rem; align-items: center; min-height: 5.4rem;
+    border: 0; border-radius: var(--r-sm); padding: .6rem .25rem;
+    background: none; transition: background-color var(--dur-1) var(--ease-out);
+  }
+  .index-card, .index-card:hover, .index-card:focus-visible { box-shadow: none; }
+  .index-card::after { display: none; }
+  .index-card:is(:hover, :focus-visible) { background: var(--wash); }
+  .index-card .thumb { border: 0; border-radius: var(--r-sm); background: var(--diagram-bg); }
+  .index-card .thumb :global(svg) { display: block; width: 100%; height: auto; }
+  .index-card .body { padding: 0; }
+  .index-card .full { font-size: .71rem; }
+  .index-card .q { display: block; color: var(--soft); margin-top: .1rem; font-size: .8rem; line-height: 1.5; overflow: visible; }
+  .card:target { scroll-margin-top: 7rem; animation: target-ring 1.4s var(--ease-out); }
+  @keyframes target-ring { 0%, 55% { box-shadow: 0 0 0 2px var(--brand), 0 0 0 6px var(--brand-wash); } 100% { box-shadow: 0 0 0 1px var(--line); } }
+</style>

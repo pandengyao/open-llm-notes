@@ -1,0 +1,44 @@
+name: Correction
+description: Report a wrong fact, a broken formula, or a misleading explanation.
+title: "[correction] "
+labels: ["correction"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for checking. One correction per issue keeps review simple: open another issue for another page.
+  - type: input
+    id: page
+    attributes:
+      label: Page
+      description: The page URL, or its title.
+      placeholder: https://pandengyao.github.io/open-llm-notes/tokenizer/
+    validations:
+      required: true
+  - type: textarea
+    id: claim
+    attributes:
+      label: What the page says
+      description: Quote the sentence or formula, and say where it is (section heading, figure or table number).
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: What is wrong
+      description: The error, and what the correct version is.
+    validations:
+      required: true
+  - type: textarea
+    id: source
+    attributes:
+      label: Source
+      description: The config, official code, paper or document that contradicts the page. Include a section, table or revision when you can. This site requires a verifiable source for every number, so a correction without one is hard to accept.
+    validations:
+      required: true
+  - type: checkboxes
+    id: offer
+    attributes:
+      label: Would you like to send the fix?
+      options:
+        - label: I can open a pull request for this (the "edit this page" link at the end of the article takes you to the file).
