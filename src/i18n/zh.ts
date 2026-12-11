@@ -28,5 +28,6 @@ export default {
     resizeHint: '拖动调整宽度，双击恢复默认',
     footerData: '模型数据来自 Hugging Face 上的公开配置文件。',
     footerJoin: '在 GitHub 上参与',
+    contribute: '参与改进',
   },
 } as const;

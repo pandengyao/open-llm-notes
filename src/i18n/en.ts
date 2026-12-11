@@ -29,5 +29,6 @@ export default {
     resizeHint: 'Drag to resize; double-click to reset',
     footerData: 'Model data comes from public configuration files on Hugging Face.',
     footerJoin: 'Contribute on GitHub',
+    contribute: 'Contribute',
   },
 } as const;

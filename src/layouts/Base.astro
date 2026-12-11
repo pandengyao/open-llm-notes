@@ -140,7 +140,10 @@ const searchIndex = [
 
     <footer class="footer">
       <p><strong>Open LLM Notes</strong><span>{shell.footerData}</span></p>
-      <a href="https://github.com/pandengyao/open-llm-notes">{shell.footerJoin}</a>
+      <span class="footer-links">
+        {chinese && <a href={`${base}contribute/`}>{shell.contribute}</a>}
+        <a href="https://github.com/pandengyao/open-llm-notes">{shell.footerJoin}</a>
+      </span>
     </footer>
 
     <script is:inline>
@@ -473,6 +476,7 @@ const searchIndex = [
   .footer strong { font-family: var(--font-display); color: var(--ink); }
   .footer a:hover { text-decoration: underline; }
   .footer a { color: var(--ink); white-space: nowrap; }
+  .footer-links { display: flex; flex-wrap: wrap; gap: 0.35rem 1rem; }
 
   :global(html.toc-off) :global(body.has-sidebar.has-toc) .shell { grid-template-columns: var(--sidebar) minmax(0, 1fr); }
   :global(html.toc-off[data-side='closed']) :global(body.has-sidebar.has-toc) .shell { grid-template-columns: var(--closed-rail) minmax(0, 1fr); }

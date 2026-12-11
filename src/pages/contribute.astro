@@ -1,0 +1,151 @@
+---
+// Contribution guide for readers who have never touched the repository. It deliberately teaches
+// only the safe path: change the Chinese text, submit, let CI and review catch the rest. Anything
+// that needs MDX knowledge is routed to the correction form instead, so the first contribution does
+// not start with a syntax lesson.
+import Base from '../layouts/Base.astro';
+import Icon from '../components/common/Icon.astro';
+import { correctionUrl, editFileUrl } from '../lib/contribute';
+
+const base = import.meta.env.BASE_URL;
+const repo = 'https://github.com/pandengyao/open-llm-notes';
+const exampleEdit = editFileUrl('zh/tokenizer');
+const correction = correctionUrl({
+  title: 'BPE 分词：从字节到 token ID',
+  url: 'https://pandengyao.github.io/open-llm-notes/tokenizer/',
+});
+const steps = [
+  { title: '打开文章，点“修改这篇文章”', text: '每篇文章底部都有这个入口，直接进入 GitHub 上对应的文件。不需要克隆仓库。' },
+  { title: '登录 GitHub，点铅笔图标', text: '没有账号就注册一个，免费。登录后右上角会出现编辑按钮。' },
+  { title: '只改中文文字和标点', text: '找到要改的句子，直接改。看到 < > { } $ 这些符号，以及开头的 --- 块，先不要动。' },
+  { title: '提交修改建议', text: '点 “Commit changes”，再点 “Create pull request”。自动检查会跑，维护者会看。' },
+];
+---
+<Base title="参与改进" description="不需要安装工具、不需要懂 MDX：两分钟了解怎么修改文章、报告错误或提出建议。">
+  <main class="page contribute">
+    <header class="page-head">
+      <p class="eyebrow"><a href={base}>Open LLM Notes</a><span class="sep" aria-hidden="true">/</span><span>参与改进</span></p>
+      <h1>两分钟，改一页</h1>
+      <p class="lead">发现一个错字、一句说不清的话，或者一个数字不对？你可以直接在 GitHub 网页上改，不需要安装任何工具，也不需要懂 MDX。改完会生成一个修改建议，自动检查通过后由维护者合并。</p>
+    </header>
+
+    <section class="steps" aria-labelledby="steps-title">
+      <h2 id="steps-title">只改文字：四步</h2>
+      <ol>
+        {steps.map((s, i) => (
+          <li>
+            <span class="n" aria-hidden="true">{i + 1}</span>
+            <div><strong>{s.title}</strong><p>{s.text}</p></div>
+          </li>
+        ))}
+      </ol>
+      <p class="example">想先看看是什么样子？<a href={exampleEdit} target="_blank" rel="noopener">打开分词页的文件</a>（只读也可以看，登录后才能改）。</p>
+    </section>
+
+    <section class="safe" aria-labelledby="safe-title">
+      <h2 id="safe-title">哪些能放心改，哪些先别动</h2>
+      <div class="cols">
+        <div class="ok">
+          <h3>可以放心改</h3>
+          <ul>
+            <li>错别字、标点、语序</li>
+            <li>一句话的措辞</li>
+            <li>明显与事实不符的文字</li>
+            <li>链接文字写错了</li>
+          </ul>
+        </div>
+        <div class="careful">
+          <h3>不熟悉就先别动</h3>
+          <ul>
+            <li>公式：<code>$…$</code>、<code>$$…$$</code></li>
+            <li>组件：<code>&lt;Predict …&gt;</code>、<code>&lt;PartLink …&gt;</code>、<code>&lt;TkFigure …&gt;</code></li>
+            <li>表格和代码块</li>
+            <li>文件开头的 <code>---</code> 块</li>
+          </ul>
+        </div>
+      </div>
+      <p class="note">这些内容不是不能改，而是改错会让页面构建失败。不确定时，用下面的“报告问题”，把你想改的内容写清楚即可。</p>
+    </section>
+
+    <section class="report" aria-labelledby="report-title">
+      <h2 id="report-title">不想改文件？直接报告</h2>
+      <p>不需要碰源码：告诉我们哪一页、哪一句、哪里不对，以及你建议怎么改。文章底部的“报告问题或提出建议”会自动带上页面标题和链接；也可以<a href={`${repo}/issues/new?template=correction.yml`} target="_blank" rel="noopener">直接打开表单</a>。</p>
+      <p>如果涉及数字或事实，请附上来源（官方代码、配置文件、论文或文档）；只是错字或措辞，不需要来源。</p>
+      <p class="tip">示例：<a href={correction} target="_blank" rel="noopener">带上页面信息的纠错表单</a>。打开后能看到标题和页面地址已经填好。</p>
+    </section>
+
+    <section class="more" aria-labelledby="more-title">
+      <h2 id="more-title">想加一段、加一页，或者改交互图</h2>
+      <p>先开一个 <a href={`${repo}/issues/new?template=idea.yml`} target="_blank" rel="noopener">建议 issue</a> 说明想加什么、为什么。范围确认后，再按 <a href={`${repo}/blob/main/CONTRIBUTING.md`} target="_blank" rel="noopener">CONTRIBUTING.md</a> 操作；需要本地预览时可以用 Codespaces，仓库已经配置好。</p>
+      <p>交互组件的参数和默认效果可以在 <a href={`${base}widgets/`}>组件画廊</a> 里看；同一个组件不要在每个页面重复实现。</p>
+    </section>
+
+    <section class="faq" aria-labelledby="faq-title">
+      <h2 id="faq-title">第一次贡献常问的几个问题</h2>
+      <dl>
+        <dt>需要 GitHub 账号吗？</dt>
+        <dd>需要，免费注册即可。没有账号也可以读全部内容，但提交修改或报告问题需要登录。</dd>
+        <dt>会不会把网站改坏？</dt>
+        <dd>不会直接上线。你的修改会变成一个 pull request，先跑自动检查，再由维护者 review；合并后才会发布。</dd>
+        <dt>检查红了怎么办？</dt>
+        <dd>多半是删掉了某个符号或标签。回到 pull request，再点一次编辑改回来即可；也可以关掉这个 PR 重新来。</dd>
+        <dt>GitHub 的预览里，为什么组件显示成标签？</dt>
+        <dd>GitHub 只预览普通 Markdown，不会运行站点组件。最终效果以构建后的页面为准，自动检查会构建整站。</dd>
+        <dt>多久会合并？</dt>
+        <dd>错字和小改动通常几天内处理；涉及内容或事实的修改需要更多时间核对来源。</dd>
+      </dl>
+    </section>
+
+    <details class="advanced">
+      <summary>如果你已经会一点 Markdown</summary>
+      <p>站点的正文是 MDX：Markdown 加少量组件。段落直接写；<code>**加粗**</code>、<code>[链接](地址)</code>、行内公式 <code>$x$</code>、行间公式 <code>$$…$$</code> 都可以用。组件必须保留原样，<code>client:visible</code> 这类参数不要删。更完整的规则见 <a href={`${repo}/blob/main/AGENTS.md`} target="_blank" rel="noopener">AGENTS.md</a>。</p>
+    </details>
+  </main>
+</Base>
+
+<style>
+  .contribute { max-width: 58rem; }
+  .page-head { margin-bottom: 3rem; }
+  .page-head .eyebrow .sep { color: var(--line); }
+
+  h2 { margin: 0 0 1rem; font-family: var(--font-display); font-size: 1.3rem; color: var(--ink); }
+  .steps { margin-bottom: 3rem; }
+  .steps ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.75rem; }
+  .steps li { display: grid; grid-template-columns: 2rem minmax(0, 1fr); gap: 0.85rem; padding: 1rem 1.1rem; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); }
+  .steps .n { display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: 50%; background: var(--wash); color: var(--brand); font-family: var(--font-code); font-size: 0.85rem; font-weight: 600; }
+  .steps strong { display: block; margin-bottom: 0.2rem; color: var(--ink); font-size: 0.96rem; }
+  .steps p { margin: 0; font-size: 0.9rem; line-height: 1.75; color: var(--text); }
+  .steps p code, .safe code, .advanced code { font-family: var(--font-code); font-size: 0.86em; padding: 0.05rem 0.28rem; border-radius: 3px; background: var(--wash); }
+  .example { margin: 0.9rem 0 0; font-size: 0.86rem; color: var(--soft); }
+  .example a { color: var(--brand); }
+
+  .safe { margin-bottom: 3rem; }
+  .cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; }
+  .cols > div { padding: 1rem 1.1rem 0.9rem; border: 1px solid var(--line); border-radius: var(--r-md); }
+  .cols h3 { margin: 0 0 0.5rem; font-size: 0.95rem; }
+  .ok h3 { color: var(--brand); }
+  .careful h3 { color: var(--soft); }
+  .cols ul { margin: 0; padding-left: 1.1rem; font-size: 0.9rem; line-height: 1.9; color: var(--text); }
+  .note { margin: 0.8rem 0 0; font-size: 0.86rem; line-height: 1.75; color: var(--soft); }
+
+  .report, .more { margin-bottom: 3rem; }
+  .report p, .more p { margin: 0 0 0.7rem; max-width: 46rem; font-size: 0.93rem; line-height: 1.85; color: var(--text); }
+  .report a, .more a, .example a { color: var(--brand); }
+  .report .tip { font-size: 0.86rem; color: var(--soft); }
+
+  .faq { margin-bottom: 2.5rem; }
+  .faq dl { margin: 0; }
+  .faq dt { margin-top: 1rem; font-weight: 600; color: var(--ink); font-size: 0.94rem; }
+  .faq dd { margin: 0.25rem 0 0; font-size: 0.9rem; line-height: 1.8; color: var(--text); }
+
+  .advanced { padding: 0.9rem 1.1rem; border: 1px solid var(--line); border-radius: var(--r-md); font-size: 0.88rem; color: var(--soft); }
+  .advanced summary { cursor: pointer; color: var(--ink); }
+  .advanced p { margin: 0.7rem 0 0; line-height: 1.8; }
+  .advanced a { color: var(--brand); }
+
+  @media (max-width: 46rem) {
+    .cols { grid-template-columns: minmax(0, 1fr); }
+    .steps li { grid-template-columns: 1.6rem minmax(0, 1fr); padding: 0.85rem 0.9rem; }
+    .steps .n { width: 1.6rem; height: 1.6rem; font-size: 0.78rem; }
+  }
+</style>

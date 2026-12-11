@@ -7,16 +7,25 @@ body:
     attributes:
       value: |
         Thanks for checking. One correction per issue keeps review simple: open another issue for another page.
+        If you opened this from an article, the page title and URL are already filled in.
   - type: input
-    id: page
+    id: page_title
     attributes:
       label: Page
-      description: The page URL, or its title.
-      placeholder: https://pandengyao.github.io/open-llm-notes/tokenizer/
+      description: The page title. Prefilled when you start from the article.
+      placeholder: Why divide by √d
+    validations:
+      required: true
+  - type: input
+    id: page_url
+    attributes:
+      label: Page URL
+      description: Prefilled when you start from the article.
+      placeholder: https://pandengyao.github.io/open-llm-notes/attention-scaling/
     validations:
       required: true
   - type: textarea
-    id: claim
+    id: quote
     attributes:
       label: What the page says
       description: Quote the sentence or formula, and say where it is (section heading, figure or table number).
@@ -30,12 +39,15 @@ body:
     validations:
       required: true
   - type: textarea
-    id: source
+    id: suggestion
+    attributes:
+      label: Suggested wording (optional)
+      description: If you know how the sentence should read, write it here.
+  - type: textarea
+    id: reference
     attributes:
       label: Source
-      description: The config, official code, paper or document that contradicts the page. Include a section, table or revision when you can. This site requires a verifiable source for every number, so a correction without one is hard to accept.
-    validations:
-      required: true
+      description: For a number or a factual claim, the config, official code, paper or document that contradicts the page. A typo or a wording fix needs no source.
   - type: checkboxes
     id: offer
     attributes:

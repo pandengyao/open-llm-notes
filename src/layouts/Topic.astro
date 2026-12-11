@@ -18,17 +18,18 @@ import { experiments, experimentAnchor, type ExperimentId } from '../data/experi
 import TopicEvidence from '../components/common/TopicEvidence.astro';
 import Connection from '../components/learning/Connection.astro';
 import { connectionIds, learningPaths } from '../data/learning';
+import { correctionUrl, editFileUrl } from '../lib/contribute';
 
 const { entry, partId, headings = [] } = Astro.props;
-// Edit link: one click from the rendered page to the exact MDX file on GitHub's web editor.
-// Only pages that exist as MDX get it; placeholder pages have nothing to edit.
-const editUrl = entry
-  ? `https://github.com/pandengyao/open-llm-notes/edit/main/src/content/topics/${entry.id}.mdx`
-  : null;
+// Edit and correction links: the first opens the MDX file in GitHub's web editor; the second opens
+// the correction form with the page title and URL prefilled. Placeholder pages have neither.
+const editUrl = entry ? editFileUrl(entry.id) : null;
 const base = import.meta.env.BASE_URL;
 const part = partById[partId];
 const d = entry?.data;
 const title = d?.title ?? part.name;
+const pageUrl = new URL(`${base}${partId}/`, Astro.site ?? 'https://pandengyao.github.io').href;
+const correctionHref = correctionUrl({ title, url: pageUrl });
 const subtitle = part.full && part.full !== part.name ? part.full : '';
 const question = d?.question ?? part.question;
 const section = sectionOf(partId);
@@ -139,10 +140,22 @@ const toc = headings.filter((h: any) => h.depth === 2);
       <span>放回知识脉络</span>
       {paths.map((path) => <a href={`${base}paths/${path.id}/`}>{path.title}</a>)}
     </nav>}
-    {d && (
-      <p class="article-feedback">
-        发现内容有误？<a href={editUrl} target="_blank" rel="noopener">直接在 GitHub 修改这一页</a>，或在 GitHub <a href="https://github.com/pandengyao/open-llm-notes/issues/new?template=correction.yml">提交勘误</a>。
-      </p>
+    {entry && editUrl && (
+      <section class="article-contribute" aria-labelledby="contribute-title">
+        <h2 id="contribute-title">参与改进 Open LLM Notes</h2>
+        <p class="contribute-lead">发现错误、想补充内容，或者希望一起完善这篇文章？欢迎参与贡献。</p>
+        <div class="contribute-actions">
+          <a class="contribute-card" href={editUrl} target="_blank" rel="noopener">
+            <strong>修改这篇文章</strong>
+            <span>直接在 GitHub 网页上修改，不需要安装开发工具。</span>
+          </a>
+          <a class="contribute-card" href={correctionHref} target="_blank" rel="noopener">
+            <strong>报告问题或提出建议</strong>
+            <span>不需要修改文件，描述问题即可。</span>
+          </a>
+        </div>
+        <p class="contribute-first">第一次参与？<a href={`${base}contribute/`}>两分钟了解如何帮助改进这份开源笔记</a>。</p>
+      </section>
     )}
     <PrevNext section={section} id={partId} />
   </main>
@@ -271,8 +284,17 @@ const toc = headings.filter((h: any) => h.depth === 2);
   .path-links { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2) var(--space-4); margin-block: var(--space-8); font-size: 0.88rem; }
   .path-links span { color: var(--soft); }
   .path-links a { color: var(--brand); }
-  .article-feedback { margin-top: 3rem; font-size: 0.82rem; color: var(--soft); line-height: 1.8; }
-  .article-feedback a { color: var(--soft); text-decoration: underline; }
+  .article-contribute { margin-top: 3.2rem; padding-top: 1.6rem; border-top: 1px solid var(--line); }
+  .article-contribute h2 { margin: 0 0 0.4rem; font-size: 1.1rem; font-family: var(--font-display); color: var(--ink); }
+  .contribute-lead { margin: 0 0 1rem; font-size: 0.9rem; color: var(--soft); line-height: 1.8; }
+  .contribute-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; }
+  .contribute-card { display: flex; flex-direction: column; gap: 0.3rem; min-width: 0; padding: 0.9rem 1rem; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); }
+  .contribute-card:hover { border-color: var(--soft); }
+  .contribute-card strong { font-size: 0.92rem; color: var(--ink); }
+  .contribute-card span { font-size: 0.84rem; color: var(--soft); line-height: 1.6; }
+  .contribute-first { margin: 0.9rem 0 0; font-size: 0.84rem; color: var(--soft); }
+  .contribute-first a { color: var(--brand); }
+  @media (max-width: 46rem) { .contribute-actions { grid-template-columns: minmax(0, 1fr); } }
 
   .toc { font-size: var(--t-small); }
   .toc-title { padding-bottom: 0.25rem; font-weight: 600; color: var(--ink); margin: 0 0 0.6rem; }
