@@ -6,6 +6,8 @@
 // 2026-11-26: drafted, then checked entry by entry by an expert (AWQ against §3 of the paper).
 // 2026-11-27: merged updates from each component page's writing report and content review.
 // 2026-12-09: added “q 为什么不存” (why q is not cached) for kv-cache and shared blocks for paged-attention; pending review.
+// 2026-12-12: added the family sentence for the merged article sparse-compressed (DSA, CSA, HCA; see articles.ts); pending review.
+//   Merged articles show their own sentence at the top and each component's sentence, unchanged, at the start of its section.
 
 export interface Essence {
   text: string;
@@ -31,6 +33,7 @@ export const essence: Record<string, Essence> = {
   dsa: { text: 'DSA 是先粗筛再精查：一个很便宜的索引器给前文每个 token 打分，每个查询词只和分最高的 min(k, N) 个（N 是前文长度，V3.2 的 k 是 2048）做完整的注意力。索引器要给全部前文打分，所以只有前文足够长、索引器的开销小于省掉的那部分主注意力时，总计算才变少；它也不省缓存：前文每个 token 的 K、V 都得留着，索引器还要多存一份 key。' },
   csa: { text: 'DeepSeek-V4 的 CSA 是先给远处做摘要再挑：每 4 个 token 按学到的权重合成一条压缩条目（每条用到这 4 个和前一块的 4 个，第一条前面没有块，只有本块 4 个有效来源），压缩条目和索引器要打分的条目数都降到约 1/4（缓存实际省多少字节，还要看每条的维度、精度，以及滑动窗口和压缩途中要留的状态）；再按索引器分数最多挑 k 条压缩条目做注意力（已有的条目不足 k 条时全部选上），最近 128 个 token 和还没攒满一组的那几个交给同一层的滑动窗口原样看。' },
   hca: { text: 'HCA 是给远处做粗得多的摘要但全部都看：每 128 个 token 按学到的权重合成一条，不重叠、不挑选，前文的每一段都以一条摘要参与每一步的注意力；近处和还没攒满 128 个的那一块由同一层的滑动窗口原样看。' },
+  'sparse-compressed': { text: 'DSA、CSA、HCA 用两种办法减少每一步参与注意力的远处条目。挑选：一个比主注意力便宜得多的索引器给候选打分，每个查询词只和分最高的 k 条做注意力；它省计算、不省缓存，因为下一个词可能挑别的。压缩：相邻的 token 按学到的权重合成一条，以后的查询词共用，缓存和要看的条目一起变少，合成时丢掉的细节取不回来。DSA 只挑，HCA 只压（每 128 个 token 一条），CSA 先压（每 4 个一条）再挑。' },
   'gated-deltanet': { text: 'Gated DeltaNet 把前文压进每个头一个固定大小的“键→值”矩阵 S：每来一个词，先用门 α 让整个 S 按比例衰减，再用当前 key 读出 S 的预测，只沿这个 key 写入预测错的部分（delta 规则）。这两步合起来，正好是从衰减后的状态 αS 出发，对当前这对键值的平方误差 ½‖S k − v‖² 以学习率 β 走一步梯度下降。key 经 L2 归一化为单位向量，新 key 和旧 key 不正交时，这次写入漏进旧记录的部分正比于两个 key 的内积，也就是余弦（门的整体衰减另算）。', source: 'Yang、Kautz、Hatamizadeh 2024，arXiv 2412.06464，§3.1 式 10' },
   kda: { text: 'KDA 和 Gated DeltaNet 是同一种状态矩阵、同一条 delta 规则，只把门从每个头一个数换成每个 key 维度一个数：每一维有自己的衰减速度，一个头里就有几种不同的保留尺度。只看门的衰减、不计 delta 改写时，每一维有自己的保留因子，query 和 key 决定怎样组合这些因子（分量有正有负时，组合后的权重不一定随距离单调下降）；完整的 KDA 里，实际读到什么还取决于内容匹配和 delta 改写对各维的混合。所有分量相等时它就退回 Gated DeltaNet。', source: 'Kimi Team 2025，Kimi Linear 技术报告，arXiv 2510.26692，§3 式 1' },
   mamba: { text: 'Mamba 这一路的状态空间模型（SSM）把前文压进固定大小的状态 h：A 取负数，每来一个词旧状态乘 exp(Δ·A) 衰减，输入按离散化后的 B 写入，再按 C 读出。Mamba 让 Δ、B、C 由当前词算出，于是每个词自己决定留多少、写多少：旧状态乘 exp(Δ·A)，Δ·|A| 小时几乎原样留下，大时几乎被冲掉；新写入的是离散化后的 B̄ₜxₜ，A、B 固定时随 Δ 增大而增大，所以不能只看 Δ·|A| 判断写了多少。论文的解读是：Δ 大的词重置状态、只看当前输入，Δ 小的词保留状态、忽略当前输入（§3.5.2）。Mamba-2 再把衰减简化成每个头一个数，这时从零状态出发的核心递推和带衰减的线性注意力是同一个矩阵 Y = (L ∘ C Bᵀ) X（B 指离散化后的）：逐词递推是 SSM，整块相乘是没有 softmax 的注意力。完整的 Mamba-2 块还有短卷积、直连项 D、门控分支和输出投影，不在这个等式里。', source: 'Gu、Dao 2023，arXiv 2312.00752，§2–3、定理 1；Dao、Gu 2024，arXiv 2405.21060，§2（离散化约定）、§2.4、§5' },

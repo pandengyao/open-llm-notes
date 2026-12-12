@@ -38,5 +38,9 @@ export default {
     tableHint: (columns: number) => `左右滑动查看全部 ${columns} 列`,
     figureHint: '左右滑动查看完整图',
     presetHint: '左右滑动查看更多',
+    // Old URL of a component now explained inside a merged article (src/data/articles.ts)
+    movedTitle: (name: string) => `${name} 的讲解已并入新文章`,
+    movedBody: (name: string) => `${name} 现在和相关做法放在同一篇文章里讲。正在跳转到：`,
+    sectionEssence: '本质',
   },
 } as const;

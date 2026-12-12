@@ -8,12 +8,13 @@ import Thumb from '../home/Thumb.astro';
 import Icon from '../common/Icon.astro';
 import { getCollection } from 'astro:content';
 import { sections, type SectionId } from '../../data/nav';
+import { pathOf, writtenParts } from '../../data/articles';
 
 interface Props { section: SectionId }
 const { section } = Astro.props;
 const base = import.meta.env.BASE_URL;
 const sec = sections.find((s) => s.id === section)!;
-const ready = (await getCollection('topics')).map((e: any) => e.id.replace(/^zh\//, ''));
+const ready = [...writtenParts((await getCollection('topics')).map((e: any) => e.id.replace(/^zh\//, '')))];
 
 // Overview diagram for the engineering section: the stages a request passes through, in order
 const pipeline = [
@@ -45,7 +46,7 @@ const pipeline = [
         <ol>
           {pipeline.map((s, i) => (
             <li>
-              <a href={`${base}${s.id}/`}>
+              <a href={base + pathOf(s.id)}>
                 <span class="f-thumb"><Thumb id={s.id} /></span>
                 <span class="f-label">{s.label}</span>
                 <span class="f-note">{s.note}</span>
@@ -60,7 +61,7 @@ const pipeline = [
     {section === 'structure' ? <StructureMap /> : <nav class="overview-jumps" aria-label={sec.label + '分组'}>
       {sec.groups.map((group) => <a href={'#' + group.id}>{group.title}</a>)}
     </nav>}
-    <Catalog groups={sec.groups.map((g) => ({ ...g, items: g.items.map((i) => ({ id: i.id })) }))} ready={ready} cols={4} headingLevel="h2" />
+    <Catalog groups={sec.groups.map((g) => ({ ...g, items: (g.parts ?? g.items.map((i) => i.id)).map((id) => ({ id })) }))} ready={ready} cols={4} headingLevel="h2" />
   </main>
 </Base>
 <style>

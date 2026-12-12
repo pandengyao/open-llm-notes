@@ -2,6 +2,7 @@
 import Base from '../../layouts/Base.astro';
 import { learningPaths, flashKernel } from '../../data/learning';
 import { partById } from '../../data/parts';
+import { pathOf } from '../../data/articles';
 import { experimentAnchor } from '../../data/experiments';
 import { rich } from '../../lib/rich';
 
@@ -19,7 +20,7 @@ const base = import.meta.env.BASE_URL;
       <p class="lead">{path.goal}</p>
     </header>
     <dl class="brief">
-      <div><dt>前置知识</dt><dd>{path.prerequisite} {path.prior?.map((part) => <a href={`${base}${part}/`} set:html={rich(partById[part].name)} />)}</dd></div>
+      <div><dt>前置知识</dt><dd>{path.prerequisite} {path.prior?.map((part) => <a href={base + pathOf(part)} set:html={rich(partById[part].name)} />)}</dd></div>
       <div><dt>学完能做什么</dt><dd>{path.outcome}</dd></div>
     </dl>
     <section aria-labelledby="steps-title" class="route">
@@ -34,11 +35,11 @@ const base = import.meta.env.BASE_URL;
           </li>
         ) : (
           <li>
-            <a class="step-title" href={`${base}${step.topic}/${step.anchor ? `#${step.anchor}` : ''}`} set:html={rich(step.label ?? partById[step.topic].name)} />
+            <a class="step-title" href={base + pathOf(step.topic, step.anchor)} set:html={rich(step.label ?? partById[step.topic].name)} />
             <div><p class="question">{step.question}</p>
               {path.id === 'attention-kernel' && step.anchor === '四代各自在解决什么' && <p>读前向内核的 <code>compute_attn_1rowblock</code>，定位读取 K/V 的循环、<code>softmax_rescale_o</code> 和累加输出的矩阵乘法。</p>}
               <div class="step-links">
-                {step.experiment && <a href={`${base}${step.topic}/#${experimentAnchor(step.experiment)}`}>做这一节的实验</a>}
+                {step.experiment && <a href={base + pathOf(step.topic, experimentAnchor(step.experiment))}>做这一节的实验</a>}
                 {path.id === 'attention-kernel' && step.anchor === '四代各自在解决什么' && <a href={flashKernel.url}>{flashKernel.label}</a>}
               </div>
             </div>

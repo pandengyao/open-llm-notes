@@ -10,11 +10,12 @@ import { getCollection } from 'astro:content';
 import { parts, partById } from '../data/parts';
 import { models } from '../data/models';
 import { sections } from '../data/nav';
+import { pathOf, writtenParts } from '../data/articles';
 import { rich } from '../lib/rich';
 
 const base = import.meta.env.BASE_URL;
 const topics = await getCollection('topics', (e: any) => e.id.startsWith('zh/'));
-const ready = topics.map((e: any) => e.id.replace(/^zh\//, ''));
+const ready = [...writtenParts(topics.map((e: any) => e.id.replace(/^zh\//, '')))];
 const structure = sections.find((s) => s.id === 'structure')!;
 const systems = sections.find((s) => s.id === 'systems')!;
 
@@ -29,7 +30,8 @@ const asked = [
   { q: '开了投机解码，小模型猜错的词会混进输出吗？', id: 'speculative-decoding' },
   { q: '为什么模型不按字切，也不按词切？', id: 'tokenizer' },
 ];
-const toGroups = (sec: typeof structure) => sec.groups.map((g) => ({ ...g, items: g.items.map((i) => ({ id: i.id })) }));
+// Component cards: one per component in catalog order, even when several are explained in one merged article
+const toGroups = (sec: typeof structure) => sec.groups.map((g) => ({ ...g, items: (g.parts ?? g.items.map((i) => i.id)).map((id) => ({ id })) }));
 ---
 <Base>
   <main class="home">
@@ -48,7 +50,7 @@ const toGroups = (sec: typeof structure) => sec.groups.map((g) => ({ ...g, items
           const ok = ready.includes(a.id);
           return (
             <li>
-              <a href={`${base}${a.id}/`} class:list={{ soon: !ok }}>
+              <a href={base + pathOf(a.id)} class:list={{ soon: !ok }}>
                 <span class="q-text" set:html={rich(a.q)} />
                 <span class="q-part">
                   <span set:html={rich(partById[a.id].name)} />

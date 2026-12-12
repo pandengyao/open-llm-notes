@@ -21,6 +21,11 @@ class Page(HTMLParser):
         for key in ("href", "src", "component-url", "renderer-url"):
             if attrs.get(key):
                 self.links.append(attrs[key])
+        # Old URLs of components merged into one article redirect with a meta refresh; check its target too
+        if tag == "meta" and (attrs.get("http-equiv") or "").lower() == "refresh":
+            _, _, url = (attrs.get("content") or "").partition("url=")
+            if url:
+                self.links.append(url.strip())
 
 
 pages = {}

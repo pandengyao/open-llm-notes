@@ -1,4 +1,5 @@
-// Components: the individual mechanisms in model architecture and inference systems. One page per component.
+// Components: the individual mechanisms in model architecture and inference systems. One page per component, except
+// components that a merged article explains side by side (articles.ts): they keep their entry here and get a section there.
 // slot sets its position on the anatomy diagram; each relation carries a one-line why, shown as-is under “接着看” (read next).
 // For how components are grouped in the catalog and which column each sits in, see catalog.ts.
 

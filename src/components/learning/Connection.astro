@@ -2,6 +2,7 @@
 import { systemConnections, type ConnectionId } from '../../data/learning';
 import { experimentAnchor, type ExperimentId } from '../../data/experiments';
 import { partById } from '../../data/parts';
+import { pathOf } from '../../data/articles';
 import { rich } from '../../lib/rich';
 
 interface Props { id: ConnectionId }
@@ -16,7 +17,7 @@ const steps: { topic: string; label?: string; anchor?: string; experiment?: Expe
     {steps.map((step) => {
       const anchor = step.anchor ?? (step.experiment && experimentAnchor(step.experiment));
       return <li>
-        <a href={`${base}${step.topic}/${anchor ? `#${anchor}` : ''}`} set:html={rich(step.label ?? partById[step.topic].name)} />
+        <a href={base + pathOf(step.topic, anchor || undefined)} set:html={rich(step.label ?? partById[step.topic].name)} />
         <p>{step.note}</p>
       </li>;
     })}

@@ -7,6 +7,7 @@ import rehypeKatex from 'rehype-katex';
 import { unified } from '@astrojs/markdown-remark';
 import rehypeSqrt from './src/lib/rehype-sqrt.mjs';
 import rehypeArxiv from './src/lib/rehype-arxiv.mjs';
+import rehypePartAnchors from './src/lib/rehype-part-anchors.mjs';
 
 // Deployed at https://pandengyao.github.io/open-llm-notes/ , so every internal link must include base.
 export default defineConfig({
@@ -18,7 +19,7 @@ export default defineConfig({
   markdown: {
     processor: unified({
       remarkPlugins: [remarkMath],
-      rehypePlugins: [rehypeKatex, rehypeSqrt, rehypeArxiv],
+      rehypePlugins: [rehypeKatex, rehypeSqrt, rehypeArxiv, rehypePartAnchors],
     }),
     shikiConfig: { theme: 'github-dark-default' },
   },

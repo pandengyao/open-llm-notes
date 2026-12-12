@@ -1,0 +1,41 @@
+---
+// Old URL of a component that is now explained inside a merged article (src/data/articles.ts). GitHub Pages
+// cannot send a 301, so this page redirects with a meta refresh (and location.replace where scripts run),
+// names the new page as canonical, asks search engines not to index it, and keeps a plain link for anything
+// that follows neither. The target is the component's own section in the article.
+import { partById } from '../../data/parts';
+import { pathOf, articleOf } from '../../data/articles';
+import { t } from '../../i18n';
+
+interface Props { partId: string; title: string }
+const { partId, title } = Astro.props;
+const base = import.meta.env.BASE_URL;
+const text = t('zh').article;
+const name = partById[partId].name;
+const target = base + pathOf(partId);
+const canonical = new URL(`${base}${articleOf[partId].id}/`, Astro.site ?? 'https://pandengyao.github.io').href;
+---
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{text.movedTitle(name)}</title>
+    <meta name="robots" content="noindex" />
+    <link rel="canonical" href={canonical} />
+    <meta http-equiv="refresh" content={`0; url=${target}`} />
+    <script is:inline define:vars={{ target }}>location.replace(target);</script>
+    <style>
+      body { margin: 0; padding: 3rem 1.5rem; font: 1rem/1.7 system-ui, sans-serif; color: #1f2a24; background: #f7f5ef; }
+      main { max-width: 34rem; margin: 0 auto; }
+      a { color: #1f5f4a; }
+      @media (prefers-color-scheme: dark) { body { color: #e6e3da; background: #161a17; } a { color: #8fc9b0; } }
+    </style>
+  </head>
+  <body>
+    <main>
+      <p>{text.movedBody(name)}</p>
+      <p><a href={target}>{title}</a></p>
+    </main>
+  </body>
+</html>

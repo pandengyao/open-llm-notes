@@ -1,0 +1,37 @@
+---
+// A component's essence sentence at the start of its section in a merged article (src/data/articles.ts).
+// The page top shows the article's own essence; each section repeats its component's sentence from
+// essence.ts unchanged, so a reader who lands on `#<component id>` from a model page or search reads it first.
+// Same look as the page-top essence, one step smaller so it reads as part of the section.
+import { essence, views } from '../../data/essence';
+import { partById } from '../../data/parts';
+import { rich } from '../../lib/rich';
+import { t } from '../../i18n';
+
+interface Props { id: string }
+const { id } = Astro.props;
+const item = essence[id];
+const view = views[id];
+const label = `${t('zh').article.sectionEssence} · ${partById[id]?.name ?? id}`;
+---
+{item && (
+  <section class="part-essence" aria-label={label}>
+    <p class="pe-label" set:html={rich(label)} />
+    <p class="pe-text" set:html={rich(item.text)} />
+    {item.source && <p class="pe-src">出处：{item.source}</p>}
+    {view && (
+      <div class="pe-view">
+        <p class="pe-text soft" set:html={rich(view.text)} />
+        {view.source && <p class="pe-src">出处：{view.source}</p>}
+      </div>
+    )}
+  </section>
+)}
+<style>
+  .part-essence { margin: 0.25rem 0 1.75rem; padding: 0.1rem 0 0.1rem 1rem; border-left: 2px solid var(--brand); }
+  .part-essence .pe-label { margin: 0 0 0.3rem; font-size: 0.75rem; font-weight: 650; color: var(--ink); letter-spacing: 0.04em; text-indent: 0; }
+  .part-essence .pe-text { margin: 0; font-family: var(--font-serif); font-size: 1rem; line-height: 1.85; color: var(--ink); text-wrap: pretty; text-align: start; text-indent: 0; }
+  .part-essence .pe-text.soft { font-size: 0.94rem; color: var(--text); }
+  .part-essence .pe-src { margin: 0.35rem 0 0; font-size: 0.76rem; color: var(--soft); text-indent: 0; }
+  .part-essence .pe-view { margin-top: 0.75rem; padding-top: 0.7rem; border-top: 1px dashed var(--line); }
+</style>

@@ -1,32 +1,40 @@
 ---
 // Component page. Written components render from MDX; unwritten ones get a placeholder page stating what the page will answer and who uses the component.
+// A merged article (src/data/articles.ts) renders like any written page; the old URLs of the components it covers become redirects to their sections.
 import { getCollection, render } from 'astro:content';
 import Topic from '../layouts/Topic.astro';
 import TkFigure from '../components/common/TkFigure.astro';
+import MovedPage from '../components/common/MovedPage.astro';
 import { parts } from '../data/parts';
+import { articleOf } from '../data/articles';
 
 export async function getStaticPaths() {
   const topics = await getCollection('topics', (e: any) => e.id.startsWith('zh/'));
-  const written = new Set(topics.map((e: any) => e.id.replace(/^zh\//, '')));
+  const slugOf = (e: any) => e.id.replace(/^zh\//, '');
+  const written = new Set(topics.map(slugOf));
   return [
-    ...topics.map((entry: any) => ({ params: { slug: entry.id.replace(/^zh\//, '') }, props: { entry, partId: entry.id.replace(/^zh\//, '') } })),
-    ...parts.filter((p) => !written.has(p.id)).map((p) => ({ params: { slug: p.id }, props: { entry: null, partId: p.id } })),
+    ...topics.filter((e: any) => !articleOf[slugOf(e)]).map((entry: any) => ({ params: { slug: slugOf(entry) }, props: { entry, partId: slugOf(entry) } })),
+    ...parts.filter((p) => !written.has(p.id) && !articleOf[p.id]).map((p) => ({ params: { slug: p.id }, props: { entry: null, partId: p.id } })),
+    ...parts.filter((p) => articleOf[p.id]).map((p) => ({
+      params: { slug: p.id },
+      props: { entry: null, partId: p.id, movedTo: topics.find((e: any) => slugOf(e) === articleOf[p.id].id)?.data.title ?? articleOf[p.id].short },
+    })),
   ];
 }
-const { entry, partId } = Astro.props;
+const { entry, partId, movedTo } = Astro.props as { entry: any; partId: string; movedTo?: string };
 let Content: any = null; let headings: any[] = [];
 if (entry) ({ Content, headings } = await render(entry));
 // The tokenizer page puts the full-sentence tokenization right below the lead: no extra subheading; the figure and its caption say what it is
 const leadFigure = partId === 'tokenizer' && entry ? true : null;
 ---
-<Topic entry={entry} partId={partId} headings={headings}>
+{movedTo ? <MovedPage partId={partId} title={movedTo} /> : <Topic entry={entry} partId={partId} headings={headings}>
   {leadFigure && (
     <div slot="lead-figure" class="lead-figure">
       <TkFigure id="fig1" label="图 1　Qwen3 切出的 token 及其 ID" />
     </div>
   )}
   {Content && <Content />}
-</Topic>
+</Topic>}
 
 <style>
   .lead-figure { margin-block: 0 clamp(1.25rem, 3vw, 2rem); }

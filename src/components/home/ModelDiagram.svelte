@@ -17,6 +17,7 @@
   import { fade } from 'svelte/transition';
   import { tone, toneLabel, kindAlias, byKind } from '../../data/tones';
   import { essence } from '../../data/essence';
+  import { pathOf } from '../../data/articles';
   import type { Locale } from '../../i18n';
   import { modelDiagramText } from '../../i18n/model-diagram';
   // The hover caption only fits two lines: use the first sentence of the essence
@@ -207,7 +208,7 @@
     snapShort = nowShort;
   });
 
-  const href = (id: string) => `${base}${id}/`;
+  const href = (id: string) => base + pathOf(id);
   const isReady = (id: string) => ready.includes(id);
   const on = (id: string) => () => (hover = id);
   // Hover title: for layers without a page of their own, such as QSA and CSA2, state which class they belong to and which page they link to

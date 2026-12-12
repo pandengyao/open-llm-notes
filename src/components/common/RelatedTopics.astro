@@ -1,15 +1,20 @@
 ---
 import { partById, parts, type Part, type Relation } from '../../data/parts';
+import { pathOf } from '../../data/articles';
 import { rich } from '../../lib/rich';
 
-interface Props { part: Part; ready: Set<string> }
-const { part, ready } = Astro.props;
+// covers: on a merged article, every component it explains. Relations between them are left out (they are on the same page);
+// the rest are pooled, keeping the first relation to each target.
+interface Props { part: Part; ready: Set<string>; covers?: string[] }
+const { part, ready, covers = [part.id] } = Astro.props;
 const base = import.meta.env.BASE_URL;
 type Candidate = Relation & { incoming?: true };
 
-const written = new Set(part.relations.map((relation) => relation.to));
-const incoming: Candidate[] = parts.flatMap((source) => source.relations
-  .filter((relation) => relation.to === part.id && !written.has(source.id))
+const outgoing = covers.flatMap((id) => partById[id].relations).filter((relation) => !covers.includes(relation.to))
+  .filter((relation, i, all) => all.findIndex((other) => other.to === relation.to) === i);
+const written = new Set(outgoing.map((relation) => relation.to));
+const incoming: Candidate[] = parts.filter((source) => !covers.includes(source.id)).flatMap((source) => source.relations
+  .filter((relation) => covers.includes(relation.to) && !written.has(source.id))
   .map((relation) => ({
     ...relation,
     to: source.id,
@@ -27,7 +32,7 @@ function direction(relation: Candidate) {
   return relation.type === 'needs' ? '用到这一节' : '一起理解';
 }
 
-const related = [...part.relations, ...incoming].sort((a, b) =>
+const related = [...outgoing, ...incoming].filter((relation, i, all) => all.findIndex((other) => other.to === relation.to) === i).sort((a, b) =>
   Number(ready.has(b.to)) - Number(ready.has(a.to)) || Number(!!b.recommended) - Number(!!a.recommended),
 );
 const shown = related.slice(0, 4);
@@ -44,7 +49,7 @@ const rest = related.slice(4);
       const list = (
         <ul class="relation-list">
           {group.map((relation) => (
-            <li><a href={`${base}${relation.to}/`} id={`part-${relation.to}`}>
+            <li><a href={base + pathOf(relation.to)} id={`part-${relation.to}`}>
               <span class="direction">{direction(relation)}</span>
               <span class="relation-text">
                 <strong set:html={rich(partById[relation.to].name)} />

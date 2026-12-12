@@ -5,6 +5,9 @@
 //   - frontmatter is missing, unclosed or not a YAML mapping
 //   - two components share an id, or parts.ts and catalog.ts disagree about an id
 //   - an article's `question` differs from the same component's in parts.ts
+//   - a merged article (src/data/articles.ts) is malformed: an unknown or doubly covered component,
+//     components not adjacent in one catalog family, no MDX file, a covered component that still has
+//     its own MDX file, or a covered component without its own `## <name>…` heading or <PartEssence>
 //   - a catalog entry has no article and is not a known post-training placeholder
 //   - a <PartLink> target does not exist in parts.ts
 //   - a <TkFigure> id has no figure
@@ -41,6 +44,7 @@ const load = (p) => import(pathToFileURL(path.join(ROOT, p)).href);
 const { parts } = await load('src/data/parts.ts');
 const { structureFamilies, systemsFamilies, postTrainingFamilies } = await load('src/data/catalog.ts');
 const { FRONTMATTER, attributesOf, stripBlocks, tagsOf } = await load('src/lib/mdx-tags.ts');
+const { articles } = await load('src/data/articles.ts');
 
 // A duplicate id would silently shadow the earlier entry in every lookup below.
 const partById = new Map();
@@ -97,8 +101,49 @@ for (const name of files) {
   pages.set(id, { file, fm: readFrontmatter(source, file), prose, imports: importedNames(source) });
 }
 
+// 0. Merged articles: one page explaining several components (src/data/articles.ts).
+const articleById = new Map();
+const coveredBy = new Map();
+for (const article of articles) {
+  const where = `src/data/articles.ts: article “${article.id}”`;
+  if (articleById.has(article.id)) errors.push(`${where} is defined more than once`);
+  if (partById.has(article.id)) errors.push(`${where} has the same id as a component`);
+  articleById.set(article.id, article);
+  if (!article.parts.length) errors.push(`${where} covers no components`);
+  for (const id of article.parts) {
+    if (!partById.has(id)) errors.push(`${where} covers “${id}”, which is not in parts.ts`);
+    if (coveredBy.has(id)) errors.push(`${where} covers “${id}”, already covered by “${coveredBy.get(id)}”`);
+    coveredBy.set(id, article.id);
+  }
+  const family = [...structureFamilies, ...systemsFamilies, ...postTrainingFamilies].find((f) => f.items.includes(article.parts[0]));
+  const at = family ? article.parts.map((id) => family.items.indexOf(id)) : [];
+  if (!family || at.some((i, k) => i < 0 || (k > 0 && i !== at[k - 1] + 1))) {
+    errors.push(`${where}: its components must be adjacent, in the same order, in one catalog family`);
+  }
+}
+/** Same normalization as src/lib/rehype-part-anchors.mjs: lowercase, spaces to hyphens. */
+const headingKey = (text) => text.trim().toLowerCase().replace(/\s+/g, '-');
+
 // 1. One question per component: the article's frontmatter and parts.ts must agree.
+//    A merged article asks its own question, and has one section per component it covers.
 for (const [id, page] of pages) {
+  const article = articleById.get(id);
+  if (article) {
+    if (typeof page.fm.question !== 'string' || !page.fm.question.trim()) errors.push(`${rel(page.file)}: frontmatter has no non-empty “question”`);
+    const headings = [...page.prose.matchAll(/^## +(.+)$/gm)].map((m) => headingKey(m[1].replace(/<[^>]+>|\*\*/g, '')));
+    const essences = tagsOf(page.prose, 'PartEssence').map((text) => attributesOf(text, 'PartEssence').get('id')?.value);
+    for (const partId of article.parts) {
+      if (!headings.some((h) => h.startsWith(partId) && !/[a-z0-9]/.test(h.charAt(partId.length)))) {
+        errors.push(`${rel(page.file)}: no “## ${partById.get(partId)?.name ?? partId}…” heading, so the #${partId} anchor would not exist`);
+      }
+      if (!essences.includes(partId)) errors.push(`${rel(page.file)}: no <PartEssence id="${partId}" /> for the ${partId} section`);
+    }
+    continue;
+  }
+  if (coveredBy.has(id)) {
+    errors.push(`${rel(page.file)}: “${id}” is covered by the merged article “${coveredBy.get(id)}”; remove this file`);
+    continue;
+  }
   const part = partById.get(id);
   if (!part) {
     errors.push(`${rel(page.file)}: not listed in src/data/parts.ts`);
@@ -117,13 +162,16 @@ for (const [id, page] of pages) {
 // 2. Catalog and articles must cover each other, and parts.ts and catalog.ts must agree.
 for (const id of catalogIds) {
   if (!partById.has(id)) errors.push(`src/data/catalog.ts: “${id}” has no entry in src/data/parts.ts`);
-  else if (!pages.has(id) && !PENDING.has(id)) errors.push(`src/data/catalog.ts: “${id}” has no article and is not a known placeholder`);
+  else if (!pages.has(id) && !PENDING.has(id) && !pages.has(coveredBy.get(id))) errors.push(`src/data/catalog.ts: “${id}” has no article and is not a known placeholder`);
 }
 for (const id of partById.keys()) {
   if (!catalogIds.includes(id)) errors.push(`src/data/parts.ts: “${id}” has no entry in src/data/catalog.ts`);
 }
 for (const id of pages.keys()) {
-  if (!catalogIds.includes(id)) errors.push(`src/content/topics/zh/${id}.mdx: not listed in src/data/catalog.ts`);
+  if (!catalogIds.includes(id) && !articleById.has(id)) errors.push(`src/content/topics/zh/${id}.mdx: not listed in src/data/catalog.ts or src/data/articles.ts`);
+}
+for (const article of articles) {
+  if (!pages.has(article.id)) errors.push(`src/data/articles.ts: article “${article.id}” has no file src/content/topics/zh/${article.id}.mdx`);
 }
 const seen = new Set();
 for (const id of catalogIds) {
@@ -152,6 +200,7 @@ if (tkIds.size === 0) errors.push("src/components/common/TkFigure.astro: no `id 
 for (const page of pages.values()) {
   for (const [tag, name] of [
     ['PartLink', 'id'],
+    ['PartEssence', 'id'],
     ['TkFigure', 'id'],
   ]) {
     for (const text of tagsOf(page.prose, tag)) {
@@ -159,7 +208,7 @@ for (const page of pages.values()) {
       if (!attr) continue;
       if (attr.value !== null) {
         const id = attr.value;
-        if (tag === 'PartLink' && !partById.has(id)) errors.push(`${rel(page.file)}: <PartLink id="${id}"> does not exist in parts.ts`);
+        if ((tag === 'PartLink' || tag === 'PartEssence') && !partById.has(id)) errors.push(`${rel(page.file)}: <${tag} id="${id}"> does not exist in parts.ts`);
         if (tag === 'TkFigure' && !tkIds.has(id)) {
           errors.push(`${rel(page.file)}: <TkFigure id="${id}"> has no figure (known ids: ${[...tkIds].sort().join(', ')})`);
         }
@@ -199,7 +248,7 @@ if (template.includes('<!--')) errors.push('docs/templates/topic.mdx: uses an HT
 for (const w of warnings) console.warn(`warning  ${w}`);
 for (const e of errors) console.error(`error    ${e}`);
 
-const summary = `${pages.size} articles, ${parts.length} components, ${catalogIds.length} catalog entries`;
+const summary = `${pages.size} articles (${articles.length} merged), ${parts.length} components, ${catalogIds.length} catalog entries`;
 if (errors.length) {
   console.error(`\n${errors.length} error(s), ${warnings.length} warning(s) — ${summary}`);
   process.exit(1);

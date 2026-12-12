@@ -56,9 +56,10 @@ export const systemsFamilies: Family[] = [
 ];
 
 // Split a family into subsections by sub. Each start must be a component of this family, in the same order as items; otherwise the build fails
-export function segmentsOf<T extends { id: string }>(familyId: string, items: T[], sub?: Family['sub']) {
+// Items may be pages that cover several components (merged articles, see articles.ts): a subsection starts at the item that covers its start component
+export function segmentsOf<T extends { id: string; parts?: string[] }>(familyId: string, items: T[], sub?: Family['sub']) {
   if (!sub?.length) return [{ id: 'all', label: '', short: undefined, items }];
-  const idx = sub.map((x) => items.findIndex((it) => it.id === x.start));
+  const idx = sub.map((x) => items.findIndex((it) => it.id === x.start || !!it.parts?.includes(x.start)));
   idx.forEach((v, i) => { if (v < 0 || (i > 0 && v <= idx[i - 1])) throw new Error(`catalog: subsection ${sub[i].id} of ${familyId} has an invalid start`); });
   if (idx[0] !== 0) throw new Error(`catalog: the first subsection of ${familyId} must start at its first component`);
   return sub.map((x, i) => ({ id: x.id, label: x.label, short: x.short, items: items.slice(idx[i], idx[i + 1] ?? items.length) }));

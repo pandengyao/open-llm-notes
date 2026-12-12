@@ -3,11 +3,15 @@
 import { parts } from './parts';
 import { models, archGroups } from './models';
 import { structureFamilies, systemsFamilies, postTrainingFamilies, type Family } from './catalog';
+import { articleOf } from './articles';
 
 export type SectionId = 'structure' | 'models' | 'systems' | 'post-training';
 
-export interface NavItem { id: string; label: string; href: string }
-export interface NavGroup { id: string; title: string; icon: string; question?: string; items: NavItem[]; sub?: Family['sub'] }
+// A nav item is one page: a component's own page, or a merged article that covers several components (parts).
+export interface NavItem { id: string; label: string; href: string; parts?: string[] }
+// items are pages in reading order (what the sidebar and previous / next use); parts are the family's component ids
+// in catalog order (what component cards use), unchanged by merged articles
+export interface NavGroup { id: string; title: string; icon: string; question?: string; items: NavItem[]; parts?: string[]; sub?: Family['sub'] }
 export interface Section { id: SectionId; label: string; href: string; tagline: string; groups: NavGroup[] }
 
 const part = (id: string): NavItem => {
@@ -15,7 +19,20 @@ const part = (id: string): NavItem => {
   if (!p) throw new Error(`nav: unknown part ${id}`);
   return { id, label: p.name, href: `${id}/` };
 };
-const fromFamily = (f: Family): NavGroup => ({ id: f.id, title: f.title, icon: f.icon, question: f.question, items: f.items.map(part), sub: f.sub });
+// Components covered by one merged article collapse into a single item at the position of the first of them
+const pages = (ids: string[]): NavItem[] => {
+  const items: NavItem[] = [];
+  for (const id of ids) {
+    const article = articleOf[id];
+    if (!article) { items.push(part(id)); continue; }
+    if (items.some((item) => item.id === article.id)) continue;
+    const missing = article.parts.filter((p) => !ids.includes(p));
+    if (missing.length) throw new Error(`nav: article ${article.id} covers ${missing.join(', ')}, which are not in the same family`);
+    items.push({ id: article.id, label: article.short, href: `${article.id}/`, parts: article.parts });
+  }
+  return items;
+};
+const fromFamily = (f: Family): NavGroup => ({ id: f.id, title: f.title, icon: f.icon, question: f.question, items: pages(f.items), parts: f.items, sub: f.sub });
 
 export const sections: Section[] = [
   {
@@ -50,12 +67,12 @@ export const sections: Section[] = [
 
 // Which section each component page belongs to: used to highlight the top tab and show the matching sidebar
 export function sectionOf(id: string): SectionId {
-  for (const s of sections) if (s.groups.some((g) => g.items.some((i) => i.id === id))) return s.id;
+  for (const s of sections) if (s.groups.some((g) => g.items.some((i) => i.id === id || i.parts?.includes(id)))) return s.id;
   return 'structure';
 }
 
 // Every component must appear in some section; any that are missing fail the build
-const listed = new Set(sections.filter((s) => s.id !== 'models').flatMap((s) => s.groups.flatMap((g) => g.items.map((i) => i.id))));
+const listed = new Set(sections.filter((s) => s.id !== 'models').flatMap((s) => s.groups.flatMap((g) => g.parts ?? [])));
 const missing = parts.filter((p) => !listed.has(p.id)).map((p) => p.id);
 if (missing.length) throw new Error(`nav: parts not in any section: ${missing.join(', ')}`);
 

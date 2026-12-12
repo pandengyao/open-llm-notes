@@ -1,9 +1,10 @@
 ---
 import { topicEvidence } from '../../data/topic-evidence';
-const { id } = Astro.props as { id: string };
-const items = topicEvidence[id];
+// ids: the page id, followed on a merged article by the components it covers; their notes are listed in that order
+const { ids } = Astro.props as { ids: string[] };
+const items = ids.flatMap((id) => topicEvidence[id] ?? []);
 ---
-{items && <details class="evidence" id="evidence">
+{items.length > 0 && <details class="evidence" id="evidence">
   <summary>来源与适用条件</summary>
   <ul>
     {items.map((item) => <li>

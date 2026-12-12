@@ -4,6 +4,7 @@
 // Now that all 47 components have full write-ups, the small green “有完整讲解” (full write-up) dot after the name is no longer shown (removed at the user's request on 2026-11-27).
 import Thumb from './Thumb.astro';
 import { partById } from '../../data/parts';
+import { pathOf } from '../../data/articles';
 import { rich } from '../../lib/rich';
 
 // small: on narrow cards (6 per row on the home page), text in the illustration is drawn at 1.2x so it is at least 11px on screen
@@ -14,7 +15,7 @@ const p = partById[id];
 // When borrowing another component's card (label), the subtitle reads “最接近的组件” (closest component) so readers know which page they will open
 const sub = label ? (label.startsWith(p.name) ? '是否使用，config 没写明' : `最接近的组件：${p.name}`) : full && p.full && p.full !== p.name ? p.full : '';
 ---
-<a class:list={['card', { soon: !ready, 'index-card': layout === 'index' }]} href={`${base}${id}/`} id={`part-${id}`}>
+<a class:list={['card', { soon: !ready, 'index-card': layout === 'index' }]} href={base + pathOf(id)} id={`part-${id}`}>
   <span class="thumb"><Thumb id={id} variant={variant} scale={small ? 1.2 : 1} /></span>
   <span class="body">
     <span class="name"><span set:html={rich(label ?? p.name)} /></span>

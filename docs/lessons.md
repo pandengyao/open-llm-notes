@@ -7,6 +7,7 @@ Judgments learned while reviewing and revising pages that apply beyond a single 
 - **Check numbers against identities.** Vocabulary size, merge count and embedding rows are related (256 + `merges` = base vocabulary; base vocabulary + `added` = rows actually used). When you change one, re-derive the others. If they don't add up, one of them is wrong.
 - **No order-of-magnitude claims without a measurement.** A figure like “大约一个半 token 一个字” (about 1.5 tokens per character) can't be checked by readers and wasn't meant to be checked by the author; deleting it is better than keeping it. What follows directly from a definition (a Chinese character is 3 bytes in UTF-8) is fine to state.
 - **Search the whole site before changing a number.** The same number often appears in the body, a table, a figure caption and the essence sentence; changing one occurrence without searching for the rest creates the next contradiction.
+- **Recompute a merged table on one basis.** When pages that each had their own cost table become one comparison, rerun every row with the same script and the same unit (one layer, one step, the same lengths) instead of copying cells from the old pages; then check that the numbers the old pages printed still come out.
 
 ## Sources
 
@@ -19,6 +20,7 @@ Judgments learned while reviewing and revising pages that apply beyond a single 
 
 - **Check the rendered result, not just the type check.** A clean `astro check` only means the types are right. After a layout change, load the page and confirm the structure really changed (caption outside the frame, table title above the table); that is much closer to “it's fixed” than a passing check.
 - **Explain each concept thoroughly on one page only.** Other pages link to it with one sentence instead of re-explaining; re-explanations drift away from the original sooner or later.
+- **Merge pages for reading, keep components as data.** A merged article covers several components; each keeps its id, data, essence and section anchor, and every link goes through `pathOf()` to `<article>/#<id>`, so model pages, cards and search never have to know which components were merged.
 - **Measure style changes, don't just eyeball them.** For centering or alignment, measure whether the left and right margins are equal. A `<p class="…">` inside the article body gets overridden by more specific rules such as `.prose p`; neither the build nor the type check reports it, and a quick look easily misses it.
 - **When a rule has two branches, test both.** If the page currently has only one case (e.g. every caption fits on one line), temporarily inject data to exercise the other case; “we don't need it yet” is not a reason to skip verification.
 - **Don't justify Chinese body text.** When a line mixes English words and inline code, justification spreads the leftover space between every pair of Chinese characters and the spacing becomes visibly uneven (worst with `text-justify: inter-character`). Left-aligned text with a ragged right edge reads better.

@@ -10,6 +10,7 @@ import { partById } from '../../data/parts';
 import layerPatterns from '../../data/layer-patterns.json';
 import { tone, toneLabel, kindAlias, byKind } from '../../data/tones';
 import { kvModels, kvBytes, fmtBytes } from '../../data/kv';
+import { pathOf } from '../../data/articles';
 import { modelEvidence } from '../../data/model-evidence';
 import { connectionIds } from '../../data/learning';
 
@@ -75,7 +76,7 @@ const overLen = kvm ? kvm.maxLen < 131072 : false;
       <p class="lead">{m.highlight}</p>
       <nav class="model-next" aria-label="进一步比较">
         <a href={`${base}compare/?a=${m.id}&b=${m.id === 'deepseek-v3' ? 'qwen3-0.6b' : 'deepseek-v3'}`}>用同一组条件对比模型</a>
-        {systemTopics.map((part) => <a href={`${base}${part}/#${part}-connection`}>追踪 {partById[part].name} 的工程影响</a>)}
+        {systemTopics.map((part) => <a href={base + pathOf(part, `${part}-connection`)}>追踪 {partById[part].name} 的工程影响</a>)}
       </nav>
     </header>
 
@@ -125,7 +126,7 @@ const overLen = kvm ? kvm.maxLen < 131072 : false;
         )}
         <div class="strip-foot">
           <ul class="legend">
-            {counts.map(([p, n]) => <li><span class="sw" data-k={p} style={`background:${tone[p] ?? 'var(--fig-ink)'}`} /><a href={`${base}${kindAlias[p]?.page ?? p}/`}>{name(p)}</a><span class="num">{n} 层</span>{toneLabel[p] && <span class="kind">{toneLabel[p]}</span>}</li>)}
+            {counts.map(([p, n]) => <li><span class="sw" data-k={p} style={`background:${tone[p] ?? 'var(--fig-ink)'}`} /><a href={base + pathOf(kindAlias[p]?.page ?? p)}>{name(p)}</a><span class="num">{n} 层</span>{toneLabel[p] && <span class="kind">{toneLabel[p]}</span>}</li>)}
           </ul>
           <span class="dir">第 1 层 → 第 {m.layers} 层{m.blocksNote && '（不含只有 MoE 的块）'}</span>
         </div>

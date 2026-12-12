@@ -20,6 +20,7 @@ import { t, type Locale } from '../i18n';
 import { learningPaths } from '../data/learning';
 import { sections, type SectionId } from '../data/nav';
 import { parts } from '../data/parts';
+import { articles, pathOf, writtenParts } from '../data/articles';
 import { models, familyName } from '../data/models';
 import { getCollection } from 'astro:content';
 
@@ -37,10 +38,14 @@ const hasStripOutline = Astro.slots.has('strip');
 const hasToc = Astro.props.toc ?? Astro.slots.has('toc');
 
 // The search index is generated at build time from each section's content data.
-const readyIds = new Set((await getCollection('topics')).map((e: any) => e.id.replace(/^zh\//, '')));
+const topics = (await getCollection('topics')).filter((e: any) => e.id.startsWith('zh/'));
+const readyIds = writtenParts(topics.map((e: any) => e.id.replace(/^zh\//, '')));
+const mergedArticles = articles.map((a) => ({ article: a, entry: topics.find((e: any) => e.id === `zh/${a.id}`) })).filter((x) => x.entry);
 const searchIndex = [
   // Search also covers short answers and Chinese aliases: readers often search with words like “缓存”, “根号” or “分组” (cache, square root, grouping) without knowing the English name
-  ...parts.map((p) => ({ title: p.name, sub: p.full ?? '', q: p.question, extra: `${gists[p.id] ?? ''} ${aliases[p.id] ?? ''}`, href: `${base}${p.id}/`, kind: '组件', ready: readyIds.has(p.id) })),
+  // A component explained inside a merged article links to its section there; the article itself gets an entry of its own
+  ...parts.map((p) => ({ title: p.name, sub: p.full ?? '', q: p.question, extra: `${gists[p.id] ?? ''} ${aliases[p.id] ?? ''}`, href: base + pathOf(p.id), kind: '组件', ready: readyIds.has(p.id) })),
+  ...mergedArticles.map(({ article, entry }: any) => ({ title: entry.data.title, sub: article.short, q: entry.data.question, extra: article.parts.map((id: string) => aliases[id] ?? '').join(' '), href: `${base}${article.id}/`, kind: '组件', ready: true })),
   ...learningPaths.map((path) => ({ title: path.title, sub: '学习路径', q: path.goal, extra: path.outcome, href: base + 'paths/' + path.id + '/', kind: '路径' })),
   ...models.map((m) => ({ title: m.name, sub: familyName[m.family], q: m.highlight, extra: '', href: `${base}models/${m.id}/`, kind: '模型' })),
 ];
