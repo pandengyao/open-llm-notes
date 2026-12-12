@@ -12,7 +12,7 @@ import { articleById, partsOf, writtenParts } from '../data/articles';
 import { models, partNote } from '../data/models';
 import layerPatterns from '../data/layer-patterns.json';
 import { sections, sectionOf } from '../data/nav';
-import { rich } from '../lib/rich';
+import { rich, richTitle } from '../lib/rich';
 import { gists } from '../data/gists';
 import PrevNext from '../components/common/PrevNext.astro';
 import { essence, views } from '../data/essence';
@@ -100,7 +100,7 @@ const wrapClass = (text: string) => (/[\s：、，；（）—]/.test(text) ? 'p
   <main class="page narrow knowledge-article">
     <header class="page-head">
       <nav class="eyebrow" aria-label="知识路径"><a href={base + sec.href}>{sec.label}</a>{group && group.title !== title && <><span class="sep" aria-hidden="true">/</span><a href={base + sec.href + '#' + group.id}>{group.title}</a></>}</nav>
-      <h1 set:html={rich(title)} />
+      <h1 set:html={richTitle(title)} />
       {subtitle && <p class="full-name">{subtitle}</p>}
       <p class="lead" set:html={rich(question)} />
       {firstExperiment && <a class="experiment-jump" href={`#${experimentAnchor(firstExperiment)}`}>直接做实验 <span aria-hidden="true">↓</span></a>}

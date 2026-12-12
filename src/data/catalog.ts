@@ -20,13 +20,13 @@ export const structureFamilies: Family[] = [
     items: ['rope', 'yarn', 'mrope', 'nope'] },
   { id: 'attention', title: '注意力', icon: 'Grid3x3', question: '每个词怎么从前文里取信息，又怎么让这一步更省',
     // 6 columns in two rows: row 1 is “基础 + KV 共享与压缩” (basics + KV sharing and compression), row 2 is “局部与稀疏注意力 + 线性注意力” (local and sparse attention + linear attention)
-    items: ['attention', 'attention-scaling', 'attention-sink', 'mha', 'mqa', 'gqa', 'mla', 'swa', 'dsa', 'csa', 'hca', 'gated-deltanet', 'kda', 'mamba'],
+    items: ['attention', 'attention-scaling', 'attention-sink', 'mha', 'mqa', 'gqa', 'mla', 'swa', 'dsa', 'csa', 'hca', 'mamba', 'gated-deltanet', 'kda'],
     // Subsection labels: before the colon is the technical name (the sidebar shows only this half); after it is a plain-language phrase (catalog subsection titles show the full text)
     sub: [
       { id: 'basics', label: '基础', start: 'attention' },
       { id: 'kv-sharing', label: 'KV 共享与压缩：少存 K、V', short: 'KV 压缩', start: 'mqa' },
       { id: 'sparse', label: '局部、稀疏与压缩注意力：让参与计算的条目变少', short: '稀疏注意力', start: 'swa' },
-      { id: 'linear', label: '线性注意力与状态空间：用固定大小的状态代替 KV cache', short: '线性注意力', start: 'gated-deltanet' },
+      { id: 'linear', label: '线性注意力与状态空间：用固定大小的状态代替 KV cache', short: '线性注意力', start: 'mamba' },
     ] },
   { id: 'ffn', title: 'FFN', icon: 'Boxes', question: '每个位置上的加工：哪些要现算，哪些可以直接查表',
     items: ['swiglu', 'moe', 'moe-routing', 'ngram-embedding'] },

@@ -13,6 +13,9 @@ export interface Article {
 
 export const articles: Article[] = [
   { id: 'sparse-compressed', short: 'DSA · CSA · HCA', parts: ['dsa', 'csa', 'hca'] },
+  // No-break spaces keep “Gated DeltaNet” whole and each “·” with the name before it, so a two-line
+  // sidebar entry breaks only between names.
+  { id: 'linear-attention', short: 'Mamba-2\u00a0· Gated\u00a0DeltaNet\u00a0· KDA', parts: ['mamba', 'gated-deltanet', 'kda'] },
 ];
 
 export const articleById: Record<string, Article> = Object.fromEntries(articles.map((a) => [a.id, a]));

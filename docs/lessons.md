@@ -42,6 +42,8 @@ Judgments learned while reviewing and revising pages that apply beyond a single 
 - **Break short CJK labels by their own break points.** Outline entries with punctuation or spaces break only there (`keep-all` + `pretty`); entries without any are split evenly (`balance`); per-character wrapping leaves “……对 / 比”, and dictionary word segmentation split 分词器.
 - **Render every locale before calling a figure done.** English labels are longer: on the home diagram four of them overlapped or ran out of the frame and had to be shortened to measured widths; a check in Chinese alone would have passed.
 - **Render a control once and move it with CSS order if needed.** Two copies of a picker or live region shown by breakpoint duplicate focus targets and announcements; one element in DOM order, placed visually with `order`, keeps focus and reading order intact.
+- **Check a title's first phrase against the phone line.** Headings use `keep-all`, so a run of Chinese breaks only at punctuation or spaces; if the run before “：” is longer than a 375 px line (about 10 characters for the h1), the next line starts with the colon. Shorten the phrase rather than patching break points.
+- **Keep pinned first columns short.** On phones a table's first column stays put while the rest scrolls; a long row label there leaves no room for the numbers, so define long names in the sentence above and use short labels in the table.
 
 ## Review
 

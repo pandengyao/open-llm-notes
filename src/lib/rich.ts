@@ -2,6 +2,14 @@
 // Rewrite “√x” with an overline so it stays connected in any font. Outputs HTML, rendered with set:html.
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
+const sqrt = (html: string) => html.replace(/√\s?([a-zA-Z0-9]+)/g, '<span class="sqrt"><span class="sqrt-sign">√</span><span class="sqrt-arg">$1</span></span>');
+
 export function rich(s: string): string {
-  return esc(s).replace(/√\s?([a-zA-Z0-9]+)/g, '<span class="sqrt"><span class="sqrt-sign">√</span><span class="sqrt-arg">$1</span></span>');
+  return sqrt(esc(s));
+}
+
+// Page titles: browsers may break a line after the hyphen in names like “Mamba-2” or “QK-Norm”, leaving
+// “Mamba-” at the end of a line; keep each hyphenated Latin name on one line.
+export function richTitle(s: string): string {
+  return sqrt(esc(s).replace(/[A-Za-z0-9.]+(?:-[A-Za-z0-9.]+)+/g, '<span class="nobr">$&</span>'));
 }
