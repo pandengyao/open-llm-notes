@@ -20,6 +20,9 @@ export default {
     langText: 'EN',
     knowledge: '知识目录',
     tocLabel: '本页目录',
+    outline: '本页内容',
+    outlineCurrent: '本页目录，当前章节：',
+    outlineTop: '本页开头',
     toTop: '回到顶部',
     closeSidebar: '关闭知识目录',
     expandSidebar: '展开知识目录',
@@ -29,5 +32,11 @@ export default {
     footerData: '模型数据来自 Hugging Face 上的公开配置文件。',
     footerJoin: '在 GitHub 上参与',
     contribute: '参与改进',
+  },
+  article: {
+    tableRegion: '对照表',
+    tableHint: (columns: number) => `左右滑动查看全部 ${columns} 列`,
+    figureHint: '左右滑动查看完整图',
+    presetHint: '左右滑动查看更多',
   },
 } as const;

@@ -21,6 +21,9 @@ export default {
     langText: '中文',
     knowledge: 'Contents',
     tocLabel: 'On this page',
+    outline: 'On this page',
+    outlineCurrent: 'On this page, current section: ',
+    outlineTop: 'Top of the page',
     toTop: 'Back to top',
     closeSidebar: 'Close contents',
     expandSidebar: 'Expand contents',
@@ -30,5 +33,11 @@ export default {
     footerData: 'Model data comes from public configuration files on Hugging Face.',
     footerJoin: 'Contribute on GitHub',
     contribute: 'Contribute',
+  },
+  article: {
+    tableRegion: 'Comparison table',
+    tableHint: (columns: number) => `Swipe sideways to see all ${columns} columns`,
+    figureHint: 'Swipe sideways to see the whole figure',
+    presetHint: 'Swipe sideways for more',
   },
 } as const;

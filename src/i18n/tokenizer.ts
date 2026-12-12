@@ -1,0 +1,211 @@
+// Text for the tokenizer page's figures (TkFigure.astro) and its interactive workbench
+// (widgets/tokenizer/TokenizerWorkbench.svelte). Layout, colors and data stay in the components;
+// only the words live here, so a second locale changes text without touching the drawing.
+// Numbers, token strings, byte values and IDs are language-neutral and are passed in, never translated.
+import type { Locale } from './index';
+
+const zh = {
+  figures: {
+    fig1: {
+      aria: 'Qwen3 切分结果，依次列出每个 token 和它的 ID',
+      rowToken: '分词',
+      rowId: 'token ID',
+    },
+    fig2: {
+      rows: { bytes: '按字节', chars: '按字符', words: '按词', bpe: 'BPE' },
+      count: (n: number): [string, string] => [String(n), ' 个 token'],
+      vocab: (v: string) => `词表 ${v}`,
+      charsVocab: '约 15 万',
+      wordsVocab: '没有上限',
+    },
+    fig3: {
+      char: '字符',
+      bytes: 'UTF-8 字节',
+      count: '字节数',
+      unit: (n: number) => `${n} 个字节`,
+    },
+    fig4: {
+      round: '轮',
+      pair: '挑中的一对',
+      joined: '合成',
+      left: '语料剩几个符号',
+      foot: (total: number) => `起点是 10 个字母、语料共 ${total} 个符号。第 1、3、5 轮有并列，表里按字母序取靠前的一对（真实实现各有自己的规则）。`,
+    },
+    fig5: {
+      toyTitle: '没见过的词 lowest，只用那 8 条规则',
+      useRule: (rank: number) => `用第 ${rank} 条规则`,
+      noRule: '没有能用的规则了',
+      toyFoot: 'low 和 est 都学过，所以切成两块。实在没有能用的规则，就停在单个字节。',
+      longTitle: (word: string, merges: string): [string, string, string] => ['长单词 ', word, `，用 Qwen3 的全部 ${merges} 条规则`],
+      start: '开始',
+      step: (n: number) => `第 ${n} 步`,
+      last: '最后',
+      stop: '停在这里',
+      newHint: '加粗的 token 是比上一行新合并出来的',
+    },
+    fig6: {
+      chunksTitle: '第一步：正则先把句子划成块（每个彩色框是一块）',
+      bytes: (n: number) => `${n} 字节`,
+      mergeTitle: '第二步：每块内部各自合并，不跨块',
+    },
+    fig7: {
+      aria: (from: number, to: number) => `token 数随可用规则条数变化：从 ${from} 个字节降到 ${to} 个 token`,
+      yTitle: 'token 数',
+      xTitle: '可用的规则条数（对数刻度）',
+      start: (n: number) => `一条规则都不用：${n}`,
+      end: (rules: string, n: number) => `全部 ${rules} 条：${n}`,
+      foot: (n: number) => `纵轴封顶 ${n}：规则再少，也不会比一个个字节更细。`,
+    },
+    fig8: {
+      matrix: (rows: string, dim: string) => `嵌入矩阵　${rows} 行 × ${dim} 列`,
+      row: (id: string) => `第 ${id} 行`,
+      foot: '图中取句首的 4 个 token，分别显示对应行的前 16 维真实权重。色深表示数值的绝对值，四行共用同一尺度。',
+    },
+    fig9: {
+      groups: { space: '空格', digits: '数字', rare: '生僻字', word: '单词' },
+    },
+  },
+  workbench: {
+    region: '交互分词实验',
+    input: '输入文本',
+    tokens: (n: number) => `${n} 个 token`,
+    editing: '编辑中 · 下方为上次结果',
+    tooLong: '请输入 128 个 UTF-8 字节以内的文本。下方为上次结果。',
+    running: '正在分词 · 下方为上次结果',
+    failed: '加载失败。可重试分词，或直接点选预设。',
+    submit: '分词',
+    presets: '试用预设',
+    presetLabels: ['短语', '多字合一', '句子边界', '正则预切分', '中英混合', '生僻字', '英文子词'],
+    charsUnit: (_n: number) => '个字符',
+    tokensUnit: (_n: number) => '个 token',
+    model: 'Qwen3 · BPE',
+    mapRegion: '字符到 token 的映射，长图可横向滚动',
+    original: '分词结果对应的原文',
+    pick: '选择 token 查看字节',
+    tokenLabel: (text: string, id: number, boundary: boolean) => `${boundary ? '预切分边界后，' : ''}${text}，ID ${id}`,
+    legendTokens: '色块为 token · 下方为 ID',
+    legendScroll: '横滑看完整序列 →',
+    legendBoundary: '虚线为预切分边界',
+    legendPick: '点色块查看字节',
+    empty: '输入为空。',
+    normalized: '字节范围以 NFC 规范化后的文本为准。',
+    related: '单独切一下 👋',
+    details: 'Token 字节详情',
+    unitGraphemes: '字符按显示字素计，一个字素可含多个 Unicode 码点。',
+    unitCodePoints: '此浏览器按 Unicode 码点计数。',
+    unitAlign: '图上位置按字节对齐，格宽为标签留出空间。',
+    tokenId: 'Token ID',
+    byteRange: 'UTF-8 字节范围',
+    byteList: 'UTF-8 字节',
+    ruler: '原文 UTF-8 字节轴',
+    pickHint: '点一个片段查看它的字节。',
+    noscript: '下表保留了每个示例的真实分词结果。',
+  },
+};
+
+export type TokenizerText = typeof zh;
+
+const en: TokenizerText = {
+  figures: {
+    fig1: {
+      aria: 'Qwen3 tokenization: each token followed by its ID',
+      rowToken: 'Token',
+      rowId: 'Token ID',
+    },
+    fig2: {
+      rows: { bytes: 'Bytes', chars: 'Characters', words: 'Words', bpe: 'BPE' },
+      count: (n: number): [string, string] => [String(n), n === 1 ? ' token' : ' tokens'],
+      vocab: (v: string) => `vocabulary ${v}`,
+      charsVocab: '~150,000',
+      wordsVocab: 'unbounded',
+    },
+    fig3: {
+      char: 'Character',
+      bytes: 'UTF-8 bytes',
+      count: 'Bytes',
+      unit: (n: number) => (n === 1 ? '1 byte' : `${n} bytes`),
+    },
+    fig4: {
+      round: 'Round',
+      pair: 'Chosen pair',
+      joined: 'Merged',
+      left: 'Symbols left',
+      foot: (total: number) => `The corpus starts as 10 letters and ${total} symbols. Rounds 1, 3 and 5 have ties; the table takes the pair that sorts first (real implementations each have their own rule).`,
+    },
+    fig5: {
+      toyTitle: 'The unseen word lowest, with only those 8 rules',
+      useRule: (rank: number) => `apply rule ${rank}`,
+      noRule: 'no rule applies',
+      toyFoot: 'Both low and est were learned, so it splits into two pieces. When no rule applies, encoding stops at single bytes.',
+      longTitle: (word: string, merges: string): [string, string, string] => ['The long word ', word, `, with all ${merges} Qwen3 rules`],
+      start: 'Start',
+      step: (n: number) => `Step ${n}`,
+      last: 'Final',
+      stop: 'stops here',
+      newHint: 'Bold tokens are the ones merged since the row above',
+    },
+    fig6: {
+      chunksTitle: 'Step 1: the regex splits the sentence into chunks (one colored box per chunk)',
+      bytes: (n: number) => (n === 1 ? '1 byte' : `${n} bytes`),
+      mergeTitle: 'Step 2: merges happen inside each chunk, never across',
+    },
+    fig7: {
+      aria: (from: number, to: number) => `Token count against the number of available rules: from ${from} bytes down to ${to} tokens`,
+      yTitle: 'Tokens',
+      xTitle: 'Rules available (log scale)',
+      start: (n: number) => `no rules: ${n}`,
+      end: (rules: string, n: number) => `all ${rules}: ${n}`,
+      foot: (n: number) => `The vertical axis tops out at ${n}: with fewer rules the split cannot get finer than one byte per token.`,
+    },
+    fig8: {
+      matrix: (rows: string, dim: string) => `Embedding matrix: ${rows} rows × ${dim} columns`,
+      row: (id: string) => `row ${id}`,
+      foot: 'The first 4 tokens of the sentence, each with the first 16 dimensions of its row (real weights). Darker means larger absolute value; all four rows share one scale.',
+    },
+    fig9: {
+      groups: { space: 'Spaces', digits: 'Digits', rare: 'Rare characters', word: 'Words' },
+    },
+  },
+  workbench: {
+    region: 'Interactive tokenizer',
+    input: 'Text',
+    tokens: (n: number) => (n === 1 ? '1 token' : `${n} tokens`),
+    editing: 'Editing · showing the previous result',
+    tooLong: 'Keep the text within 128 UTF-8 bytes. Showing the previous result.',
+    running: 'Tokenizing · showing the previous result',
+    failed: 'Loading failed. Try again, or pick a preset.',
+    submit: 'Tokenize',
+    presets: 'Presets',
+    presetLabels: ['Phrase', 'Several characters, one token', 'Sentence boundary', 'Regex pre-tokenization', 'Mixed Chinese and English', 'Rare character', 'English subwords'],
+    charsUnit: (n: number) => (n === 1 ? 'character' : 'characters'),
+    tokensUnit: (n: number) => (n === 1 ? 'token' : 'tokens'),
+    model: 'Qwen3 · BPE',
+    mapRegion: 'Characters mapped to tokens; scroll sideways for long inputs',
+    original: 'The original text behind the tokens',
+    pick: 'Choose a token to see its bytes',
+    tokenLabel: (text: string, id: number, boundary: boolean) => `${boundary ? 'After a pre-tokenization boundary, ' : ''}${text}, ID ${id}`,
+    legendTokens: 'Colored boxes are tokens · IDs below',
+    legendScroll: 'Scroll for the full sequence →',
+    legendBoundary: 'Dashed lines are pre-tokenization boundaries',
+    legendPick: 'Click a box to see its bytes',
+    empty: 'The input is empty.',
+    normalized: 'Byte ranges refer to the NFC-normalized text.',
+    related: 'Tokenize 👋 on its own',
+    details: 'Token bytes',
+    unitGraphemes: 'Characters are counted as grapheme clusters; one cluster can hold several Unicode code points.',
+    unitCodePoints: 'This browser counts Unicode code points.',
+    unitAlign: 'Positions follow the bytes; cells are widened to fit their labels.',
+    tokenId: 'Token ID',
+    byteRange: 'UTF-8 byte range',
+    byteList: 'UTF-8 bytes',
+    ruler: 'UTF-8 bytes of the input',
+    pickHint: 'Click a piece to see its bytes.',
+    noscript: 'The list below keeps the real tokenization of each preset.',
+  },
+};
+
+const text: Record<Locale, TokenizerText> = { zh, en };
+
+export function tokenizerText(locale: Locale = 'zh'): TokenizerText {
+  return text[locale];
+}

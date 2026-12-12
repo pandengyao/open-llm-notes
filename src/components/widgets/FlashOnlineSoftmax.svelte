@@ -1,5 +1,8 @@
 <script lang="ts">
   import { experimentReset } from '../../lib/experiment-reset';
+  import { t } from '../../i18n';
+  import { overflow } from '../../lib/scroll-state';
+  import ScrollHint from '../common/ScrollHint.svelte';
   // Tiled online softmax: a row of 8 scores, split into 1/2/4/8 blocks and merged block by block.
   // Values match scripts/flash-attention/block_merge.py (float64).
   // Two things we want the reader to see:
@@ -94,7 +97,7 @@
     </div>
 
     <div class="panes">
-      <div class="table-wrap" role="region" aria-label="各分数块的累积结果" tabindex="0">
+      <div class="table-wrap scroll-fade" role="region" aria-label="各分数块的累积结果" use:overflow={{ focusable: true }}>
         <table>
           <thead>
             <tr><th scope="col">块</th><th scope="col">m</th><th scope="col">旧 Õ、ℓ 乘</th><th scope="col">Õ（未归一化）</th><th scope="col">ℓ</th><th scope="col">目前的 O = Õ/ℓ</th></tr>
@@ -114,6 +117,7 @@
           </tbody>
         </table>
       </div>
+      <ScrollHint text={t('zh').article.tableHint(6)} />
 
       <svg class="plane" viewBox="0 0 {PX} {PY}" role="img" aria-label="输出向量的两个分量画成平面上的点，每一步的位置逐渐逼近最终答案">
         <line x1={PAD} y1={gy(0)} x2={PX - PAD + 10} y2={gy(0)} class="axis" />

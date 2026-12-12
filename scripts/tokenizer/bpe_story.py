@@ -1,6 +1,8 @@
 # Generates the data for the nine figures on the tokenizer page (src/content/topics/zh/tokenizer.mdx).
-# Usage: python3 scripts/tokenizer/bpe_story.py <tokenizer.json in the Qwen3-0.6B-Base directory>
+# Usage: python3 scripts/tokenizer/bpe_story.py <tokenizer.json in the Qwen/Qwen3-0.6B directory, revision c1899de>
 #   The same directory must also contain config.json and model.safetensors (Figure 8 reads rows of the embedding matrix).
+#   Use Qwen3-0.6B, not Qwen3-0.6B-Base: the article cites c1899de. The two repos share merges.txt and vocab.json,
+#   but Base's tokenizer.json has 22 added tokens (last ID 151,664) against 26 here (last ID 151,668), and the weights differ.
 # Output goes to src/data/tokenizer-figures.json. The script checks each case: step-by-step merging matches the tokenizer's actual output,
 # "use only the first N rules" matches the intermediate merge state at every breakpoint, and merged token id = 256 + rule index (0-based).
 import json, pathlib, sys

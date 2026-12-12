@@ -112,7 +112,8 @@ const segs = (g: (typeof sec.groups)[number]) => segmentsOf(g.id, g.items, g.sub
   .side { font-size: 0.86rem; }
   .overview { display: block; padding: 0.35rem 0.6rem; border-radius: 6px; font-weight: 650; color: var(--ink); line-height: 1.45; }
   .overview + .group { margin-top: 1rem; }
-  .group { margin-bottom: 0.9rem; }
+  /* Groups are separated by more space (1.1rem) than a title is from its items (0.15rem), so each group reads as one block */
+  .group { margin-bottom: 1.1rem; }
   .group + .group { margin-top: 0; }
   summary { list-style: none; cursor: pointer; user-select: none; }
   summary::-webkit-details-marker { display: none; }
@@ -120,11 +121,12 @@ const segs = (g: (typeof sec.groups)[number]) => segmentsOf(g.id, g.items, g.sub
     display: grid; grid-template-columns: minmax(0, 1fr) auto 11px; align-items: center; gap: .4rem;
     margin: 0; border-radius: 6px; line-height: 1.45;
   }
-  .g-title { padding: 0.3rem 0.6rem; font-size: 0.78rem; font-weight: 650; color: var(--ink); }
+  .g-title { padding: 0.3rem 0.6rem; font-size: 0.8125rem; font-weight: 650; color: var(--ink); }
   section.group .g-title { grid-template-columns: minmax(0, 1fr); }
-  /* Expandable subgroups (“KV 共享与压缩” (KV sharing and compression), …) sit at the same indent as items, so they share the items' font size and color,
-     just one weight heavier (500); the trailing count and arrow show that they expand. They used to be 0.72rem gray bold, which next to the 0.86rem items made the type sizes look inconsistent */
-  .sub { margin: 0.1rem 0 0; padding: 0.24rem 0.6rem 0.24rem 0.85rem; font-size: 0.86rem; font-weight: 500; color: var(--text); }
+  /* Expandable subgroups (“KV 共享与压缩” (KV sharing and compression), …) sit at the same indent as items and look like items:
+     same size, color and weight; the trailing count and arrow are what show that they expand. At weight 500 they read almost as
+     heavy as the group titles above them and blurred the three levels (group › subgroup › item) */
+  .sub { margin: 0.1rem 0 0; padding: 0.24rem 0.6rem 0.24rem 0.85rem; font-size: 0.86rem; font-weight: 400; color: var(--text); }
   .sub:hover { color: var(--ink); }
   [data-current] > :is(.g-title, .sub) { color: var(--ink); }
   :is(a, summary):focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; border-radius: 6px; }

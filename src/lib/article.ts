@@ -1,5 +1,10 @@
+import { t } from '../i18n';
+import { HINT_ICON, trackOverflow } from './scroll-state';
+
+type ArticleText = ReturnType<typeof t>['article'];
+
 // Adds keyboard-operable reading tools to the static MDX output, keeping the original headings, formulas and code text intact.
-export function enhanceArticle(article: HTMLElement) {
+export function enhanceArticle(article: HTMLElement, text: ArticleText = t('zh').article) {
   article.querySelectorAll<HTMLHeadingElement>(':is(h2[id], h3[id]):not(astro-island *, [data-experiment] *)').forEach((heading) => {
     const link = document.createElement('a');
     link.className = 'heading-link';
@@ -9,17 +14,24 @@ export function enhanceArticle(article: HTMLElement) {
     heading.append(link);
   });
 
-  article.querySelectorAll('table:not(astro-island table)').forEach((table) => {
+  const tables = [...article.querySelectorAll<HTMLTableElement>('table:not(astro-island table, figure table)')];
+  tables.forEach((table) => {
     const scroll = document.createElement('div');
-    scroll.className = 'table-scroll';
+    scroll.className = 'table-scroll scroll-fade';
     scroll.setAttribute('role', 'region');
-    scroll.setAttribute('aria-label', '对照表');
+    scroll.setAttribute('aria-label', text.tableRegion);
     table.before(scroll);
     scroll.append(table);
-    setScrollFocus(scroll);
+    prepareTable(table, scroll, text);
+    trackOverflow(scroll, { focusable: true, onResize: () => alignTableEnd(table, scroll) });
   });
+  // Column widths depend on the web fonts, so they are measured once the fonts are in
+  document.fonts.ready.then(() => tables.forEach((table) => {
+    measureColumns(table);
+    if (table.parentElement) alignTableEnd(table, table.parentElement);
+  }));
 
-  article.querySelectorAll<HTMLElement>('.katex-display:not(astro-island *), [data-diagram-window]').forEach(setScrollFocus);
+  article.querySelectorAll<HTMLElement>('.katex-display:not(astro-island *)').forEach((element) => trackOverflow(element, { focusable: true }));
   article.addEventListener('keydown', (event) => {
     if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
     const key = event.key;
@@ -76,15 +88,88 @@ export function enhanceArticle(article: HTMLElement) {
     block.before(frame);
     frame.append(bar, block);
     block.setAttribute('aria-label', `${languageName} 代码示例`);
-    setScrollFocus(block);
+    trackOverflow(block, { focusable: true });
   });
 }
 
-function setScrollFocus(element: HTMLElement) {
-  const sync = () => {
-    if (element.scrollWidth > element.clientWidth + 1) element.tabIndex = 0;
-    else element.removeAttribute('tabindex');
-  };
-  sync();
-  new ResizeObserver(sync).observe(element);
+// Approximate rendered width in em: CJK characters fill the em box, Latin letters and digits take about half of it.
+const textEm = (value: string) => [...value].reduce((sum, ch) => sum + (/[\u2e80-\u9fff\uf900-\ufaff\uff00-\uffef]/.test(ch) ? 1 : 0.5), 0);
+
+// Narrow-screen layouts for article tables (the CSS in global.css applies them only below 40–44rem):
+// - Text-heavy tables with two or three columns (a method and its result, a file and what it holds) stack on phones:
+//   each row becomes a block, its first cell the row's title, the other cells under the name of their column.
+//   Explicit ARIA roles keep them announced as tables after their display type changes.
+// - All other tables keep the grid. Each column gets a minimum width (measureColumns) so Chinese text does not wrap
+//   one or two characters per line; a table still wider than the screen scrolls, its first column stays pinned
+//   and a hint above it says how many columns there are.
+function prepareTable(table: HTMLTableElement, scroll: HTMLElement, text: ArticleText) {
+  const headers = [...table.querySelectorAll<HTMLTableCellElement>('thead th')];
+  const rows = [...table.querySelectorAll<HTMLTableRowElement>('tbody tr')];
+  const lengths = rows.map((row) => [...row.cells].map((cell) => textEm(cell.textContent?.trim() ?? '')));
+  const rest = lengths.flatMap((row) => row.slice(1));
+  const average = rest.reduce((sum, n) => sum + n, 0) / Math.max(rest.length, 1);
+  const longest = Math.max(0, ...lengths.flat());
+  if (headers.length >= 2 && headers.length <= 3 && (average >= 14 || longest >= 36)) {
+    table.dataset.layout = 'stack';
+    table.setAttribute('role', 'table');
+    table.querySelectorAll('thead, tbody').forEach((group) => group.setAttribute('role', 'rowgroup'));
+    table.querySelectorAll('tr').forEach((row) => row.setAttribute('role', 'row'));
+    headers.forEach((th) => th.setAttribute('role', 'columnheader'));
+    rows.forEach((row) => [...row.cells].forEach((cell, i) => {
+      cell.setAttribute('role', 'cell');
+      const name = headers[i];
+      if (i === 0 || !name?.textContent?.trim()) return;
+      // The column name is repeated visually in stacked rows only; assistive technology already gets it from the table
+      const label = document.createElement('span');
+      label.className = 'cell-label';
+      label.setAttribute('aria-hidden', 'true');
+      label.append(...[...name.childNodes].map((node) => node.cloneNode(true)));
+      cell.prepend(label);
+    }));
+    return;
+  }
+  const hint = document.createElement('div');
+  hint.className = 'scroll-hint';
+  hint.setAttribute('aria-hidden', 'true');
+  hint.innerHTML = HINT_ICON;
+  hint.append(text.tableHint(headers.length));
+  scroll.prepend(hint);
+}
+
+// Each column's minimum width on narrow screens: its widest cell on one line, capped (8rem of text; 7rem for the
+// pinned first column, so it never takes over the screen). Short columns stay as narrow as their content.
+function measureColumns(table: HTMLTableElement) {
+  if (table.dataset.layout === 'stack') return;
+  const headers = [...table.querySelectorAll<HTMLTableCellElement>('thead th')];
+  if (!headers.length) return;
+  const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+  table.classList.add('measuring');
+  const widths = headers.map((th) => th.getBoundingClientRect().width);
+  table.classList.remove('measuring');
+  headers.forEach((th, i) => {
+    const style = getComputedStyle(th);
+    const pad = parseFloat(style.paddingInlineStart) + parseFloat(style.paddingInlineEnd);
+    const cap = (i === 0 ? 7 : 8) * rem + pad;
+    th.style.setProperty('--col-min', `${Math.ceil(Math.min(widths[i], cap))}px`);
+  });
+}
+
+// A scrolling table snaps column by column to the edge of the pinned first column (--pin), so at rest no column is
+// half hidden under it. The last snap is the scroll end, so the columns that fit at the end must fill the view exactly:
+// the remainder becomes padding after the last column (--tail-pad), blank space instead of a column cut in two.
+function alignTableEnd(table: HTMLTableElement, scroll: HTMLElement) {
+  const headers = [...table.querySelectorAll<HTMLTableCellElement>('thead th')];
+  const current = parseFloat(table.style.getPropertyValue('--tail-pad')) || 0;
+  if (!scroll.hasAttribute('data-overflow') || headers.length < 2) {
+    if (current) table.style.removeProperty('--tail-pad');
+    return;
+  }
+  const widths = headers.map((th) => th.getBoundingClientRect().width);
+  widths[widths.length - 1] -= current;
+  const view = scroll.clientWidth - widths[0];
+  let fit = 0;
+  for (let i = widths.length - 1; i >= 1 && fit + widths[i] <= view + 0.5; i--) fit += widths[i];
+  const pad = fit > 0 ? Math.floor(view - fit) : 0;
+  scroll.style.setProperty('--pin', `${widths[0]}px`);
+  if (Math.abs(pad - current) >= 1) table.style.setProperty('--tail-pad', `${pad}px`);
 }

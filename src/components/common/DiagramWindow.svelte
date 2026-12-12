@@ -1,19 +1,21 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
+  import { t, type Locale } from '../../i18n';
+  import { overflow } from '../../lib/scroll-state';
+  import ScrollHint from './ScrollHint.svelte';
 
-  let { label, children }: { label: string; children: Snippet } = $props();
+  let { label, children, locale = 'zh' }: { label: string; children: Snippet; locale?: Locale } = $props();
 </script>
 
-<div class="viewport" role="region" aria-label={label} data-diagram-window>
+<!-- In narrow containers the diagram keeps a readable size and scrolls; the shared swipe hint and edge fade show while it overflows -->
+<div class="viewport scroll-fade" role="region" aria-label={label} data-diagram-window use:overflow={{ focusable: true }}>
   {@render children()}
 </div>
-<p class="hint" aria-hidden="true">可横向滚动查看完整图。</p>
+<ScrollHint text={t(locale).article.figureHint} />
 
 <style>
-  .hint { display: none; margin: var(--space-2) 0 0; color: var(--soft); font-size: 0.78rem; }
   @container (max-width: 36rem) {
     .viewport { overflow-x: auto; border-radius: var(--r-sm); }
     .viewport :global(svg) { min-inline-size: 32rem; }
-    .viewport:global([tabindex="0"]) + .hint { display: block; }
   }
 </style>

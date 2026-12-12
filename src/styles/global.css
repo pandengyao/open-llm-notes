@@ -56,10 +56,12 @@
   --c-obj-3-ink: #b0246b;
   --c-obj-4-ink: #4b7a0c;
 
-  --font-ui: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB', 'Inter', 'Noto Sans SC', 'Microsoft YaHei', sans-serif;
+  /* Latin system face first (SF on Apple, Segoe UI on Windows), then a Chinese face for every platform;
+     Chinese pages prepend 'Han Punct' (below) so quotation marks, ellipses and dashes take the Chinese glyphs. */
+  --font-ui: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei UI', 'Microsoft YaHei', 'Noto Sans SC', 'Noto Sans CJK SC', 'Source Han Sans SC', sans-serif;
   --font-display: 'Avenir Next', 'Segoe UI', var(--font-ui);
   --font-serif: 'Noto Serif SC Variable', 'Noto Serif SC', 'Songti SC', serif;
-  --font-code: ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, monospace;
+  --font-code: ui-monospace, 'SF Mono', 'JetBrains Mono', 'Cascadia Mono', Menlo, Consolas, monospace;
 
   /* Type scale: the whole site uses only these steps; new UI elements take their size from here instead of ad-hoc values like 0.71rem.
      Body 1.0625rem (17px); secondary 0.875rem (14px); small 0.8125rem (13px, the macOS minimum of 10pt);
@@ -174,6 +176,28 @@
   --dots: radial-gradient(circle at 1px 1px, rgba(255, 255, 255, 0.06) 1px, transparent 0);
 }
 
+/* Chinese punctuation that Unicode shares with Latin text: “ ” … —. With a Latin face first in the stack, these
+   come out as narrow Latin glyphs (“dog.”“dog!” runs together; …… sits on the baseline instead of the middle).
+   This face covers only those code points and maps them to the local Chinese sans face; it is listed first on
+   Chinese pages only, so English pages keep Latin quotes. Single quotes stay Latin: ’ doubles as the apostrophe.
+   If no local face matches, the browser skips it and falls through to the normal stack. */
+@font-face {
+  font-family: 'Han Punct';
+  src: local('PingFangSC-Regular'), local('PingFang SC Regular'), local('HiraginoSansGB-W3'), local('Microsoft YaHei'), local('MicrosoftYaHei'), local('NotoSansCJKsc-Regular'), local('Noto Sans CJK SC'), local('SourceHanSansSC-Regular');
+  unicode-range: U+2014, U+201C-201D, U+2026;
+  font-weight: 100 550;
+}
+@font-face {
+  font-family: 'Han Punct';
+  src: local('PingFangSC-Semibold'), local('PingFang SC Semibold'), local('HiraginoSansGB-W6'), local('Microsoft YaHei Bold'), local('MicrosoftYaHei-Bold'), local('NotoSansCJKsc-Bold'), local('Noto Sans CJK SC Bold'), local('SourceHanSansSC-Bold');
+  unicode-range: U+2014, U+201C-201D, U+2026;
+  font-weight: 551 900;
+}
+:root:lang(zh) {
+  --font-ui: 'Han Punct', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei UI', 'Microsoft YaHei', 'Noto Sans SC', 'Noto Sans CJK SC', 'Source Han Sans SC', sans-serif;
+  --font-display: 'Han Punct', 'Avenir Next', 'Segoe UI', var(--font-ui);
+}
+
 /* Browser-native surfaces belong to this design too: selection color, caret, scrollbars, underline offset. All use the first version's teal and neutral gray.
    These are cheap signals that “this page was crafted, not thrown together”. */
 ::selection { background: color-mix(in srgb, var(--brand) 22%, transparent); color: inherit; }
@@ -187,7 +211,7 @@ input::placeholder, textarea::placeholder { color: var(--soft); opacity: 1; }
 html { -webkit-text-size-adjust: 100%; scroll-padding-top: calc(var(--header) + 1.5rem); }
 @media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
 @media (max-width: 82.5rem) { :root { --toc: 11.25rem; } }
-@media (max-width: 46rem) { :root { --topbar: 3.5rem; --header: calc(var(--topbar) + 2.5rem); } }
+@media (max-width: 46rem) { :root { --topbar: 3.5rem; --header: calc(var(--topbar) + 2.5rem); } :root:has(.topbar.no-tabs) { --header: var(--topbar); } }
 *, *::before, *::after { box-sizing: border-box; }
 
 body {
@@ -205,13 +229,18 @@ a { color: inherit; text-decoration: none; }
 :focus-visible { outline: 2px solid var(--brand); outline-offset: 3px; }
 h1, h2, h3, h4 { color: var(--ink); font-weight: 600; letter-spacing: -0.01em; }
 
+/* Inline code: a tight chip. The horizontal padding is small because a full-width bracket or comma next to it
+   already carries half an em of space; wider padding left visible holes in “（ use_fast=False ）”. */
 code {
   font-family: var(--font-code);
-  font-size: 0.86em;
-  padding: 0.12em 0.4em;
-  border-radius: 5px;
+  font-size: 0.85em;
+  font-variant-ligatures: none;
+  padding: 0.1em 0.3em;
+  border-radius: 4px;
   background: var(--wash);
   color: var(--ink);
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
 }
 
 /* Every page with a sidebar uses the same content container: same left edge and width, so headings don't jump when switching sections. */
@@ -242,6 +271,8 @@ html[data-side='closed'] .page { margin-inline: auto; }
 /* Body: 17px / 1.8 line height / 40 characters per line. 1.8 is the comfortable value for long-form Chinese (1.55 is enough for Latin, but Chinese glyphs fill the em box).
    text-autospace automatically adds 1/8 em at Chinese–Latin boundaries; don't type extra spaces in the text. The two don't stack into double spacing, but mixing them makes spacing uneven. */
 .prose { max-width: var(--measure); font-size: 16.5px; line-height: 1.8; line-break: strict; text-autospace: normal; }
+/* The same Chinese–Latin spacing outside the article body: page titles, the sidebar, the outline and figure and table captions */
+.page-head, .sidebar, .toc, .knowledge-strip, figcaption, .fig-caption, .table-caption { text-autospace: normal; }
 /* Body text is left-aligned: when a Chinese line contains English and code, justification spreads the leftover space between every Chinese character */
 .prose > p, .prose > ul > li, .prose > ol > li, .prose > blockquote p { text-align: start; text-justify: auto; }
 .prose :is(h2, h3, h4) { letter-spacing: 0; }
@@ -252,28 +283,54 @@ html[data-side='closed'] .page { margin-inline: auto; }
 .prose a { color: var(--ink); text-decoration: underline; text-decoration-color: var(--brand-line); text-decoration-thickness: 2px; text-underline-offset: 0.22em; }
 .prose a:hover { text-decoration-color: var(--brand); }
 /* Level-2 headings: hairline + monospace number (like section marks on engineering drawings). The number comes from a span prepended during MDX rendering. */
-.prose h2 { font-size: 1.45rem; line-height: 1.35; font-weight: 650; margin: 3rem 0 1rem; padding-top: 0.25rem; }
+/* Headings break only between phrases (at spaces and punctuation), never inside a word such as 字节;
+   overflow-wrap is the emergency exit for a run that cannot fit. */
+.prose :is(h2, h3) { word-break: keep-all; overflow-wrap: anywhere; text-wrap: balance; }
+.prose h2 { font-size: 1.45rem; line-height: 1.38; font-weight: 650; margin: 3.25rem 0 0.9rem; padding-top: 0.25rem; }
 .prose h3 { font-size: 1.15rem; line-height: 1.45; font-weight: 650; margin: 2.25rem 0 0.75rem; }
 .prose strong { color: var(--ink); font-weight: 650; }
 /* Chinese has no italic glyphs, so the browser synthesizes a slant for <em>, and slanted Chinese characters look bad. Chinese emphasis uses emphasis dots instead. */
 .prose em { font-style: normal; text-emphasis: filled dot; text-emphasis-position: under right; text-emphasis-color: var(--ink); }
+/* Titles of works (papers, books) are set in italic, as in a bibliography. font-synthesis is off on body,
+   so Latin titles get the real italic face while Chinese titles stay upright instead of being slanted. */
+.prose cite { font-style: italic; }
+/* Lists in the text: the marker sits just outside the text column, items get a little air between them */
+.prose > :is(ul, ol) { margin: 0 0 1.15em; padding-inline-start: 1.45em; }
+.prose > :is(ul, ol) > li + li { margin-top: 0.4em; }
+.prose > :is(ul, ol) > li::marker { color: var(--soft); }
 /* Table captions follow paper style: centered when they fit on one line; longer ones span the full width, left-aligned as usual (like singlelinecheck in the LaTeX caption package).
    Captions are written as <p> and must override the margin of .prose p, hence .prose in the selector */
-.prose .table-caption, .table-caption { width: fit-content; max-width: 100%; margin: var(--space-6) auto 0.5rem; font-size: var(--t-small); font-weight: 600; color: var(--text); }
+.prose .table-caption, .table-caption { width: fit-content; max-width: 100%; margin: var(--space-8) auto 0.6rem; font-size: var(--t-small); line-height: 1.7; font-weight: 400; color: var(--text); text-wrap: pretty; }
 .table-caption + .table-scroll { margin-top: 0; }
-/* In a table under a caption, the last column fits at least three or four characters, so “加载时” (at load time) is not split across two lines */
+/* Caption number (“图 2”, “表 1”) in semibold ink, title in regular weight: the number is what the text refers to.
+   The gap is a margin, not a typed ideographic space, so it is the same in every locale. */
+.cap-num { margin-inline-end: 0.9em; font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
+/* In a table under a caption, the last column fits at least three or four characters, so “加载时” (at load time) is not split across two lines;
+   the first column holds names (file names, model families) and keeps each on one line, so “GPT-4o” is not broken at its hyphen */
 .table-caption + .table-scroll th:last-child { min-width: 5.5rem; }
+.table-caption + .table-scroll td:first-child { white-space: nowrap; }
 .table-scroll { max-width: 100%; overflow-x: auto; margin: var(--space-6) 0 var(--space-8); }
 .table-scroll:focus-visible { outline-offset: -2px; }
-.prose table:not(astro-island table) { width: 100%; max-width: var(--measure); margin: 0; border-collapse: collapse; font-size: 0.92rem; line-height: 1.65; }
-.prose table:not(astro-island table) th { white-space: nowrap; text-align: left; font-weight: 600; color: var(--ink); font-size: 0.82rem; padding: 0 1rem 0.5rem 0; border-bottom: 1px solid var(--rule); }
-.prose table:not(astro-island table) td { padding: 0.65rem 1rem 0.65rem 0; border-bottom: 1px solid var(--line); vertical-align: top; color: var(--text); }
-.prose table:not(astro-island table) td:first-child { color: var(--ink); font-weight: 550; }
-.prose table:not(astro-island table) th[align='right'], .prose table:not(astro-island table) td[align='right'] { text-align: right; }
-.prose table:not(astro-island table) td[align='right'] { white-space: nowrap; }
-.prose table:not(astro-island table) td:nth-child(n+3) { font-variant-numeric: tabular-nums; }
-/* Code in tables doesn't wrap: file and parameter names split in two are the hardest to read */
-.prose table:not(astro-island table) :where(td, th) code { white-space: nowrap; }
+/* Article tables in the three-rule style of papers: a strong rule above the header and below the last row,
+   a thin rule under the header, hairlines between rows. No fills, no vertical lines. */
+.prose table:not(astro-island table, figure table) { width: 100%; max-width: var(--measure); margin: 0; border-collapse: collapse; font-size: 0.9rem; line-height: 1.65;
+  border-block: 1.5px solid color-mix(in srgb, var(--ink) 72%, var(--bg)); }
+.prose table:not(astro-island table, figure table) th { white-space: nowrap; text-align: left; font-weight: 600; color: var(--ink); font-size: var(--t-small); padding: 0.6rem 1rem 0.55rem 0; border-bottom: 1px solid var(--rule); }
+.prose table:not(astro-island table, figure table) td { padding: 0.62rem 1rem 0.62rem 0; border-bottom: 1px solid var(--line); vertical-align: top; color: var(--text); }
+/* Where the column has room, cells break only between phrases: “按空白切” stays on one line instead of leaving a single character behind.
+   Not on narrow screens: there it would widen most tables past the screen (measured across all 47 pages at 375px) */
+@media (min-width: 60rem) {
+  .prose table:not(astro-island table, figure table) td { word-break: keep-all; overflow-wrap: break-word; }
+}
+.prose table:not(astro-island table, figure table) tr:last-child td { border-bottom: 0; }
+.prose table:not(astro-island table, figure table) :is(th, td):last-child { padding-inline-end: 0; }
+.prose table:not(astro-island table, figure table) td:first-child { color: var(--ink); font-weight: 550; }
+.prose table:not(astro-island table, figure table) th[align='right'], .prose table:not(astro-island table, figure table) td[align='right'] { text-align: right; }
+.prose table:not(astro-island table, figure table) td[align='right'] { white-space: nowrap; }
+.prose table:not(astro-island table, figure table) td:nth-child(n+3) { font-variant-numeric: tabular-nums; }
+/* Code in tables doesn't wrap: file and parameter names split in two are the hardest to read.
+   Inside a table the monospace face already marks code, so the chip background is dropped to keep the grid calm. */
+.prose table:not(astro-island table, figure table) :where(td, th) code { white-space: nowrap; padding: 0; background: none; font-weight: 500; }
 /* “Details” disclosure blocks in the text: derivations and exceptions, collapsed by default */
 .prose details.aside { max-width: var(--measure); margin: var(--space-4) 0 var(--space-8); padding: var(--space-3) var(--space-4); border-block: 1px solid var(--line); background: var(--side-bg); font-size: 0.95rem; color: var(--text); }
 .prose details.aside summary { cursor: pointer; color: var(--text); font-size: 0.9rem; font-weight: 600; transition: color var(--dur-1) var(--ease-out); }
@@ -303,11 +360,53 @@ details[open]:not([data-want='closed']):not(.group):not(.seg) > summary::before,
 .katex-display > .katex { width: max-content; min-width: 100%; }
 .prose .katex { overflow-wrap: normal; }
 @media (max-width: 44rem) {
-  /* On narrow screens only tables whose columns don't fit scroll horizontally: tables with five or more columns get 29rem;
-     a table under a caption (such as a page's Tables 1 and 2) has long file names in its first column and gets 24rem. Tables with few columns wrap as usual without extra width */
-  .prose table:not(astro-island table):has(> thead > tr > th:nth-child(5)) { min-width: 29rem; }
-  .table-caption + .table-scroll table { min-width: 24rem; }
   .prose :is(ul, ol):not(astro-island *) { padding-inline-start: 1.45em; }
+}
+
+/* Narrow-screen table layouts; src/lib/article.ts decides which table gets which (data-layout, --col-min, data-overflow).
+   Grid tables: each column is at least as wide as its widest cell on one line, capped at about eight characters,
+   so Chinese text never wraps one or two characters per line. Tables that fit stay as they are. */
+.cell-label { display: none; }
+.prose table.measuring { width: max-content !important; }
+.prose table.measuring :is(th, td) { white-space: nowrap !important; min-width: 0 !important; }
+@media (max-width: 44rem) {
+  .prose table:not(astro-island table, figure table) th { min-width: var(--col-min, 0); }
+}
+/* Anything that scrolls sideways (tables, figures, rows of presets) says so the same way, using the state that
+   src/lib/scroll-state.ts writes: a swipe hint (an arrow and a short line of text) shown only while the box overflows,
+   right after the box or pinned inside it, and a fade on the right edge while more content is hidden there. */
+.scroll-hint { display: none; align-items: center; gap: 0.45rem; width: fit-content; margin: 0.5rem 0 0; color: var(--soft); font: 500 0.75rem/1.4 var(--font-ui); }
+.scroll-hint svg { flex: none; color: var(--brand); }
+[data-overflow] + .scroll-hint { display: flex; }
+.scroll-fade[data-overflow]:not([data-at-end]) { mask-image: linear-gradient(to left, transparent, #000 2.25rem); }
+/* A table wider than its box scrolls: the hint sits above it, pinned while the table moves, and says how many columns there are;
+   the first column (the row's name) stays pinned too. */
+.table-scroll[data-overflow] > .scroll-hint { position: sticky; inset-inline-start: 0; display: flex; margin: 0 0 0.55rem; }
+/* Columns snap to the pinned column's edge (--pin and --tail-pad come from alignTableEnd in article.ts). Each scrolling
+   column starts with 0.75rem of padding; while a column slides under the pinned one, that strip fades its text out
+   (the ::after below), so a number cut at its left edge reads as cut, never as a shorter number. */
+.prose .table-scroll[data-overflow] { scroll-snap-type: x mandatory; scroll-padding-inline-start: var(--pin, 0px); }
+.prose .table-scroll[data-overflow] table { border-collapse: separate; border-spacing: 0; }
+.prose .table-scroll[data-overflow] th:not(:first-child) { scroll-snap-align: start; }
+.prose .table-scroll[data-overflow] :is(th, td):not(:first-child) { padding-inline: 0.75rem 0.25rem; }
+.prose .table-scroll[data-overflow] :is(th, td):last-child { padding-inline-end: var(--tail-pad, 0px); }
+.prose .table-scroll[data-overflow] :is(th, td):first-child { position: sticky; inset-inline-start: 0; z-index: 1; padding-inline-end: 0.5rem; background: var(--bg); }
+.prose .table-scroll[data-overflow]:not([data-at-start]) :is(th, td):first-child { box-shadow: 1px 0 0 var(--line); }
+.prose .table-scroll[data-overflow]:not([data-at-start]) :is(th, td):first-child::after {
+  content: ''; position: absolute; inset-block: 0; inset-inline-start: calc(100% + 1px); width: 0.75rem; pointer-events: none;
+  background: linear-gradient(to right, var(--bg), color-mix(in srgb, var(--bg) 0%, transparent));
+}
+/* Stacked tables (two or three columns of running text): each row is a block, the first cell its title,
+   every other cell led by its column's name. The header row stays in the accessibility tree, visually hidden. */
+@media (max-width: 40rem) {
+  .prose table[data-layout='stack'] { position: relative; display: block; }
+  .prose table[data-layout='stack'] thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .prose table[data-layout='stack'] :is(tbody, tr, td) { display: block; }
+  .prose table[data-layout='stack'] tr { padding-block: 0.8rem; border-bottom: 1px solid var(--line); }
+  .prose table[data-layout='stack'] tr:last-child { border-bottom: 0; }
+  .prose table[data-layout='stack'] td { padding: 0; border: 0; white-space: normal; text-align: start; }
+  .prose table[data-layout='stack'] td + td { margin-top: 0.3rem; }
+  .prose table[data-layout='stack'] .cell-label { display: inline; margin-inline-end: 0.6em; color: var(--soft); font: 600 var(--t-small)/1 var(--font-ui); }
 }
 
 /* Figures: three widths (text 1.0× / wide 1.26× / bleed 1.52×), set by each figure's own data-width.
@@ -383,6 +482,8 @@ input[type='range']::-webkit-slider-thumb {
 input[type='range']::-moz-range-thumb { width: 14px; height: 14px; border-radius: 50%; background: var(--surface); border: 2px solid var(--brand); }
 
 .num { font-variant-numeric: tabular-nums; }
+/* Text for assistive technology only */
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
 
 /* √d: radical and radicand joined, in the KaTeX font, matching how it is written in formulas. */
 .sqrt { display: inline-flex; align-items: flex-start; white-space: nowrap; margin: 0 0.04em; vertical-align: -0.05em; }

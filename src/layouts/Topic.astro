@@ -19,6 +19,7 @@ import TopicEvidence from '../components/common/TopicEvidence.astro';
 import Connection from '../components/learning/Connection.astro';
 import { connectionIds, learningPaths } from '../data/learning';
 import { correctionUrl, editFileUrl } from '../lib/contribute';
+import { t } from '../i18n';
 
 const { entry, partId, headings = [] } = Astro.props;
 // Edit and correction links: the first opens the MDX file in GitHub's web editor; the second opens
@@ -46,15 +47,37 @@ const firstExperiment = entry && (Object.keys(experiments) as ExperimentId[]).fi
 const connection = connectionIds.find((id) => id === partId);
 const paths = learningPaths.filter((path) => path.steps.some((step) => 'topic' in step && step.topic === partId));
 const toc = headings.filter((h: any) => h.depth === 2);
+const shell = t('zh').shell;
+// Outline entries break between phrases where they can (at punctuation or spaces); an entry with no such point is
+// split into two even lines instead, so a narrow TOC never leaves one character alone on the last line (“……对 / 比”)
+const wrapClass = (text: string) => (/[\s：、，；（）—]/.test(text) ? 'phrase' : 'even');
 ---
 <Base title={title} description={question} section={section} toc={!!entry && toc.length > 0} sidebarLabel={group && group.title !== title ? `${sec.label} › ${group.title} › ${part.name}` : `${sec.label} › ${part.name}`}>
   <Sidebar slot="sidebar" section={section} current={partId} />
+  {entry && toc.length > 0 && (
+    <div slot="strip" class="strip-outline" data-strip-outline>
+      <button type="button" class="strip-current" id="strip-toc-toggle" aria-expanded="false" aria-controls="strip-toc">
+        <span class="sr-only">{shell.outlineCurrent}</span>
+        <span class="strip-label" data-strip-label data-default={title} set:html={rich(title)} />
+        <span class="strip-chev" aria-hidden="true"></span>
+      </button>
+      <div class="strip-panel" id="strip-toc" hidden>
+        <nav data-article-outline aria-label={shell.outline}>
+          <ol>
+            <li><a href="#main-content" data-outline-top>{shell.outlineTop}</a></li>
+            {toc.map((h: any) => <li><a class={wrapClass(h.text)} href={`#${h.slug}`} set:html={rich(h.text)} /></li>)}
+            <li><a href="#takeaway">一句话总结</a></li>
+          </ol>
+        </nav>
+      </div>
+    </div>
+  )}
   {entry && toc.length > 0 && (
     <nav slot="toc" class="toc" data-article-outline aria-label="本页内容">
       <p class="toc-title">本页内容</p>
       <ol>
         <li class="toc-bar" aria-hidden="true"></li>
-        {toc.map((h: any) => <li><a href={`#${h.slug}`} set:html={rich(h.text)} /></li>)}
+        {toc.map((h: any) => <li><a class={wrapClass(h.text)} href={`#${h.slug}`} set:html={rich(h.text)} /></li>)}
         <li><a href="#takeaway">一句话总结</a></li>
       </ol>
     </nav>
@@ -167,12 +190,18 @@ const toc = headings.filter((h: any) => h.depth === 2);
 
   // The right rail and the in-article TOC share one current section. On a TOC click the target is marked first, and tracking resumes once scrolling settles.
   const links = new Map<string, HTMLAnchorElement[]>();
-  document.querySelectorAll<HTMLAnchorElement>('[data-article-outline] a[href^="#"]').forEach((link) => {
+  document.querySelectorAll<HTMLAnchorElement>('[data-article-outline] a[href^="#"]:not([data-outline-top])').forEach((link) => {
     const id = decodeURIComponent(link.hash.slice(1));
     links.set(id, [...(links.get(id) ?? []), link]);
   });
   const targets = [...links.keys()].map((id) => document.getElementById(id)).filter((node): node is HTMLElement => !!node);
   const bar = document.querySelector<HTMLElement>('nav.toc .toc-bar');
+  // Mobile strip: the button shows the current section (the page title above the first section) and opens the on-page contents
+  const stripToggle = document.getElementById('strip-toc-toggle');
+  const stripPanel = document.getElementById('strip-toc');
+  const stripBox = document.querySelector<HTMLElement>('[data-strip-outline]');
+  const stripLabel = document.querySelector<HTMLElement>('[data-strip-label]');
+  const stripDefault = stripLabel?.innerHTML ?? '';
   let locked = false, ticking = false, idle = 0;
   const mark = (id: string | null) => {
     let visible: HTMLAnchorElement | undefined;
@@ -182,6 +211,11 @@ const toc = headings.filter((h: any) => h.depth === 2);
         if (link.closest('nav.toc')) visible = link;
       } else link.removeAttribute('aria-current');
     }));
+    if (stripLabel) {
+      const label = id ? links.get(id)?.[0]?.innerHTML : null;
+      const next = label?.replace(/<a [^>]*class="heading-link"[^>]*>.*?<\/a>/, '') ?? stripDefault;
+      if (stripLabel.innerHTML !== next) stripLabel.innerHTML = next;
+    }
     if (!bar) return;
     if (!visible || visible.offsetHeight === 0) { bar.style.opacity = '0'; return; }
     const first = bar.style.opacity !== '1';
@@ -194,7 +228,9 @@ const toc = headings.filter((h: any) => h.depth === 2);
   const update = () => {
     ticking = false;
     if (locked) return;
-    const line = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) + 4;
+    // The activation line sits 3.5rem below where anchor jumps land (scroll-padding-top): a heading that has just come in under
+    // the sticky header or strip already counts as current, and a heading reached by a link is always above the line.
+    const line = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) + 56;
     let id: string | null = null;
     for (const target of targets) if (target.getBoundingClientRect().top <= line) id = target.id;
     if (innerHeight + scrollY >= document.documentElement.scrollHeight - 2 && targets.length) id = targets[targets.length - 1].id;
@@ -214,6 +250,31 @@ const toc = headings.filter((h: any) => h.depth === 2);
     idle = window.setTimeout(unlock, 1200);
   })));
   update();
+
+  // Opening and closing the strip's contents panel. Keyboard: Enter/Space opens it with focus on the current section,
+  // Esc closes it and returns focus to the button, Tab past the panel closes it. Touch: tapping outside closes it.
+  // Choosing a section closes it; opening the knowledge drawer or widening the window past the strip breakpoint closes it too.
+  if (stripToggle && stripPanel && stripBox) {
+    const isOpen = () => stripToggle.getAttribute('aria-expanded') === 'true';
+    const setOpen = (open: boolean, focus?: 'toggle' | 'current') => {
+      if (open === isOpen()) return;
+      stripToggle.setAttribute('aria-expanded', String(open));
+      stripPanel.hidden = !open;
+      if (open) {
+        const current = stripPanel.querySelector<HTMLAnchorElement>('a[aria-current]') ?? stripPanel.querySelector<HTMLAnchorElement>('a');
+        // Scroll only the panel (scrollIntoView could also move the page behind it)
+        if (current) stripPanel.scrollTop = current.offsetTop - stripPanel.clientHeight / 2 + current.offsetHeight / 2;
+        if (focus === 'current') current?.focus({ preventScroll: true });
+      } else if (focus === 'toggle') stripToggle.focus({ preventScroll: true });
+    };
+    stripToggle.addEventListener('click', (event) => setOpen(!isOpen(), event.detail === 0 ? 'current' : undefined));
+    stripPanel.addEventListener('click', (event) => { if (event.target instanceof Element && event.target.closest('a')) setOpen(false); });
+    stripBox.addEventListener('focusout', (event) => { if (isOpen() && event.relatedTarget instanceof Node && !stripBox.contains(event.relatedTarget)) setOpen(false); });
+    document.addEventListener('keydown', (event) => { if (event.key === 'Escape' && isOpen()) { event.preventDefault(); setOpen(false, 'toggle'); } });
+    document.addEventListener('pointerdown', (event) => { if (isOpen() && event.target instanceof Node && !stripBox.contains(event.target)) setOpen(false); });
+    document.getElementById('knowledge-toggle')?.addEventListener('click', () => setOpen(false));
+    matchMedia('(max-width: 64rem)').addEventListener('change', (event) => { if (!event.matches) setOpen(false); });
+  }
 </script>
 <style>
   /* Text and figures share one width: the whole content column is the text column (45rem), so figures, “先猜一猜” (guess first) blocks, experiments and tables align with the text on both sides
@@ -222,7 +283,7 @@ const toc = headings.filter((h: any) => h.depth === 2);
   .knowledge-article .page-head { margin-bottom: 2.5rem; }
   .full-name { margin: -0.4rem 0 0.75rem; font-size: 0.95rem; color: var(--soft); }
   /* Chinese headings get no tightened letter-spacing: negative tracking makes the strokes of adjacent characters collide. The 41px step gives a 2.4× contrast with body text */
-  .knowledge-article .page-head h1 { max-width: none; font-size: 2.1rem; font-weight: 700; letter-spacing: 0; line-height: 1.25; text-wrap: balance; color: var(--ink); }
+  .knowledge-article .page-head h1 { max-width: none; font-size: 2.1rem; font-weight: 700; letter-spacing: 0; line-height: 1.25; text-wrap: balance; word-break: keep-all; color: var(--ink); }
   .knowledge-article .lead { max-width: var(--measure); font-family: var(--font-serif); font-size: 1.12rem; line-height: 1.85; color: var(--text); }
   .page :global(.prose > .code-frame) { margin-block: var(--space-6) var(--space-8); }
   .page :global(.prose > .katex-display) { margin-block: var(--space-4) var(--space-6); }
@@ -296,7 +357,26 @@ const toc = headings.filter((h: any) => h.depth === 2);
   .contribute-first a { color: var(--brand); }
   @media (max-width: 46rem) { .contribute-actions { grid-template-columns: minmax(0, 1fr); } }
 
-  .toc { font-size: var(--t-small); }
+  /* Mobile strip outline: current section + on-page contents (the strip itself is in Base.astro and only shows at ≤ 64rem) */
+  .strip-outline { flex: 1; min-width: 0; display: flex; align-self: stretch; }
+  .strip-current { position: relative; flex: 1; min-width: 0; display: flex; align-items: center; gap: 0.5rem; padding: 0 0 0 0.85rem; border: 0; background: none; color: var(--ink); font: 600 0.875rem/1.4 var(--font-ui); text-align: start; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  .strip-current::before { content: ''; position: absolute; inset-inline-start: 0; top: 50%; height: 1.25rem; border-inline-start: 1px solid var(--line); transform: translateY(-50%); }
+  .strip-current:focus-visible { outline-offset: -3px; border-radius: var(--r-sm); }
+  .strip-label { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .strip-chev { flex: none; width: 6px; height: 6px; margin-inline-end: 0.2rem; border-right: 1.5px solid var(--soft); border-bottom: 1.5px solid var(--soft); transform: translateY(-2px) rotate(45deg); transition: transform var(--dur-2) var(--ease-move); }
+  .strip-current[aria-expanded='true'] .strip-chev { transform: translateY(1px) rotate(-135deg); }
+  .strip-panel { position: absolute; inset-inline: 0; top: 100%; max-height: min(70dvh, 34rem); overflow-y: auto; overscroll-behavior: contain; padding-block: 0.35rem 0.5rem; border-bottom: 1px solid var(--line); background: var(--surface); box-shadow: var(--shadow); }
+  .strip-panel[hidden] { display: none; }
+  .strip-panel ol { list-style: none; margin: 0; padding: 0; }
+  .strip-panel a { display: flex; align-items: center; min-height: 2.75rem; padding: 0.55rem var(--gutter); border-inline-start: 2px solid transparent; color: var(--text); font-size: 0.9375rem; line-height: 1.5; }
+  .strip-panel a:active { background: var(--wash); }
+  .strip-panel a[aria-current] { border-inline-start-color: var(--brand); background: var(--brand-wash); color: var(--brand); font-weight: 600; }
+  .strip-panel a[data-outline-top] { color: var(--soft); font-size: 0.875rem; }
+  .strip-panel a:focus-visible { outline-offset: -3px; }
+
+  .toc { font-size: var(--t-small); text-autospace: normal; }
+  :is(.toc, .strip-panel) a.phrase { word-break: keep-all; overflow-wrap: anywhere; text-wrap: pretty; }
+  :is(.toc, .strip-panel) a.even { text-wrap: balance; }
   .toc-title { padding-bottom: 0.25rem; font-weight: 600; color: var(--ink); margin: 0 0 0.6rem; }
   .toc ol { position: relative; list-style: none; margin: 0; padding: 0; border-left: 1px solid var(--line); }
   .toc a { display: block; padding: 0.34rem 0 0.34rem 0.85rem; color: var(--soft); line-height: 1.5; transition: color var(--dur-1) var(--ease-out); }
@@ -313,6 +393,7 @@ const toc = headings.filter((h: any) => h.depth === 2);
   @media (max-width: 46rem) {
     .e-text { text-align: start; text-justify: auto; }
     .knowledge-article .page-head { margin-bottom: 1.75rem; }
+    .knowledge-article .page-head h1 { font-size: 1.8rem; line-height: 1.3; }
   }
   @media (max-width: 38rem) {
     .used li > a, .used .rest { grid-template-columns: minmax(0, 1fr); gap: 0.15rem; }

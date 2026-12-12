@@ -1,7 +1,7 @@
 # Tokenizer review record
 
 Page: `src/content/topics/zh/tokenizer.mdx`
-Status: Steps 1–4 of the review process are done (review, revision, real-page checks at desktop width and 375 px, record and lessons); step 5, the user's confirmation to publish, is pending.
+Status: All five steps of the review process are done. The user confirmed release on 2026-12-12 (“提交发布吧”). Open items below stay open; Safari and Firefox were not checked before release.
 
 Rounds are listed in chronological order. Chinese text in quotes is the page wording at the time.
 
@@ -120,10 +120,84 @@ These items were recorded after the fact; numbers 23 and 24 were assigned when t
 
 Heading changes: 切多细 → 切分粒度：字节、字符与词; 训练：反复合并最常见的一对 → BPE 训练：贪心合并相邻符号对; 规则存在哪几个文件里 → 分词器的文件组成; 切新文本：按规则的顺序重放 → 编码：按合并规则重放; 合并之前，先预切分 → 预切分; 规则越多，切得越粗 → 词表规模与序列长度; token ID 进了模型 → token ID 与嵌入矩阵; 特殊 token：从 151,643 起 → 特殊 token; 同样的活，别的模型怎么做 → 不同模型的分词器对比; 用自己的句子试试 → 交互：输入任意文本.
 
+## 2026-12-11 Visual and typographic pass
+
+The user found the page not polished enough and asked for a full pass on typography, formulas, figures, special characters, layout and overall style, keeping content, accuracy and interactions. Checked on the rendered page at 1440, 1280, 768 and 375 px, light and dark. (The page has no LaTeX formulas, so the formula part had nothing to change.)
+
+| # | Problem found on the page | Change | Where it landed |
+|---|---|---|---|
+| 25 | Every figure frame had an empty white strip at the top: the stage cancelled the body's side padding but not its top padding | Single surface, no inner band; padding lives on the stage | `TkFigure.astro` |
+| 26 | Figures 3 and 4 had large empty space above and below their tables | Their tables matched the article-table rules and were wrapped in `.table-scroll` (margins 24/32 px) by `enhanceArticle`; figure tables are now excluded from both | `global.css`, `src/lib/article.ts` |
+| 27 | Chinese quotation marks came out as narrow Latin glyphs (“dog.”“dog!”“dog?” ran together); …… sat on the baseline | A `Han Punct` face maps U+201C/201D, U+2026 and U+2014 to the local Chinese sans face, listed first on Chinese pages only; single quotes stay Latin because ’ is also the apostrophe | `global.css` |
+| 28 | `'s`、`'ll` had been turned into opening single quotes by smart quotes | Written as code: they are literal strings the regex matches | `tokenizer.mdx` |
+| 29 | The paper title in the references had emphasis dots under every Latin letter | `<cite>`, set in italic; Chinese titles stay upright because `font-synthesis` is off | `tokenizer.mdx`, `global.css` |
+| 30 | Figure 6 showed emphasis dots under “字节”: the article's `em` style reached into the figure | The byte count is a plain span | `TkFigure.astro` |
+| 31 | Chinese labels inside figures were 11–12.5 px, below the site's 14 px floor for Chinese | Labels and notes on the type scale (`--t-small`, `--t-micro` only for ticks, IDs and short labels); in-figure notes in the sans face like captions, not the serif | `TkFigure.astro` |
+| 32 | Tokens, raw bytes and IDs looked alike from figure to figure | One vocabulary: token = sans text in a thin box; raw byte (incomplete UTF-8) = monospace hex on a neutral fill; ID = small monospace digits; ␣ drawn lighter than the letters. The 11 tokens of the running example keep their figure 1 color in figures 2, 6 and 8. The workbench follows the same rules | `TkFigure.astro`, `TokenizerWorkbench.svelte` |
+| 33 | Figure 5 did not show which pair each step merged | Tokens that did not exist in the previous row are bold with a dark outline, with a one-line key; notes line up in one column next to the tokens (subgrid) | `TkFigure.astro` |
+| 34 | Figure 4's header said “语料剩” and its cells “70 块”, while the body calls the column “语料剩几个符号” and the unit 符号 (the site term for what BPE merges) | Header now reads “语料剩几个符号”, cells show the number and the decrease, the note says “79 个符号” | `TkFigure.astro`, `src/i18n/tokenizer.ts` |
+| 35 | Figure 7: the end label sat on the curve, the y-axis title was rotated, ticks were 10 px | Horizontal axis title above the plot, end label below its point, tick marks, 12 px text drawn at display size | `TkFigure.astro` |
+| 36 | Figure 9 claimed “two different token IDs” for is / ␣is without showing them | Each token shows its ID (from the same data file) | `TkFigure.astro` |
+| 37 | Table 2 left “切” alone on a line (“按空白切”), broke GPT-4o at its hyphen and split “20 万” | Three-rule table style (strong rules above and below, hairlines between rows, code without chips); cells break only between phrases at ≥ 60rem; first column of captioned tables on one line; non-breaking spaces between numbers and 万 | `global.css`, `tokenizer.mdx` |
+| 38 | Captions were bold throughout, competing with headings | Number (“图 2”, “表 1”) semibold, title regular; the gap is a margin, not a typed ideographic space | `TkFigure.astro`, `global.css` (`.cap-num`), `tokenizer.mdx` |
+| 39 | The workbench touched the paragraph below it | Same outer spacing as the figures | `TokenizerWorkbench.svelte` |
+| 40 | On phones the title broke inside 字节 (“从字 / 节到”) | Headings break only between phrases (`word-break: keep-all`), title 1.8rem below 46rem | `Topic.astro`, `global.css` |
+| 41 | Inline code had wide padding, leaving holes next to full-width brackets | Tighter chip (0.3em), no ligatures, clones its box across line breaks | `global.css` |
+
+Text in figures 1–9 and in the workbench moved to `src/i18n/tokenizer.ts` (AGENTS.md: a modified figure moves its text into locale resources). The English strings were rendered on a temporary page at 1280 and 375 px: no overflow besides figure 7's intended horizontal scroll; the page was deleted afterwards.
+
+Site-wide effect of the global changes, measured on all 47 article pages: no page overflows horizontally at 375, 1024, 1280 or 1440 px. A first version applied `keep-all` to table cells at every width; at 375 px it widened about 25 tables on other pages past the screen, so it is limited to ≥ 60rem.
+
+### Pending verification
+
+- [x] (Resolved 2026-12-11, see “Figure data re-sourced to c1899de” below.) Figure 2 showed the BPE vocabulary as 151,665 (`ids.lastAdded + 1` in `src/data/tokenizer-figures.json`, whose `added_tokens` ended at 151,664, i.e. 22 added tokens). The article, table 2 and `public/tokenizer-data/qwen3-c1899de.json.gz` all give 26 added tokens ending at 151,668, so 151,669.
+
+## 2026-12-12 Phones: tables, figure 7, scroll hints, sticky outline
+
+The user's GUI round (items 2–4 of their list) plus Codex's local review. Checked on the rendered page at 375, 390, 430, 768 and 1280 px, light and dark. Nothing in the article text changed.
+
+| # | Problem found on the page | Change | Where it landed | Status |
+|---|---|---|---|---|
+| 42 | At 375 px table 2 has six columns but showed four; after scrolling the model names were gone, and narrow columns wrapped Chinese one or two characters per line (起点 was 45 px wide) | Grid tables on narrow screens: each column is at least as wide as its widest cell on one line, capped at 8rem (7rem for the first column), measured after the web fonts load; a table still wider than its box pins its first column and shows a hint above it (“左右滑动查看全部 6 列”), with a right-edge fade while columns are hidden | `src/lib/article.ts` (`prepareTable`, `measureColumns`), `global.css` | Resolved |
+| 43 | Codex: scrolled to the right end, the pinned column covered the left of the 词表 column, so 151,669 read as 1,669 | Columns snap to the pinned column's edge (`scroll-snap-type: x mandatory`, `scroll-padding-inline-start` = pinned width), so at rest no column is cut; the columns that fit at the end fill the view exactly, the remainder becoming padding after the last column (100 px for table 2 at 375 px); while a column slides under the pinned one, a 0.75rem fade over its leading padding marks the cut text. Measured: at every rest position the first visible column starts exactly at the pinned edge; at the end “分词器的文件” is flush with it | `src/lib/article.ts` (`alignTableEnd`), `global.css` | Resolved |
+| 44 | Table 1 (three columns of running text) was 384 px wide in a 340 px box, rows up to 211 px tall | Text-heavy tables with two or three columns stack on phones (≤ 40rem): each row is a block, the file name its title, the other cells led by their column name; ARIA table roles keep it a table for screen readers. Same rule site-wide: 21 tables on 18 pages (attention, embedding, kv-cache …) | `src/lib/article.ts`, `global.css` | Resolved |
+| 45 | Figure 7 scrolled at 375 px, so the two ends (57 and 11) were never on screen together | A second drawing of the same curve from the same data, about 310 units wide, swapped in for containers ≤ 40rem: both ends visible, all text 12.0 px, no overlaps (measured); the 10,000 tick keeps its mark but not its label, which would hit the end value. The wide drawing is unchanged | `TkFigure.astro` | Resolved |
+| 46 | The workbench's preset row scrolled with no cue | Shared swipe hint under the row (“左右滑动查看更多”) and a right-edge fade, shown only while the row overflows | `TokenizerWorkbench.svelte`, `ScrollHint.svelte`, `src/lib/scroll-state.ts` | Resolved |
+| 47 | On phones the sticky strip only offered the knowledge directory; a floating back-to-top button covered text and tables | The strip shows the current section and opens the on-page outline (scroll tracking, jump on tap, Esc and outside tap close it, keyboard opening focuses the current entry, focus returns to the button); back to top moved into the strip; the floating button is hidden on pages with the strip | `Topic.astro`, `Base.astro` | Resolved |
+| 48 | Codex: with a heading already at y = 65–110 px, the strip still named the previous section (also on attention) | Activation line moved to 3.5rem below where anchor jumps land (116 px at 375 px); headings at 66, 100 and 112 px now count as current; jumps still land at 60 px under the strip with the right label | `Topic.astro` | Resolved |
+| 49 | At 1280 px the right outline left single characters on a line (“……重 / 放”, “……对 / 比”) | Entries with punctuation or spaces break only there (`keep-all` + `pretty`); entries without any (“不同模型的分词器对比”) split into two even lines (`balance`). No outline entry on any of the 47 pages ends with a one- or two-character line at 1280 px (measured) | `Topic.astro` | Resolved |
+
+## 2026-12-11 Figure data re-sourced to c1899de
+
+The user approved fixing figure 2's number. Cause: `scripts/tokenizer/bpe_story.py` said to run it on Qwen3-0.6B-Base, while the article (“图 1–9 和表 1 的数据由 Qwen3-0.6B 的 `tokenizer.json`（revision `c1899de`）算出……图 8 的向量取自同一模型权重”) cites Qwen3-0.6B at `c1899de`. So the whole figure data file came from the Base repository, not only the number in figure 2.
+
+What the two repositories share and what they don't (Hugging Face file API, fetched 2026-12-11; Base at `main`):
+
+| File | Qwen3-0.6B `c1899de` | Qwen3-0.6B-Base | Same? |
+|---|---|---|---|
+| `merges.txt` | 1,671,853 B, blob `31349551d90c` | same | yes |
+| `vocab.json` | 2,776,833 B, blob `4783fe10ac3a` | same | yes |
+| `tokenizer.json` | 11,422,654 B, 26 added tokens (last 151,668) | 7,031,645 B, 22 added tokens (last 151,664) | no |
+| `config.json` | `vocab_size` 151936, `hidden_size` 1024, `tie_word_embeddings` true | same values | values yes |
+| `model.safetensors` | 1,503,300,328 B: `embed_tokens` and a stored `lm_head` copy | 1,192,135,096 B: `embed_tokens` only | no |
+
+Evidence, all checked on 2026-12-11:
+
+- Figure 8's 11 rows (first 32 dims) were read from both `model.safetensors` files with HTTP range requests, using the same BF16 → float32 conversion and rounding as the script: the old data equals Base in 11 of 11 rows and Qwen3-0.6B in 0 of 11. For example, row 109,366 starts with −0.0022, −0.0698 (Base) and 0.0008, −0.0615 (`c1899de`).
+- `c1899de` stores `lm_head.weight` although `tie_word_embeddings` is true. Five full rows (0, 104,167, 151,643, 151,668, 151,935) are byte-identical to `embed_tokens`, so the article's “输出层和嵌入层共用这个矩阵” holds for the weights actually loaded. Answered (no change needed).
+- The 26 added tokens in `tokenizer_config.json` (`added_tokens_decoder`, `c1899de`) match the shipped asset entry for entry.
+
+Change: in `src/data/tokenizer-figures.json`, `ids.lastAdded` became 151,668 (taken from the shipped `c1899de` asset), and `emb.vec` holds the 11 rows from `c1899de`'s `model.safetensors`. Everything else in the file was left as it was, because it depends only on merges and vocabulary, which are identical. A cross-check against the browser encoder pinned to `c1899de` (the one the tests use) found everything matching: all 35 (bytes, ID) pairs in the data, all 21 texts re-encoded (figure 2's sentence, the rule chunks, figure 9's facts), and the merge count (151,387). The script's usage comment now names `Qwen/Qwen3-0.6B`, revision `c1899de`, and says why not Base. On the page, figure 2 reads 151,669, and figure 8 shows the new rows at 1024 and 375 px, with no overflow and no console errors.
+
+- [x] (Resolved 2026-12-11.) Full rerun of `bpe_story.py` against `c1899de`. The run used the downloaded `tokenizer.json` (11,422,654 B, sha256 matches the Hugging Face LFS oid) and `config.json` (git blob hash matches), with `tokenizers` 0.23.3. The weights were not downloaded: the only use of `model.safetensors` is figure 8's 11 rows × 32 values, so a copy of the script read the header and those rows by HTTP range from the pinned revision. That was the only change to the copy. All of the script's own asserts passed, and the output is byte-identical to `src/data/tokenizer-figures.json` (66,093 B).
+
+Question from the user (2026-12-11): does running the tokenizer require the real weights? Answered (no change needed). Tokenization uses only `tokenizer.json`; the weights take over only after the IDs exist. In this script, only figure 8 reads them, and it reads 704 bytes.
+
 ## Open items
 
 - [x] Line breaks in table 1: `use_fast=False` moved into the list in the body; the table's last column only holds fast / slow / 加载时 / 模型, with a 5.5rem minimum width. (2026-12-10)
-- [ ] At 375 px, tables scroll horizontally without any “more to the right” cue. Table 1 currently scrolls about 52 px, table 2 about 185 px.
+- [x] At 375 px, tables scroll horizontally without any “more to the right” cue. (Resolved 2026-12-12: table 1 stacks, table 2 pins its first column and has a hint and an edge fade; items 42–44.)
+- [ ] Snapping and the pinned column were checked in Chromium only; Safari and Firefox (min-width on table cells, `scroll-snap` with a sticky column, `mask-image`) still need a look.
 
 ## Browser checks
 
@@ -137,3 +211,7 @@ Heading changes: 切多细 → 切分粒度：字节、字符与词; 训练：�
 - 2026-12-10 Captions and table titles centered (“centered on one line, full width when longer”); three browser checks ticked; two line-break problems in table 1 recorded.
 - 2026-12-10 Polish round (items 7–15), external review (R1–R18), figure 1 row labels and left-aligned body text (19–20), terminology and title (23–24), headings and opening (21–22).
 - 2026-12-11 Record translated into English and reordered chronologically; resolved verification items ticked.
+- 2026-12-11 Visual and typographic pass (items 25–41); figure and workbench text moved to locale resources; figure 2 vocabulary mismatch recorded as pending verification.
+- 2026-12-11 Figure data re-sourced from Qwen3-0.6B-Base to Qwen3-0.6B `c1899de`: figure 2 now reads 151,669, figure 8 shows `c1899de` weights; script usage comment corrected. Full rerun against `c1899de` (weights read by byte range, not downloaded) reproduced the file byte for byte.
+- 2026-12-12 Phone round (items 42–49): table 1 stacks, table 2 pins its first column and snaps by column, figure 7 has a narrow drawing, scroll hints for presets, sticky outline in the strip, outline line breaks at 1280 px; two findings from Codex's review fixed.
+- 2026-12-12 User confirmed release (“提交发布吧”); build, tests, link check and a 375 px overflow check rerun before the commit; pushed to `main` for the Pages deploy.

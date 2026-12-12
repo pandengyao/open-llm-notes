@@ -13,6 +13,7 @@ Judgments learned while reviewing and revising pages that apply beyond a single 
 - **One fact, one source.** If two sources disagree (say, two different section numbers in a paper), either reconcile them or explain that they are two different experiments — don't leave readers to discover the contradiction.
 - **Claims about a paper must point to a location.** An equation number, table number, section number or commit all work; if you can't point to one, downgrade the claim to pending verification instead of stating it as a conclusion.
 - **Keep simulated and measured data visibly separate.** Phrases like “图里这组矩阵” (the matrices in this figure) or “示意数据” (illustrative data) must be distinguishable at a glance from numbers measured on real models; otherwise an illustrative figure gets cited as an experimental result.
+- **Generate figure data from the exact repository and revision the article cites.** A base model and its post-trained sibling can share `merges.txt` and `vocab.json` yet differ in added tokens and every weight; put the repository and revision in the generating script's usage line, and check the output against the cited files.
 
 ## Revising
 
@@ -25,6 +26,20 @@ Judgments learned while reviewing and revising pages that apply beyond a single 
 - **Separate the end of a page with whitespace, not a rule above every block.** A line above the takeaway, the related links and the previous/next links turns the end of the page into a stack of rules; type size and spacing already separate them.
 - **Text inside a figure must not repeat the body.** If the same explanation appears in the caption, in a footnote inside the figure and in the body, readers read it three times. A figure keeps only what the body doesn't say.
 - **Count the uses before changing a shared style.** First find how many places use it and how long their content is, then decide: numbered captions are one line, while the explanations on interactive-figure cards are 2–9-line paragraphs, so centering everything at once makes the latter unreadable.
+
+- **Keep article styles out of figures.** Rules written for body text (`.prose em`, `.prose table`, the table scroll wrapper) also match elements inside static figures and silently add emphasis dots or empty margins; exclude `figure` in the selector instead of patching each figure.
+- **Measure a global typography rule on every page at every width.** `word-break: keep-all` on table cells fixed one table at desktop but pushed about 25 tables on other pages past a 375 px screen; scan all pages before keeping such a rule, and scope it by width if needed.
+- **Give Chinese quotes, ellipses and dashes a Chinese face.** With a Latin face first in the stack, “ ” … — take narrow Latin glyphs; map just those code points to the local Chinese face on Chinese pages, and leave ’ alone because it is also the apostrophe.
+- **One visual vocabulary per page for tokens, bytes and IDs.** A token, a raw byte and an ID should look the same in every figure on the page, and the same token keeps the same color from figure to figure, so readers recognize objects instead of re-reading legends.
+
+- **A pinned column needs column-aligned stops.** With a sticky first column, any free scroll position can hide the left part of a cell, and 151,669 reads as 1,669; snap columns to the pinned edge, make the end position column-aligned too (pad after the last column) and fade text where it slides under.
+- **Choose a table's phone layout from its content.** Two or three columns of running text read best stacked (row title, then labeled cells); comparison tables with many short cells keep the grid and scroll; decide per table from measured text length, not one global rule.
+- **Give column minimums from content, capped.** A minimum of “the widest cell on one line, up to about eight characters” stops Chinese from wrapping one or two characters per line without making short columns wide; measure after the web fonts load.
+- **Redraw a chart for narrow screens instead of scrolling it.** If both ends of a curve carry the message, a second drawing from the same data at the phone's width keeps 12 px text and shows everything at once; scrolling hides one end.
+- **One hint for everything that scrolls sideways.** Tables, figures and preset rows use the same arrow-and-text hint and right-edge fade, shown only while the content actually overflows, so readers learn it once.
+- **Break short CJK labels by their own break points.** Outline entries with punctuation or spaces break only there (`keep-all` + `pretty`); entries without any are split evenly (`balance`); per-character wrapping leaves “……对 / 比”, and dictionary word segmentation split 分词器.
+- **Render every locale before calling a figure done.** English labels are longer: on the home diagram four of them overlapped or ran out of the frame and had to be shortened to measured widths; a check in Chinese alone would have passed.
+- **Render a control once and move it with CSS order if needed.** Two copies of a picker or live region shown by breakpoint duplicate focus targets and announcements; one element in DOM order, placed visually with `order`, keeps focus and reading order intact.
 
 ## Review
 

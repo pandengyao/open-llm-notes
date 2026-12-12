@@ -60,7 +60,7 @@ import TokenizerWorkbench from '../../../components/widgets/tokenizer/TokenizerW
 
 规则表要存进模型仓库。下载 Qwen3-0.6B（仓库 revision `c1899de`），分词相关的不是一个可执行文件，是几个文本文件：
 
-<p class="table-caption">表 1　Qwen3-0.6B 仓库里和分词有关的文件</p>
+<p class="table-caption"><span class="cap-num">表 1</span>Qwen3-0.6B 仓库里和分词有关的文件</p>
 
 | 文件 | 里面是什么 | 谁读它 |
 |---|---|---|
@@ -100,7 +100,7 @@ unbelievably 停在 unbelie + vably：规则表只记录训练时哪一对先合
 
 <TkFigure id="fig6" label="图 6　预切分，再在预切分词内部合并" />
 
-预切分（pre-tokenization）用一个正则表达式，存在 `tokenizer.json` 的 `pre_tokenizer` 里。在这之前，Qwen3 还会做一次 Unicode NFC 规范化：同一个字符在 Unicode 里有时有两种写法，比如 é 可以是一个字符，也可以是 e 加一个组合重音符，规范化把它们统一，所以还原出来的是规范化之后的文本，不保证和输入逐字节相同。正则划出的**预切分块**只是合并的范围，不是最终的 token。跟这句话有关的规则是：一串字母（汉字也算字母）前面可以带一个既不是字母、也不是数字或换行的字符，比如空格；数字一次只匹配一位；连在一起的标点另算一块。正则还单独处理英语的 's、'll 这类缩写和空白。BPE 只在每个预切分块内部合并。
+预切分（pre-tokenization）用一个正则表达式，存在 `tokenizer.json` 的 `pre_tokenizer` 里。在这之前，Qwen3 还会做一次 Unicode NFC 规范化：同一个字符在 Unicode 里有时有两种写法，比如 é 可以是一个字符，也可以是 e 加一个组合重音符，规范化把它们统一，所以还原出来的是规范化之后的文本，不保证和输入逐字节相同。正则划出的**预切分块**只是合并的范围，不是最终的 token。跟这句话有关的规则是：一串字母（汉字也算字母）前面可以带一个既不是字母、也不是数字或换行的字符，比如空格；数字一次只匹配一位；连在一起的标点另算一块。正则还单独处理英语的 `'s`、`'ll` 这类缩写和空白。BPE 只在每个预切分块内部合并。
 
 这一刀挡掉了不少组合。dog. 先分成 dog 和句号两个预切分词，词表里就不会出现“dog.”“dog!”“dog?”，dog 不必和每种标点各学一遍。
 
@@ -153,15 +153,15 @@ token 不是字，也不是字母。这个差别在空格、数字、生僻字�
 
 前面讲的是 Qwen3 这一条路：字节级 BPE、正则预切分、`tokenizer.json`。别家不一定这么干，读别人的代码和论文时容易对不上。
 
-<p class="table-caption">表 2　几个代表模型的分词器</p>
+<p class="table-caption"><span class="cap-num">表 2</span>几个代表模型的分词器</p>
 
 | 模型家族 | 算法 | 起点 | 预切分 | 词表 | 分词器的文件 |
 |---|---|---|---|---|---|
 | Qwen3 | 字节级 BPE | 256 字节 | 正则 | 151,669 | `tokenizer.json` |
 | Llama 1 / 2 | SentencePiece BPE | 字符，空格写成 `▁` | 按空白切 | 32,000 | `tokenizer.model` |
 | Llama 3 | 字节级 BPE（tiktoken 规则） | 256 字节 | 正则 | 128,256 | `tokenizer.json` |
-| GPT-4 / GPT-4o | 字节级 BPE（tiktoken） | 256 字节 | 正则 | 约 10 万 / 20 万 | `.tiktoken` |
-| DeepSeek-V3 | 字节级 BPE | 256 字节 | 正则 | 约 12.9 万 | `tokenizer.json` |
+| GPT-4 / GPT-4o | 字节级 BPE（tiktoken） | 256 字节 | 正则 | 约&nbsp;10&nbsp;万 / 20&nbsp;万 | `.tiktoken` |
+| DeepSeek-V3 | 字节级 BPE | 256 字节 | 正则 | 约&nbsp;12.9&nbsp;万 | `tokenizer.json` |
 
 三处影响理解的差别：
 
@@ -181,4 +181,4 @@ token 不是字，也不是字母。这个差别在空格、数字、生僻字�
 
 图 1–9 和表 1 的数据由 Qwen3-0.6B 的 `tokenizer.json`（revision `c1899de`）算出，切分结果和 ID 用脚本逐条核对过；图 4 的小语料和图 5 里 lowest 是手算的；图 8 的向量取自同一模型权重。文件清单和 `tokenizer_config.json` 的取值见 [Qwen/Qwen3-0.6B](https://huggingface.co/Qwen/Qwen3-0.6B/tree/main)。
 
-参考：Gage（1994，*A New Algorithm for Data Compression*）；Sennrich、Haddow、Birch（2016，[arXiv:1508.07909](https://arxiv.org/abs/1508.07909)）；Radford 等（2019，GPT-2 的字节级 BPE）。
+参考：Gage（1994，<cite>A New Algorithm for Data Compression</cite>）；Sennrich、Haddow、Birch（2016，[arXiv:1508.07909](https://arxiv.org/abs/1508.07909)）；Radford 等（2019，GPT-2 的字节级 BPE）。
