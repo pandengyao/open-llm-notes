@@ -63,13 +63,39 @@
     return { all, run };
   });
 
-  const W = 660, H = 214, X0 = 14, DX = 132, NW = 116, NH = 30;
+  const W = 660, H = 220, X0 = 14, DX = 132, NW = 116, NH = 34;
   const nw = (n: N) => n.w ?? NW;
   const nx = (d: number) => X0 + 18 + (d - 1) * DX;
   const RY = 96;
   let byId = $derived(Object.fromEntries(step.nodes.map((n) => [n.id, n])));
   const fmt = (x: number) => x.toLocaleString('en-US');
+
+  // Narrow drawing for phones: the same nodes as an indented outline, one row per node in depth-first order, drawn about
+  // as wide as a phone shows it (the sideways tree is 660 wide, so on a phone its text shrank to about 4 px).
+  // Rows keep this order in every step; a new node takes its row and the rows below it move down one.
+  const ORDER = ['sys', 'docA', 'qa1', 'f', 'q2', 'b3', 's2'];
+  const WN = 280, RH = 42, TOP = 16, IND = 16, RX0 = 10;
+  const HN = TOP + Math.max(...steps.map((s) => s.nodes.length)) * RH;
+  let rows = $derived([...step.nodes].sort((a, b) => ORDER.indexOf(a.id) - ORDER.indexOf(b.id)));
+  let rowOf = $derived(Object.fromEntries(rows.map((n, i) => [n.id, i])));
+  const rx = (d: number) => RX0 + d * IND;
+  const ry = (i: number) => TOP + i * RH;
 </script>
+
+{#snippet nodeText(n: N, w: number)}
+  <text x="8" y="14.5" class="lab">{n.label}</text>
+  <text x="8" y="28" class="len">{fmt(n.len)} 个 token</text>
+  {#if n.st === 'evict'}<path d="M {w - 13} 6 l 7 7 m 0 -7 l -7 7" class="x" />{/if}
+{/snippet}
+
+<!-- Each drawing keeps its own pattern: a pattern inside a drawing that is display: none does not paint in the other one -->
+{#snippet hatchDef(id: string)}
+  <defs>
+    <pattern {id} width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <line x1="0" y1="0" x2="0" y2="5" class="hatch-line" />
+    </pattern>
+  </defs>
+{/snippet}
 
 <figure class="figure rx">
   <div class="figure-body">
@@ -93,7 +119,7 @@
       {/if}
     </div>
 
-    <svg viewBox="0 0 {W} {H}" class="tree" role="img" aria-label="前缀树当前的样子">
+    <svg viewBox="0 0 {W} {H}" class="tree tree-wide" role="img" aria-label="前缀树当前的样子">
       <circle cx={X0} cy={RY} r="5" class="root" />
       {#each step.nodes as n (n.id)}
         {@const par = n.p === 'root' ? null : byId[n.p]}
@@ -103,16 +129,26 @@
         <g class="node {n.st}" style="transform: translate({nx(n.d)}px, {n.y}px)">
           <rect width={nw(n)} height={NH} rx="4" />
           {#if n.st === 'hit'}<rect width={nw(n)} height={NH} rx="4" class="hatch" />{/if}
-          <text x="8" y="13" class="lab">{n.label}</text>
-          <text x="8" y="25" class="len">{fmt(n.len)} 个 token</text>
-          {#if n.st === 'evict'}<path d="M {nw(n) - 13} 6 l 7 7 m 0 -7 l -7 7" class="x" />{/if}
+          {@render nodeText(n, nw(n))}
         </g>
       {/each}
-      <defs>
-        <pattern id="rx-hatch" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-          <line x1="0" y1="0" x2="0" y2="5" class="hatch-line" />
-        </pattern>
-      </defs>
+      {@render hatchDef('rx-hatch')}
+    </svg>
+
+    <svg viewBox="0 0 {WN} {HN}" class="tree tree-narrow" role="img" aria-label="前缀树当前的样子">
+      <circle cx={RX0} cy="6" r="4.5" class="root" />
+      {#each rows as n, i (n.id)}
+        {@const par = n.p === 'root' ? null : byId[n.p]}
+        <path class="edge" d="M {par ? rx(par.d) + 10 : RX0} {par ? ry(rowOf[par.id]) + NH : 10} V {ry(i) + NH / 2} H {rx(n.d)}" class:gone={n.st === 'evict'} />
+      {/each}
+      {#each rows as n, i (n.id)}
+        <g class="node {n.st}" style="transform: translate({rx(n.d)}px, {ry(i)}px)">
+          <rect width={WN - rx(n.d) - 2} height={NH} rx="4" />
+          {#if n.st === 'hit'}<rect width={WN - rx(n.d) - 2} height={NH} rx="4" class="hatch hatch-n" />{/if}
+          {@render nodeText(n, WN - rx(n.d) - 2)}
+        </g>
+      {/each}
+      {@render hatchDef('rx-hatch-n')}
     </svg>
     <div class="legend" aria-hidden="true">
       <span><i class="sw sw-hit"></i>这次命中（直接用缓存）</span>
@@ -156,6 +192,7 @@
   .part.hit { background: repeating-linear-gradient(45deg, color-mix(in srgb, var(--fig-ink) 22%, var(--surface)) 0 1.5px, var(--surface) 1.5px 5px); border-color: var(--fig-soft); }
 
   .tree { width: 100%; height: auto; display: block; }
+  .tree-narrow { display: none; }
   .root { fill: var(--fig-ink); }
   .edge { fill: none; stroke: var(--fig-line); stroke-width: 1.25; transition: opacity var(--dur-2) var(--ease-out); }
   .edge.gone { opacity: 0.35; stroke-dasharray: 3 2; }
@@ -164,11 +201,13 @@
   .node.new rect { stroke: var(--fig-ink); stroke-width: 1.75; }
   .node.hit rect { stroke: var(--fig-ink); stroke-width: 1.25; }
   .node .hatch { fill: url(#rx-hatch); stroke: none; }
+  .node .hatch-n { fill: url(#rx-hatch-n); }
   :global(.rx .hatch-line) { stroke: color-mix(in srgb, var(--fig-ink) 25%, var(--surface)); stroke-width: 2; }
   .node.evict rect { stroke-dasharray: 3 2; }
   .node.evict text { opacity: 0.45; }
-  .lab { font-size: 10.5px; fill: var(--ink); }
-  .len { font-size: 9px; fill: var(--soft); font-variant-numeric: tabular-nums; }
+  /* Drawing units: the sideways tree is shown at 0.8–1×, so 12.5 and 11.5 units stay at least about 10 and 9.5 px */
+  .lab { font-size: 12.5px; fill: var(--ink); }
+  .len { font-size: 11.5px; fill: var(--soft); font-variant-numeric: tabular-nums; }
   .x { stroke: var(--c-bad); stroke-width: 1.5; fill: none; }
 
   .legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 1.1rem; margin-top: 0.4rem; font-size: 0.74rem; color: var(--soft); }
@@ -185,6 +224,11 @@
   .k2 { font-size: 0.72rem; color: var(--soft); margin-top: 0.1rem; }
   .state { grid-column: 1 / -1; min-height: calc(1.7em * 3); margin: 0; font-family: var(--font-serif); font-size: 1rem; line-height: 1.7; color: var(--text); }
   /* Narrow figures: the label goes above the bar. */
+  /* Below 36rem the sideways tree would be shown under 0.8×; phones get the outline instead, capped at 18rem (about 1×) */
+  @container (max-width: 36rem) {
+    .tree-wide { display: none; }
+    .tree-narrow { display: block; max-width: 18rem; margin-inline: auto; }
+  }
   @container (max-width: 34rem) {
     .req { grid-template-columns: minmax(0, 1fr); gap: 0.3rem; }
   }

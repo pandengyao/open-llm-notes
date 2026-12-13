@@ -55,12 +55,49 @@
   let stat = $derived(schedule(lens, 'static'));
   let cont = $derived(schedule(lens, 'cont'));
 
-  const X0 = 64, CW = 34, Y0 = 28, RH = 30, PITCH = 34;
-  const cx = (k: number) => X0 + k * CW;
-  const cy = (s: number) => Y0 + s * PITCH;
-  const W = X0 + COLS * CW + 8, H = Y0 + B * PITCH + 26;
+  // Two drawings. Wide: 616 units, shown at about 1×. Narrow, for phones: 300 units (shown at about 0.88×), narrower
+  // cells, step numbers on odd steps only, and the caption on two lines; in the wide drawing the labels shrank to
+  // about 5 px there.
+  type Geo = { cls: string; narrow: boolean; X0: number; CW: number; Y0: number; RH: number; PITCH: number; W: number; H: number };
+  const geo = (cls: string, narrow: boolean, X0: number, CW: number, Y0: number, RH: number, PITCH: number, foot: number): Geo =>
+    ({ cls, narrow, X0, CW, Y0, RH, PITCH, W: X0 + COLS * CW + 8, H: Y0 + B * PITCH + foot });
+  const WIDE = geo('wide', false, 64, 34, 28, 30, 34, 26);
+  const NARROW = geo('narrow', true, 44, 15.5, 26, 24, 28, 42);
+  const cx = (g: Geo, k: number) => g.X0 + k * g.CW;
+  const cy = (g: Geo, s: number) => g.Y0 + s * g.PITCH;
   const f1 = (x: number) => x.toFixed(1);
 </script>
+
+{#snippet grid(g: Geo)}
+  <svg viewBox="0 0 {g.W} {g.H}" class="grid {g.cls}" role="img" aria-label="{mode === 'static' ? '静态批处理' : '连续批处理'}：4 个槽位共用 {cur.T} 步做完 8 个请求，其中 {cur.waitN} 个格子在有请求排队时空着">
+    {#each Array(COLS) as _, k}
+      {#if !g.narrow || k % 2 === 0}
+        <text x={cx(g, k) + (g.CW - 3) / 2} y="16" class="tick" class:off={k >= cur.T}>{k + 1}</text>
+      {/if}
+    {/each}
+    <text x="4" y="16" class="head">第几步</text>
+    {#each Array(B) as _, s}
+      <text x="4" y={cy(g, s) + g.RH / 2 + 4} class="head">槽 {s + 1}</text>
+      {#each Array(COLS) as __, k}
+        {@const c = cur.rows[s][k]}
+        {@const kd = k >= cur.T ? 'off' : cur.kind[s][k]}
+        <rect x={cx(g, k)} y={cy(g, s)} width={g.CW - 3} height={g.RH} rx="3" class="cell {kd}" class:a={c !== null && c % 2 === 0} class:b={c !== null && c % 2 === 1} />
+        {#if c !== null && cur.start[c] === k}
+          <text x={g.narrow ? cx(g, k) + (g.CW - 3) / 2 : cx(g, k) + 8} y={cy(g, s) + g.RH / 2 + 4} class="rid" class:mid={g.narrow}>{c + 1}</text>
+        {/if}
+      {/each}
+    {/each}
+    <g class="endmark" style="transform: translateX({cx(g, cur.T) - 2}px)">
+      <line x1="0" y1="20" x2="0" y2={cy(g, B - 1) + g.RH + 4} class="endline" />
+    </g>
+    {#if g.narrow}
+      <text x="4" y={g.H - 22} class="head">时间 →（每格一步，每步每个请求生成 1 个词）</text>
+      <text x="4" y={g.H - 6} class="head">竖线是最后一个请求做完的时刻</text>
+    {:else}
+      <text x={g.X0} y={g.H - 6} class="head">时间（每格一步，每步每个请求生成 1 个词）→ 竖线是最后一个请求做完的时刻</text>
+    {/if}
+  </svg>
+{/snippet}
 
 <figure class="figure batch">
   <div class="figure-body">
@@ -78,27 +115,8 @@
     </div>
     <p class="lens">8 个请求，各要生成：{#each lens as L, i}<span class="ln"><i>{i + 1}</i> 号 {L} 个词</span>{/each}</p>
 
-    <svg viewBox="0 0 {W} {H}" class="grid" role="img" aria-label="{mode === 'static' ? '静态批处理' : '连续批处理'}：4 个槽位共用 {cur.T} 步做完 8 个请求，其中 {cur.waitN} 个格子在有请求排队时空着">
-      {#each Array(COLS) as _, k}
-        <text x={cx(k) + CW / 2 - 1} y="16" class="tick" class:off={k >= cur.T}>{k + 1}</text>
-      {/each}
-      <text x="4" y="16" class="head">第几步</text>
-      {#each Array(B) as _, s}
-        <text x="4" y={cy(s) + 19} class="head">槽 {s + 1}</text>
-        {#each Array(COLS) as __, k}
-          {@const c = cur.rows[s][k]}
-          {@const kd = k >= cur.T ? 'off' : cur.kind[s][k]}
-          <rect x={cx(k)} y={cy(s)} width={CW - 3} height={RH} rx="3" class="cell {kd}" class:a={c !== null && c % 2 === 0} class:b={c !== null && c % 2 === 1} />
-          {#if c !== null && cur.start[c] === k}
-            <text x={cx(k) + 8} y={cy(s) + 19} class="rid">{c + 1}</text>
-          {/if}
-        {/each}
-      {/each}
-      <g class="endmark" style="transform: translateX({cx(cur.T) - 2}px)">
-        <line x1="0" y1="20" x2="0" y2={cy(B - 1) + RH + 4} class="endline" />
-      </g>
-      <text x={X0} y={H - 6} class="head">时间（每格一步，每步每个请求生成 1 个词）→ 竖线是最后一个请求做完的时刻</text>
-    </svg>
+    {@render grid(WIDE)}
+    {@render grid(NARROW)}
 
     <ul class="legend" aria-hidden="true">
       <li><span class="sw sw-run"></span>实心：这个槽这一步在生成（格子里的数字是请求号）</li>
@@ -142,7 +160,10 @@
   .controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.6rem 1.5rem; }
   .modes { display: flex; gap: 0.35rem; }
   .sets { display: flex; align-items: center; gap: 0.35rem; padding-left: 1.25rem; border-left: 1px solid var(--line); }
-  .sets .lab { font-size: 0.8rem; color: var(--soft); margin-right: 0.2rem; }
+  .sets .lab { font-size: 0.8rem; color: var(--soft); margin-right: 0.2rem; white-space: nowrap; }
+  @container (max-width: 34rem) {
+    .sets { flex-wrap: wrap; justify-content: center; border-left: 0; padding-left: 0; }
+  }
   .tab { font: inherit; font-size: 0.8rem; min-height: 32px; padding: 0 0.6rem; border: 1px solid var(--line); border-radius: 8px; background: none; color: var(--text); cursor: pointer; white-space: nowrap; transition: background-color var(--dur-2) var(--ease-out), color var(--dur-2) var(--ease-out); }
   .tab:hover { color: var(--ink); background: var(--wash); }
   .tab[aria-checked='true'] { color: var(--ink); background: var(--wash); box-shadow: inset 0 0 0 1px var(--line); }
@@ -151,6 +172,13 @@
   .lens i { font-style: normal; color: var(--ink); }
 
   .grid { display: block; width: 100%; max-width: 44rem; margin: 0.6rem auto 0; height: auto; overflow: visible; }
+  .grid.narrow { display: none; }
+  @container (max-width: 40rem) {
+    .grid.wide { display: none; }
+    .grid.narrow { display: block; max-width: 19rem; }
+    .narrow .head, .narrow .tick { font-size: 12px; }
+  }
+  .rid.mid { text-anchor: middle; }
   .head { font-family: var(--font-ui); font-size: 11.5px; fill: var(--fig-text); }
   .tick { font-family: var(--font-ui); font-size: 11px; fill: var(--fig-text); text-anchor: middle; transition: opacity var(--dur-2) var(--ease-out); }
   .tick.off { opacity: 0.25; }

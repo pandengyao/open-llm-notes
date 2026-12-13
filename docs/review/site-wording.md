@@ -52,6 +52,8 @@ The sentence-by-sentence read the user then asked for (“逐篇通读”) is it
 
 RadixSchedule's text changed (one sentence, then 是编的 → 是示意值 in the full read), and the full read changed text in 15 more figures: ChunkBudget, CsaCost, DsaPick, EngramHash, GqaMerge, HcGain, HiCacheBreakEven, MlaCost, MoeRoutingBias, PagedAlloc, PdSplit, SamplingLoop, SoftmaxScaling, SpecAccept, SpecGamma. Under “Internationalization and figures” a modified figure should move its text into locale resources; as with the earlier CSS-only fixes, that migration was not done in this wording-only change.
 
+The SVG-text fixes of 2026-12-13 (`review/widget-phone-audit.md`, group D) changed the drawings of 28 more figures, and some of them got new Chinese strings that exist only in the narrow drawing (listed there). Their text is still hard-coded too; the migration remains open for all of them.
+
 ## 4. Full read of every article (“逐篇通读”) — Resolved, released
 
 **Asked (user, 2026-12-13):** “逐篇通读” — read all 41 Chinese articles sentence by sentence, then the text in the figures, and fix whatever still reads as translated, colloquial or non-standard.
@@ -70,7 +72,7 @@ RadixSchedule's text changed (one sentence, then 是编的 → 是示意值 in t
 | Page titles | embedding 一张表里的数为什么会有意思 → Embedding：一张可学习的查找表; hyper-connections 残差流加宽：几条主干怎么混 → 残差流加宽：多条流的混合与约束; paged-attention PagedAttention：KV cache 的显存怎么分 → PagedAttention：KV cache 的分页管理; hicache HiCache：显存放不下的前缀缓存，挪到内存和存储里 → HiCache：前缀缓存的分层存储; flash-attention FlashAttention 省的是哪一笔 → FlashAttention：分块计算的精确注意力; yarn 读 128K 时改了 RoPE 的什么 → YaRN：把 RoPE 从 4K 扩展到 128K. Titles phrased as natural questions were kept (为什么要除以 √d, 图片怎么变成 token…); `swa` keeps the short title “SWA” like “KV cache” and “PD 分离”. |
 | Questions | Six page questions changed (swiglu, moe-routing, mtp, hyper-connections, expert-parallel, gptq); `scripts/check-content.mjs` requires the frontmatter question and `src/data/parts.ts` to match, so both were edited. |
 
-The most edits went to sparse-compressed (32; 挑 / 不挑 / 压 / 减法 shorthand: the table now reads 是否选择、是否压缩, 不挑时 → 不做选择时), flash-attention (17), kv-sharing (17) and linear-attention (17).
+The most edits went to sparse-compressed (32; 挑 / 不挑 / 压 / 减法 shorthand: the table now reads 是否选择、是否压缩, 不挑时 → 不做选择时; the same phrase was still in the DsaPick figure in four places, two labels and two readout sentences, and was changed there with the SVG-text fixes, released 2026-12-13), flash-attention (17), kv-sharing (17) and linear-attention (17).
 
 **Checked.** Type check 0 errors; tests 10/10 and content checks pass (41 articles, questions match `parts.ts`); 92 pages built; `check-pages` 0 broken references; all 605 Chinese fragment links in the build resolve. At 375 px on the real pages: the five new titles break into two lines at the colon (the first tries for flash-attention and paged-attention split “IO / 感知” and “KV / cache”, so those two were rewritten; plain-text tests in the page did not predict this, because the site's Chinese–Latin spacing changes the break points); GqaMerge's axis label 均匀随机猜测 15 万 stays inside the figure; SamplingLoop's legend and readout wrap cleanly. Viewport reset to desktop.
 

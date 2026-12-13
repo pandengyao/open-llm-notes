@@ -17,10 +17,44 @@
   const pct = (x: number) => `${Math.round(x * 100)}`;
 
   // Layout: two rows of bar charts, y-axis 0 to 200%, a dashed line at 100% (as bad as reading back nothing at all)
-  const X0 = 166, X1 = 576, H = 76, TOP = [30, 146];
-  const Y = (row: number, e: number) => TOP[row] + H - (Math.min(e, 2) / 2) * H;
-  let bw = $derived((X1 - X0) / sum.length);
+  // Two drawings. Wide: row names in a left column (600 units, shown at 1–1.1×). Narrow, for phones: each row's name
+  // goes on a line above its chart and the bottom caption gets its own line (300 units, shown at about 0.88×); in the
+  // wide drawing the labels shrank to about 5 px there.
+  type Geo = { cls: string; VW: number; VH: number; X0: number; X1: number; H: number; TOP: number[]; stacked: boolean; endY: number; midY: number };
+  const WIDE: Geo = { cls: 'wide', VW: 600, VH: 252, X0: 166, X1: 576, H: 76, TOP: [30, 146], stacked: false, endY: 240, midY: 240 };
+  const NARROW: Geo = { cls: 'narrow', VW: 300, VH: 252, X0: 40, X1: 294, H: 68, TOP: [26, 138], stacked: true, endY: 224, midY: 244 };
+  const Y = (g: Geo, row: number, e: number) => g.TOP[row] + g.H - (Math.min(e, 2) / 2) * g.H;
 </script>
+
+{#snippet pic(g: Geo)}
+  {@const bw = (g.X1 - g.X0) / sum.length}
+  <svg viewBox="0 0 {g.VW} {g.VH}" class="pic {g.cls}" role="img" aria-label="写入 {n} 对以后，直接累加平均差 {pct(mean(sum))}%，delta 规则平均差 {pct(mean(delta))}%，最近写入的八分之一平均差 {pct(recent)}%">
+    {#each ['直接累加', 'delta 规则'] as label, row}
+      {@const top = g.TOP[row]}
+      {@const rule = row === 0 ? 'S ← S + v kᵀ' : 'S ← S + (v − S k) kᵀ'}
+      {#if g.stacked}
+        <text x={g.X0} y={top - 12} class="rlab">{label}<tspan class="rsub" dx="10">{rule}</tspan></text>
+      {:else}
+        <text x="8" y={top + 30} class="rlab">{label}</text>
+        <text x="8" y={top + 47} class="rsub">{rule}</text>
+      {/if}
+      <line x1={g.X0} y1={top + g.H} x2={g.X1} y2={top + g.H} class="axis" />
+      <line x1={g.X0} y1={Y(g, row, 1)} x2={g.X1} y2={Y(g, row, 1)} class="ref" />
+      <text x={g.X0 - 6} y={Y(g, row, 1) + 4} class="tick">100%</text>
+      <text x={g.X0 - 6} y={top + g.H + 4} class="tick">0</text>
+      {#key n}
+        <g in:appear={{ d: 2 }}>
+          {#each row === 0 ? sum : delta as e, i}
+            <rect x={g.X0 + i * bw + bw * 0.14} y={Y(g, row, e)} width={bw * 0.72} height={Math.max(0.6, top + g.H - Y(g, row, e))} rx="1.5" class="bar" class:bad={e > 1.1} />
+          {/each}
+        </g>
+      {/key}
+    {/each}
+    <text x={g.X0} y={g.endY} class="tick start">← 最早写入的</text>
+    <text x={g.X1} y={g.endY} class="tick end">最近写入的 →</text>
+    <text x={(g.X0 + g.X1) / 2} y={g.midY} class="tick mid">每根柱子 = 一段写入的平均读回误差</text>
+  </svg>
+{/snippet}
 
 <figure class="figure dc">
   <div class="figure-body">
@@ -31,26 +65,8 @@
       {/each}
     </div>
 
-    <svg viewBox="0 0 600 252" class="pic" role="img" aria-label="写入 {n} 对以后，直接累加平均差 {pct(mean(sum))}%，delta 规则平均差 {pct(mean(delta))}%，最近写入的八分之一平均差 {pct(recent)}%">
-      {#each ['直接累加', 'delta 规则'] as label, row}
-        <text x="8" y={TOP[row] + 30} class="rlab">{label}</text>
-        <text x="8" y={TOP[row] + 47} class="rsub">{row === 0 ? 'S ← S + v kᵀ' : 'S ← S + (v − S k) kᵀ'}</text>
-        <line x1={X0} y1={TOP[row] + H} x2={X1} y2={TOP[row] + H} class="axis" />
-        <line x1={X0} y1={Y(row, 1)} x2={X1} y2={Y(row, 1)} class="ref" />
-        <text x={X0 - 6} y={Y(row, 1) + 4} class="tick">100%</text>
-        <text x={X0 - 6} y={TOP[row] + H + 4} class="tick">0</text>
-        {#key n}
-          <g in:appear={{ d: 2 }}>
-            {#each row === 0 ? sum : delta as e, i}
-              <rect x={X0 + i * bw + bw * 0.14} y={Y(row, e)} width={bw * 0.72} height={Math.max(0.6, TOP[row] + H - Y(row, e))} rx="1.5" class="bar" class:bad={e > 1.1} />
-            {/each}
-          </g>
-        {/key}
-      {/each}
-      <text x={X0} y="240" class="tick start">← 最早写入的</text>
-      <text x={X1} y="240" class="tick end">最近写入的 →</text>
-      <text x={(X0 + X1) / 2} y="240" class="tick mid">每根柱子 = 一段写入的平均读回误差</text>
-    </svg>
+    {@render pic(WIDE)}
+    {@render pic(NARROW)}
 
     <div class="readout">
       <div class="stat">
@@ -90,6 +106,12 @@
   .pick { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.4rem; }
   .pick .lab { font-size: 0.86rem; color: var(--soft); margin-right: 0.4rem; }
   .pic { display: block; width: 100%; max-width: 44rem; margin: 1rem auto 0; height: auto; }
+  .pic.narrow { display: none; }
+  @container (max-width: 40rem) {
+    .pic.wide { display: none; }
+    .pic.narrow { display: block; max-width: 19rem; }
+    .narrow .tick, .narrow .rsub { font-size: 12px; }
+  }
   .rlab { font-family: var(--font-ui); font-size: 13px; font-weight: 650; fill: var(--ink); }
   .rsub { font-family: var(--font-ui); font-size: 10.5px; fill: var(--fig-text); }
   .axis { stroke: var(--fig-line); stroke-width: 1; }

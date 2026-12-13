@@ -44,11 +44,16 @@
   let temp = $derived(method === 'yarn' ? (0.1 * Math.log(s) + 1) ** 2 : 1);
 
   // Figure: log scale from 0.01 to 100,000 rotations
-  const W = 620, H = 250, X0 = 52, X1 = 600, Y0 = 18, Y1 = 200;
+  // Two drawings. Wide: 620 units, shown at about 1×. Narrow, for phones: 300 units (shown at about 0.88×); the
+  // YaRN band names move above the plot on two lines and the legend gets two rows. In the wide drawing the labels
+  // shrank to about 4.5 px there.
+  type Geo = { cls: string; narrow: boolean; W: number; H: number; X0: number; X1: number; Y0: number; Y1: number };
+  const WIDE: Geo = { cls: 'wide', narrow: false, W: 620, H: 250, X0: 52, X1: 600, Y0: 18, Y1: 200 };
+  const NARROW: Geo = { cls: 'narrow', narrow: true, W: 300, H: 292, X0: 40, X1: 294, Y0: 58, Y1: 230 };
   const LO = -2, HI = 5;
-  const ly = (v: number) => Y1 - ((Math.log10(Math.max(v, 10 ** LO)) - LO) / (HI - LO)) * (Y1 - Y0);
-  const bw = (X1 - X0) / N;
-  const bx = (i: number) => X0 + i * bw;
+  const ly = (g: Geo, v: number) => g.Y1 - ((Math.log10(Math.max(v, 10 ** LO)) - LO) / (HI - LO)) * (g.Y1 - g.Y0);
+  const bw = (g: Geo) => (g.X1 - g.X0) / N;
+  const bx = (g: Geo, i: number) => g.X0 + i * bw(g);
   const gridV = [0.01, 0.1, 1, 10, 100, 1000, 1e4, 1e5];
   const gl = (v: number) => (v >= 1e4 ? `${v / 1e4} 万` : v < 1 ? String(v) : String(v));
   // YaRN's three frequency-band boundaries: r = 32 and r = 1
@@ -57,6 +62,51 @@
   const fmt = (x: number) => (x >= 0.995 ? '1' : x >= 0.1 ? x.toFixed(2) : x.toFixed(3));
   const sk = (n: number) => (n * L >= 1024 * 1024 ? `${(n * L) / (1024 * 1024)}M` : `${(n * L) / 1024}K`);
 </script>
+
+{#snippet chart(g: Geo)}
+  {@const { X0, X1, Y0, Y1 } = g}
+  <svg viewBox="0 0 {g.W} {g.H}" class="chart {g.cls}" role="img" aria-label="32 对维度在 {sk(s)} 长度里转了几圈；训练里没转满一圈的 9 对中，{nOod} 对超出了训练时的角度范围">
+    {#each gridV as gv}
+      <line x1={X0} x2={X1} y1={ly(g, gv)} y2={ly(g, gv)} class="grid" class:one={gv === 1} />
+      <text x={X0 - 6} y={ly(g, gv) + 3.5} class="gt">{gl(gv)}</text>
+    {/each}
+    {#if g.narrow}
+      <text x="4" y="12" class="gt" style="text-anchor: start">圈数（对数刻度）</text>
+    {:else}
+      <text x={X0 + 4} y={Y0 - 6} class="gt" style="text-anchor: start">圈数（对数刻度）</text>
+    {/if}
+    <!-- YaRN's three frequency bands: shown only when YaRN is selected; otherwise they keep their space but are transparent -->
+    <g class="bands" class:on={method === 'yarn'}>
+      <line x1={bx(g, cut32)} x2={bx(g, cut32)} y1={g.narrow ? 20 : Y0} y2={Y1} class="cut" />
+      <line x1={bx(g, cut1)} x2={bx(g, cut1)} y1={g.narrow ? 20 : Y0} y2={Y1} class="cut" />
+      {#if g.narrow}
+        <!-- Above the plot, each name sits inside its band (the first one reaches left over the y labels) -->
+        <text x={bx(g, cut32) - 4} y="32" class="bt end">训练里转 32 圈以上</text>
+        <text x={bx(g, cut32) - 4} y="47" class="bt end">不动</text>
+        <text x={(bx(g, cut32) + bx(g, cut1)) / 2} y="32" class="bt">过渡</text>
+        <text x={X1} y="32" class="bt end">不满 1 圈</text>
+        <text x={X1} y="47" class="bt end">放慢 s 倍</text>
+      {:else}
+        <text x={(X0 + bx(g, cut32)) / 2} y={Y0 + 10} class="bt">训练里转 32 圈以上：不动</text>
+        <text x={(bx(g, cut32) + bx(g, cut1)) / 2} y={Y0 + 10} class="bt">过渡</text>
+        <text x={(bx(g, cut1) + X1) / 2} y={Y0 + 10} class="bt">不满 1 圈：放慢 s 倍</text>
+      {/if}
+    </g>
+    {#each idx as i}
+      <rect x={bx(g, i) + (g.narrow ? 1.2 : 2)} width={bw(g) - (g.narrow ? 2.4 : 4)} y={ly(g, turns[i])} height={Math.max(Y1 - ly(g, turns[i]), 0)} class="bar" class:bad={ood[i]} rx="1.5" />
+      <line x1={bx(g, i) + 1} x2={bx(g, i) + bw(g) - 1} y1={ly(g, r[i])} y2={ly(g, r[i])} class="train" />
+    {/each}
+    <text x={X0} y={Y1 + 18} class="ax">第 0 对（转得最快）</text>
+    <text x={X1} y={Y1 + 18} class="ax end">第 31 对（转得最慢）</text>
+    {#if g.narrow}
+      <line x1={X0} x2={X0 + 20} y1={Y1 + 36} y2={Y1 + 36} class="train" /><text x={X0 + 26} y={Y1 + 40} class="ax">训练长度 4K 里转的圈数</text>
+      <rect x={X0 + 4} y={Y1 + 48} width="12" height="12" class="bar" rx="1.5" /><text x={X0 + 26} y={Y1 + 58} class="ax">{sk(s)} 里转的圈数</text>
+    {:else}
+      <line x1={X0 + 150} x2={X0 + 170} y1={Y1 + 36} y2={Y1 + 36} class="train" /><text x={X0 + 176} y={Y1 + 40} class="ax">训练长度 4K 里转的圈数</text>
+      <rect x={X0 + 330} y={Y1 + 30} width="12" height="12" class="bar" rx="1.5" /><text x={X0 + 348} y={Y1 + 40} class="ax">{sk(s)} 里转的圈数</text>
+    {/if}
+  </svg>
+{/snippet}
 
 <figure class="figure yarn" class:dragging>
   <div class="figure-body">
@@ -73,29 +123,8 @@
       <output class="num">{sk(s)}</output>
     </div>
 
-    <svg viewBox="0 0 {W} {H}" role="img" aria-label="32 对维度在 {sk(s)} 长度里转了几圈；训练里没转满一圈的 9 对中，{nOod} 对超出了训练时的角度范围">
-      {#each gridV as g}
-        <line x1={X0} x2={X1} y1={ly(g)} y2={ly(g)} class="grid" class:one={g === 1} />
-        <text x={X0 - 6} y={ly(g) + 3.5} class="gt">{gl(g)}</text>
-      {/each}
-      <text x={X0 + 4} y={Y0 - 6} class="gt" style="text-anchor: start">圈数（对数刻度）</text>
-      <!-- YaRN's three frequency bands: shown only when YaRN is selected; otherwise they keep their space but are transparent -->
-      <g class="bands" class:on={method === 'yarn'}>
-        <line x1={bx(cut32)} x2={bx(cut32)} y1={Y0} y2={Y1} class="cut" />
-        <line x1={bx(cut1)} x2={bx(cut1)} y1={Y0} y2={Y1} class="cut" />
-        <text x={(X0 + bx(cut32)) / 2} y={Y0 + 10} class="bt">训练里转 32 圈以上：不动</text>
-        <text x={(bx(cut32) + bx(cut1)) / 2} y={Y0 + 10} class="bt">过渡</text>
-        <text x={(bx(cut1) + X1) / 2} y={Y0 + 10} class="bt">不满 1 圈：放慢 s 倍</text>
-      </g>
-      {#each idx as i}
-        <rect x={bx(i) + 2} width={bw - 4} y={ly(turns[i])} height={Math.max(Y1 - ly(turns[i]), 0)} class="bar" class:bad={ood[i]} rx="1.5" />
-        <line x1={bx(i) + 1} x2={bx(i) + bw - 1} y1={ly(r[i])} y2={ly(r[i])} class="train" />
-      {/each}
-      <text x={X0} y={Y1 + 18} class="ax">第 0 对（转得最快）</text>
-      <text x={X1} y={Y1 + 18} class="ax end">第 31 对（转得最慢）</text>
-      <line x1={X0 + 150} x2={X0 + 170} y1={Y1 + 36} y2={Y1 + 36} class="train" /><text x={X0 + 176} y={Y1 + 40} class="ax">训练长度 4K 里转的圈数</text>
-      <rect x={X0 + 330} y={Y1 + 30} width="12" height="12" class="bar" rx="1.5" /><text x={X0 + 348} y={Y1 + 40} class="ax">{sk(s)} 里转的圈数</text>
-    </svg>
+    {@render chart(WIDE)}
+    {@render chart(NARROW)}
 
     <div class="readout">
       <div class="stat">
@@ -146,6 +175,12 @@
   .ticks span { position: absolute; transform: translateX(-50%); font-size: 0.7rem; color: var(--soft); font-variant-numeric: tabular-nums; }
   .ticks span.on { color: var(--ink); }
   svg { display: block; width: 100%; max-width: 46rem; margin: 0.4rem auto 0; overflow: visible; }
+  .chart.narrow { display: none; }
+  @container (max-width: 40rem) {
+    .chart.wide { display: none; }
+    .chart.narrow { display: block; max-width: 19rem; }
+    .narrow .gt, .narrow .ax, .narrow .bt { font-size: 12px; }
+  }
   .grid { stroke: var(--fig-fill); stroke-width: 1; }
   .grid.one { stroke: var(--fig-line); }
   .gt { font-size: 10.5px; fill: var(--fig-text); text-anchor: end; font-variant-numeric: tabular-nums; }
@@ -159,6 +194,7 @@
   .bands.on { opacity: 1; }
   .cut { stroke: var(--fig-soft); stroke-dasharray: 3 3; }
   .bt { font-size: 10.5px; fill: var(--fig-text); text-anchor: middle; }
+  .bt.end { text-anchor: end; }
 
   .readout { max-width: 46rem; margin: 1rem auto 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 1.8rem; row-gap: 0.5rem; }
   .stat { display: flex; flex-direction: column; }

@@ -109,7 +109,7 @@
         <span class="k">几乎闲着的专家</span>
         <span class="k2">分到的不到全部选择的 2%</span>
       </div>
-      <div class="stat">
+      <div class="stat trend">
         <svg viewBox="-2 -4 {W + 4} {H + 18}" class="spark" aria-hidden="true">
           <line x1="0" x2={W} y1={H - H / MAXR} y2={H - H / MAXR} class="one" />
           <path d={line} class="trace" />
@@ -171,7 +171,8 @@
   .spark { width: 100%; height: auto; max-height: 4.6rem; display: block; }
   .spark .trace { fill: none; stroke: var(--fig-ink); stroke-width: 1.5; }
   .spark .one { stroke: var(--fig-soft); stroke-dasharray: 3 3; stroke-width: 1; }
-  .spark .ax { font-size: 10px; fill: var(--fig-text); }
+  /* Drawing units: in the three-column readout the sparkline is shown at 0.7–0.8×, so 14 units render at 10–11 px */
+  .spark .ax { font-size: 14px; fill: var(--fig-text); }
   .spark .end { text-anchor: end; }
   .state { grid-column: 1 / -1; min-height: calc(1.7em * 3); margin: 0.2rem 0 0; font-family: var(--font-serif); font-size: 1rem; line-height: 1.7; color: var(--text); }
   @container (max-width: 34rem) {
@@ -180,5 +181,10 @@
     .names span { text-align: center; white-space: normal; font-size: 0.69rem; }
     .names small { font-size: 0.62rem; }
     .pct { font-size: 0.65rem; }
+    /* A third of the width left the sparkline about 80 px wide (its labels about 3 px); it takes a row of its own */
+    .readout { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .trend { grid-column: 1 / -1; }
+    .spark { max-width: 18rem; }
+    .spark .ax { font-size: 11px; }
   }
 </style>

@@ -41,18 +41,72 @@
   let exRemote = $derived(hitGpus.size);
 
   // canvas: 16 × 16 expert cells
-  const CP = 16, CS = 13, GX = 190, GY = 8;
-  const ex = (e: number) => GX + (e % CP) * CP;
-  const ey = (e: number) => GY + Math.floor(e / CP) * CP;
+  // Two drawings. Wide: notes left and right of the grid (640 units, shown at about 1×). Narrow, for phones: the grid
+  // alone across the width with the notes above and below it (264 units, shown at about 1×); in the wide drawing the
+  // notes shrank to about 5 px there. Positions below are relative to the grid's top-left corner (GX, GY).
+  const CP = 16;
+  type Geo = { cls: string; narrow: boolean; VW: number; VH: number; GX: number; GY: number };
+  const WIDE: Geo = { cls: 'wide', narrow: false, VW: 640, VH: 8 + CP * CP + 4, GX: 190, GY: 8 };
+  const NARROW: Geo = { cls: 'narrow', narrow: true, VW: 264, VH: 384, GX: 4, GY: 40 };
+  const ex = (e: number) => (e % CP) * CP;
+  const ey = (e: number) => Math.floor(e / CP) * CP;
   let blocks = $derived(Array.from({ length: G }, (_, g) => {
     const m = cur.m, s = g * m;
-    if (m >= CP) return { g, x: GX, y: GY + (s / CP) * CP, w: CP * CP, h: (m / CP) * CP };
-    return { g, x: GX + (s % CP) * CP, y: GY + Math.floor(s / CP) * CP, w: m * CP, h: CP };
+    if (m >= CP) return { g, x: 0, y: (s / CP) * CP, w: CP * CP, h: (m / CP) * CP };
+    return { g, x: (s % CP) * CP, y: Math.floor(s / CP) * CP, w: m * CP, h: CP };
   }));
   const f1 = (x: number) => x.toFixed(1);
   const f2 = (x: number) => x.toFixed(2);
   let tooBig = $derived(cur.gb > 80);
 </script>
+
+{#snippet grid(g: Geo)}
+  <svg viewBox="0 0 {g.VW} {g.VH}" class="grid {g.cls}" role="img" aria-label="256 个路由专家平均放在 {G} 张卡上，每卡 {cur.m} 个。例子 token 选中的 8 个专家落在 {exRemote} 张卡上">
+    {#if g.narrow}
+      <text x={g.GX} y="14" class="head">256 个路由专家，每格 1 个</text>
+      <text x={g.GX} y="30" class="head">按索引从左到右、从上到下</text>
+    {:else}
+      <text x="4" y="22" class="head">256 个路由专家</text>
+      <text x="4" y="38" class="head">每格 1 个，按索引</text>
+      <text x="4" y="54" class="head">从左到右、从上到下</text>
+    {/if}
+    <!-- expert cells -->
+    {#each Array(E) as _, e}
+      <rect x={g.GX + ex(e) + 1.5} y={g.GY + ey(e) + 1.5} width={CP - 3} height={CP - 3} rx="2" class="exp" class:sel={chosen.includes(e)} />
+    {/each}
+    <!-- Each GPU's range: when the GPU count changes, the whole group cross-fades -->
+    {#key G}
+      <g in:appear={{ d: 2 }}>
+        {#each blocks as b}
+          <rect x={g.GX + b.x + 0.75} y={g.GY + b.y + 0.75} width={b.w - 1.5} height={b.h - 1.5} rx="3" class="gpu" class:hit={hitGpus.has(b.g)} />
+        {/each}
+      </g>
+    {/key}
+    {#if g.narrow}
+      {@const ly = g.GY + CP * CP}
+      <g class="note">
+        <text x={g.GX} y={ly + 22} class="head ink">例子 token 选的 8 个专家，落在 {exRemote} 张卡上</text>
+        <rect x={g.GX} y={ly + 32} width="11" height="11" rx="2" class="exp sel" />
+        <text x={g.GX + 18} y={ly + 42} class="head">被选中的专家</text>
+        <rect x={g.GX} y={ly + 52} width="11" height="11" rx="2" class="gpu hit" />
+        <text x={g.GX + 18} y={ly + 62} class="head">要收到这个 token 的卡</text>
+        <rect x={g.GX} y={ly + 72} width="11" height="11" rx="2" class="gpu" />
+        <text x={g.GX + 18} y={ly + 82} class="head">用不到的卡</text>
+      </g>
+    {:else}
+      <g class="note">
+        <text x="468" y="22" class="head ink">例子 token 选的 8 个专家</text>
+        <rect x="468" y="30" width="11" height="11" rx="2" class="exp sel" />
+        <text x="486" y="40" class="head">被选中的专家</text>
+        <rect x="468" y="50" width="11" height="11" rx="2" class="gpu hit" />
+        <text x="486" y="60" class="head">要收到这个 token 的卡</text>
+        <rect x="468" y="70" width="11" height="11" rx="2" class="gpu" />
+        <text x="486" y="80" class="head">用不到的卡</text>
+        <text x="468" y="106" class="head ink">这个例子落在 {exRemote} 张卡上</text>
+      </g>
+    {/if}
+  </svg>
+{/snippet}
 
 <figure class="figure ep" class:dragging>
   <div class="figure-body">
@@ -71,33 +125,8 @@
       </div>
     </div>
 
-    <svg viewBox="0 0 640 {GY + CP * CP + 4}" class="grid" role="img" aria-label="256 个路由专家平均放在 {G} 张卡上，每卡 {cur.m} 个。例子 token 选中的 8 个专家落在 {exRemote} 张卡上">
-      <text x="4" y="22" class="head">256 个路由专家</text>
-      <text x="4" y="38" class="head">每格 1 个，按索引</text>
-      <text x="4" y="54" class="head">从左到右、从上到下</text>
-      <!-- expert cells -->
-      {#each Array(E) as _, e}
-        <rect x={ex(e) + 1.5} y={ey(e) + 1.5} width={CP - 3} height={CP - 3} rx="2" class="exp" class:sel={chosen.includes(e)} />
-      {/each}
-      <!-- Each GPU's range: when the GPU count changes, the whole group cross-fades -->
-      {#key G}
-        <g in:appear={{ d: 2 }}>
-          {#each blocks as b}
-            <rect x={b.x + 0.75} y={b.y + 0.75} width={b.w - 1.5} height={b.h - 1.5} rx="3" class="gpu" class:hit={hitGpus.has(b.g)} />
-          {/each}
-        </g>
-      {/key}
-      <g class="note">
-        <text x="468" y="22" class="head ink">例子 token 选的 8 个专家</text>
-        <rect x="468" y="30" width="11" height="11" rx="2" class="exp sel" />
-        <text x="486" y="40" class="head">被选中的专家</text>
-        <rect x="468" y="50" width="11" height="11" rx="2" class="gpu hit" />
-        <text x="486" y="60" class="head">要收到这个 token 的卡</text>
-        <rect x="468" y="70" width="11" height="11" rx="2" class="gpu" />
-        <text x="486" y="80" class="head">用不到的卡</text>
-        <text x="468" y="106" class="head ink">这个例子落在 {exRemote} 张卡上</text>
-      </g>
-    </svg>
+    {@render grid(WIDE)}
+    {@render grid(NARROW)}
     <div class="swapbar"><button type="button" class="tab" onclick={() => token++}>换一个 token</button></div>
 
     <div class="readout">
@@ -150,6 +179,11 @@
   i { font-family: 'KaTeX_Math', serif; font-size: 1.08em; }
 
   .grid { display: block; width: 100%; max-width: 44rem; margin: 0.4rem auto 0; height: auto; overflow: visible; }
+  .grid.narrow { display: none; }
+  @container (max-width: 40rem) {
+    .grid.wide { display: none; }
+    .grid.narrow { display: block; max-width: 18rem; margin-top: 0.8rem; }
+  }
   .head { font-family: var(--font-ui); font-size: 11.5px; fill: var(--fig-text); }
   .head.ink { fill: var(--ink); }
   .exp { fill: var(--fig-fill); stroke: none; transition: fill var(--dur-2) var(--ease-out), fill-opacity var(--dur-2) var(--ease-out); }

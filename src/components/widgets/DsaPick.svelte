@@ -47,14 +47,17 @@
       <output class="num" for="dsa-k">{K}</output>
     </div>
 
-    <svg viewBox="0 0 {COLS * CX + 90} {ROWS * CY + 26}" class="map" role="img" aria-label="4096 个前文 token 里挑出分数最高的 {K} 个">
-      <text x="0" y="10" class="ax">最早</text>
-      <text x={COLS * CX + 4} y={ROWS * CY + 4} class="ax">当前词 →</text>
+    <!-- The two end labels are HTML so they keep their size when the map shrinks to a phone's width (in the drawing they were about 3 px there) -->
+    <div class="mapw">
+      <span class="end">最早</span>
+      <svg viewBox="0 0 {COLS * CX} {ROWS * CY}" class="map" role="img" aria-label="4096 个前文 token 里挑出分数最高的 {K} 个">
       {#each score as s, i}
-        <rect x={(i % COLS) * CX + 0.5} y={14 + Math.floor(i / COLS) * CY - 7 + 1} width={CX - 1} height={CY - 1.5}
+        <rect x={(i % COLS) * CX + 0.5} y={Math.floor(i / COLS) * CY + 0.75} width={CX - 1} height={CY - 1.5}
           class="c" class:on={rank[i] < K} style="--s: {Math.min(1, s / 4)}" />
       {/each}
-    </svg>
+      </svg>
+      <span class="end now">当前词 →</span>
+    </div>
     <ul class="legend" aria-hidden="true">
       <li><span class="sw on"></span>选中：做完整注意力</li>
       <li><span class="sw"></span>跳过：只被索引器打过分（颜色浓淡 = 分数高低）</li>
@@ -69,8 +72,8 @@
       </div>
       <div class="stat">
         <span class="v num" class:bad={cost > 1}>{Math.round(cost * 100)}<small>%</small></span>
-        <span class="k">这一步的注意力计算，占不挑时的</span>
-        <span class="k2">索引器给 4096 个都打分，约占不挑时的 6%，k 再小也省不掉</span>
+        <span class="k">这一步的注意力计算，占不做选择时的</span>
+        <span class="k2">索引器给 4096 个都打分，约占不做选择时的 6%，k 再小也省不掉</span>
       </div>
       <div class="stat">
         <span class="v num">4096</span>
@@ -81,9 +84,9 @@
         {#if K === N}
           k 等于前文长度：全部 token 都选中，主注意力一点没少，还多了一遍索引器打分，计算是不做选择时的 {Math.round(cost * 100)}%。前文比 k 短时，DSA 只有开销。
         {:else if K <= 512}
-          只挑 {K} 个：计算降到不挑时的 {Math.round(cost * 100)}%，其中索引器占 {Math.round(idxShare * 100)}%，这部分不随 k 下降。挑得太少，远处相关的 {spanTotal} 个 token 只挑中 {inSpans} 个，打分稍有误差就会漏掉要找的内容。
+          只挑 {K} 个：计算降到不做选择时的 {Math.round(cost * 100)}%，其中索引器占 {Math.round(idxShare * 100)}%，这部分不随 k 下降。挑得太少，远处相关的 {spanTotal} 个 token 只挑中 {inSpans} 个，打分稍有误差就会漏掉要找的内容。
         {:else}
-          挑 {K} 个：主注意力只算这 {K} 个，计算是不挑时的 {Math.round(cost * 100)}%。被跳过的 {N - K} 个 token 还在缓存里，下一个词可能就要挑它们。
+          挑 {K} 个：主注意力只算这 {K} 个，计算是不做选择时的 {Math.round(cost * 100)}%。被跳过的 {N - K} 个 token 还在缓存里，下一个词可能就要挑它们。
         {/if}
       </p>
     </div>
@@ -113,8 +116,10 @@
     .ticks .note { display: block; }
   }
 
-  .map { display: block; width: 100%; max-width: 44rem; margin: 1rem auto 0; height: auto; }
-  .ax { font-family: var(--font-ui); font-size: 9px; fill: var(--fig-text); }
+  .mapw { max-width: 40rem; margin: 1rem auto 0; }
+  .map { display: block; width: 100%; height: auto; margin: 0.25rem 0; }
+  .end { display: block; font-family: var(--font-ui); font-size: 0.72rem; line-height: 1.2; color: var(--fig-text); }
+  .end.now { text-align: right; }
   .c { fill: color-mix(in srgb, var(--fig-ink) calc(6% + var(--s) * 22%), var(--surface)); transition: fill var(--dur-2) var(--ease-out); }
   .c.on { fill: color-mix(in srgb, var(--fig-ink) calc(55% + var(--s) * 40%), var(--surface)); }
   .dsa.dragging .c { transition-duration: 0ms; }

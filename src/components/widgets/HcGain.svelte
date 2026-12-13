@@ -164,8 +164,9 @@
   .cv.light { fill: var(--surface); }
   .gl { stroke: var(--fig-line); stroke-width: 1; }
   .gl.one { stroke: var(--fig-soft); stroke-dasharray: 3 3; }
-  .yt { font-size: 10.5px; fill: var(--soft); text-anchor: end; }
-  .xt { font-size: 10.5px; fill: var(--soft); text-anchor: middle; }
+  /* The chart is drawn 350 wide and shown at about 0.7× beside the matrices, so its text is 14.5 units (about 10 px) */
+  .yt { font-size: 14.5px; fill: var(--soft); text-anchor: end; }
+  .xt { font-size: 14.5px; fill: var(--soft); text-anchor: middle; }
   .curve { fill: none; stroke: var(--fig-line); stroke-width: 1.3; transition: stroke var(--dur-2) var(--ease-out); }
   .curve.cur { stroke: var(--fig-ink); stroke-width: 2; }
   .curve.cur.bad { stroke: var(--c-bad); }
@@ -181,10 +182,16 @@
   .k2 { font-size: 0.72rem; color: var(--soft); margin-top: 0.1rem; }
   .state { grid-column: 1 / -1; min-height: calc(1.7em * 3); margin: 0.2rem 0 0; font-family: var(--font-serif); font-size: 1rem; line-height: 1.7; color: var(--text); }
   .state.bad { color: var(--c-bad-ink); }
-  @container (max-width: 34rem) {
+  /* Below 42rem the chart would get about 205 px beside the matrices, so it goes under them (shown at 0.75–0.82×) */
+  @container (max-width: 42rem) {
     .stage { grid-template-columns: minmax(0, 1fr); gap: 0.75rem; }
     .mats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; }
     .grid { width: min(100%, 9.2rem); }
-    .chart { width: min(100%, 22rem); margin-inline: auto; }
+    .chart { width: min(100%, 18rem); margin-inline: auto; }
+    .yt, .xt { font-size: 13.5px; }
+  }
+  /* Phones: the two matrices are shown at about 0.83×, so their values are 12 units (about 10 px) */
+  @container (max-width: 30rem) {
+    .cv { font-size: 12px; }
   }
 </style>

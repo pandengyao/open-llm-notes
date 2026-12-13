@@ -30,26 +30,58 @@
   let other = $derived(Array.from({ length: MAXS + 1 }, (_, s) => { const v = vecs(mode === 'rope' ? 'add' : 'rope', s, gap); return dot(v.q, v.k); }));
   let spread = $derived(Math.max(...curve) - Math.min(...curve));
 
-  // canvas
-  const CX = 130, CY = 120, R = 70;
+  // Two drawings. Wide: the q, k circle and the score curve side by side (560 units, shown at about 1.1×). Narrow,
+  // for phones: the curve goes under the circle (300 units, shown at about 0.88×); in the wide drawing the labels
+  // shrank to about 5 px there.
+  type Geo = { cls: string; VW: number; VH: number; CX: number; CY: number; R: number; capY: number; GX: number; GW: number; GY: number; GH: number; gcap: [number, number] };
+  const WIDE: Geo = { cls: 'wide', VW: 560, VH: 230, CX: 130, CY: 120, R: 70, capY: 222, GX: 300, GW: 230, GY: 40, GH: 150, gcap: [300, 24] };
+  const NARROW: Geo = { cls: 'narrow', VW: 300, VH: 352, CX: 150, CY: 86, R: 60, capY: 176, GX: 24, GW: 236, GY: 214, GH: 108, gcap: [24, 202] };
   const ang = (v: number[]) => Math.atan2(v[1], v[0]);
-  const tip = (v: number[]) => [CX + v[0] * R, CY - v[1] * R];
+  const tip = (g: Geo, v: number[]) => [g.CX + v[0] * g.R, g.CY - v[1] * g.R];
   let qa = $derived(ang(cur.q)), ka = $derived(ang(cur.k));
   // small arc between the two vectors, from k round to q
-  let arc = $derived.by(() => {
+  const arc = (g: Geo) => {
     let d = qa - ka; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI;
     const r = 26, a0 = ka, a1 = ka + d;
-    const p0 = [CX + Math.cos(a0) * r, CY - Math.sin(a0) * r], p1 = [CX + Math.cos(a1) * r, CY - Math.sin(a1) * r];
+    const p0 = [g.CX + Math.cos(a0) * r, g.CY - Math.sin(a0) * r], p1 = [g.CX + Math.cos(a1) * r, g.CY - Math.sin(a1) * r];
     return `M ${p0[0]} ${p0[1]} A ${r} ${r} 0 0 ${d > 0 ? 0 : 1} ${p1[0]} ${p1[1]}`;
-  });
-  // Right side: how the score changes as both are shifted later
-  const GX = 300, GW = 230, GY = 40, GH = 150;
+  };
+  // The score curve: how the score changes as both are shifted later
   const LO = -1.4, HI = 2.2;
-  const gy = (v: number) => GY + GH - ((v - LO) / (HI - LO)) * GH;
-  const gx = (s: number) => GX + (s / MAXS) * GW;
-  const line = (arr: number[]) => arr.map((v, s) => `${s ? 'L' : 'M'} ${gx(s)} ${gy(v)}`).join(' ');
+  const gy = (g: Geo, v: number) => g.GY + g.GH - ((v - LO) / (HI - LO)) * g.GH;
+  const gx = (g: Geo, s: number) => g.GX + (s / MAXS) * g.GW;
+  const line = (g: Geo, arr: number[]) => arr.map((v, s) => `${s ? 'L' : 'M'} ${gx(g, s)} ${gy(g, v)}`).join(' ');
   const f2 = (x: number) => (Math.abs(x) < 0.005 ? '0.00' : x.toFixed(2));
 </script>
+
+{#snippet pic(g: Geo)}
+  {@const { CX, CY, R } = g}
+  {@const tq = tip(g, cur.q)}
+  {@const tk = tip(g, cur.k)}
+  <svg viewBox="0 0 {g.VW} {g.VH}" class={g.cls} role="img" aria-label="q 在第 {cur.m} 个位置，k 在第 {cur.n} 个位置，内积 {f2(score)}">
+    <circle cx={CX} cy={CY} r={R} class="ring" />
+    <line x1={CX - R - 10} y1={CY} x2={CX + R + 10} y2={CY} class="axis" />
+    <line x1={CX} y1={CY - R - 10} x2={CX} y2={CY + R + 10} class="axis" />
+    <path d={arc(g)} class="arc" />
+    <line x1={CX} y1={CY} x2={tk[0]} y2={tk[1]} class="kv" />
+    <circle cx={tk[0]} cy={tk[1]} r="4" class="kd" />
+    <line x1={CX} y1={CY} x2={tq[0]} y2={tq[1]} class="qv" />
+    <circle cx={tq[0]} cy={tq[1]} r="4" class="qd" />
+    <text x={tq[0] + 8} y={tq[1] - 6} class="vq">q<tspan dy="4" class="sub">{cur.m}</tspan></text>
+    <text x={tk[0] + 8} y={tk[1] + 14} class="vk">k<tspan dy="4" class="sub">{cur.n}</tspan></text>
+    <text x={CX} y={g.capY} class="cap">一对维度上的 q、k（示意）</text>
+
+    <text x={g.gcap[0]} y={g.gcap[1]} class="cap left">内积随“整体往后挪”的变化</text>
+    <line x1={g.GX} y1={gy(g, 0)} x2={g.GX + g.GW} y2={gy(g, 0)} class="axis" />
+    <path d={line(g, other)} class="ghost" />
+    <path d={line(g, curve)} class="curve" class:bad={mode === 'add'} />
+    <circle cx={gx(g, shift)} cy={gy(g, score)} r="4.5" class="now" class:bad={mode === 'add'} />
+    <text x={g.GX} y={g.GY + g.GH + 20} class="tick">0</text>
+    <text x={g.GX + g.GW} y={g.GY + g.GH + 20} class="tick end">挪 {MAXS} 格</text>
+    <text x={g.GX + g.GW + 6} y={gy(g, curve[MAXS]) + 4} class="tag">{mode === 'rope' ? '旋转' : '相加'}</text>
+    <text x={g.GX + g.GW + 6} y={gy(g, other[MAXS]) + 4} class="tag soft">{mode === 'rope' ? '相加' : '旋转'}</text>
+  </svg>
+{/snippet}
 
 <figure class="figure rope" class:dragging>
   <div class="figure-body">
@@ -71,29 +103,8 @@
       <output class="num">{shift}</output>
     </div>
 
-    <svg viewBox="0 0 560 230" role="img" aria-label="q 在第 {cur.m} 个位置，k 在第 {cur.n} 个位置，内积 {f2(score)}">
-      <circle cx={CX} cy={CY} r={R} class="ring" />
-      <line x1={CX - R - 10} y1={CY} x2={CX + R + 10} y2={CY} class="axis" />
-      <line x1={CX} y1={CY - R - 10} x2={CX} y2={CY + R + 10} class="axis" />
-      <path d={arc} class="arc" />
-      <line x1={CX} y1={CY} x2={tip(cur.k)[0]} y2={tip(cur.k)[1]} class="kv" />
-      <circle cx={tip(cur.k)[0]} cy={tip(cur.k)[1]} r="4" class="kd" />
-      <line x1={CX} y1={CY} x2={tip(cur.q)[0]} y2={tip(cur.q)[1]} class="qv" />
-      <circle cx={tip(cur.q)[0]} cy={tip(cur.q)[1]} r="4" class="qd" />
-      <text x={tip(cur.q)[0] + 8} y={tip(cur.q)[1] - 6} class="vq">q<tspan dy="4" class="sub">{cur.m}</tspan></text>
-      <text x={tip(cur.k)[0] + 8} y={tip(cur.k)[1] + 14} class="vk">k<tspan dy="4" class="sub">{cur.n}</tspan></text>
-      <text x={CX} y={222} class="cap">一对维度上的 q、k（示意）</text>
-
-      <text x={GX} y={24} class="cap left">内积随“整体往后挪”的变化</text>
-      <line x1={GX} y1={gy(0)} x2={GX + GW} y2={gy(0)} class="axis" />
-      <path d={line(other)} class="ghost" />
-      <path d={line(curve)} class="curve" class:bad={mode === 'add'} />
-      <circle cx={gx(shift)} cy={gy(score)} r="4.5" class="now" class:bad={mode === 'add'} />
-      <text x={GX} y={GY + GH + 20} class="tick">0</text>
-      <text x={GX + GW} y={GY + GH + 20} class="tick end">挪 {MAXS} 格</text>
-      <text x={GX + GW + 6} y={gy(curve[MAXS]) + 4} class="tag">{mode === 'rope' ? '旋转' : '相加'}</text>
-      <text x={GX + GW + 6} y={gy(other[MAXS]) + 4} class="tag soft">{mode === 'rope' ? '相加' : '旋转'}</text>
-    </svg>
+    {@render pic(WIDE)}
+    {@render pic(NARROW)}
 
     <div class="readout">
       <div class="stat">
@@ -122,7 +133,8 @@
 
 <style>
   .top { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0.6rem 1.4rem; margin-bottom: 0.9rem; }
-  .modes, .gaps { display: flex; gap: 0.35rem; align-items: center; }
+  .modes, .gaps { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.35rem; align-items: center; }
+  .modes .chip-btn { white-space: nowrap; }
   .lab { font-size: 0.86rem; color: var(--soft); white-space: nowrap; }
   .step-btn { font: inherit; font-size: 0.8rem; min-height: 30px; padding: 0 0.6rem; border: 1px solid var(--line); border-radius: var(--r-sm); background: none; color: var(--text); cursor: pointer; transition: background-color var(--dur-1) var(--ease-out), color var(--dur-1) var(--ease-out), border-color var(--dur-1) var(--ease-out); }
   .step-btn:hover { color: var(--ink); background: var(--wash); }
@@ -131,6 +143,13 @@
   .slider input { width: 100%; }
   .slider output { font-size: 1.1rem; font-weight: 650; color: var(--ink); text-align: right; }
   svg { display: block; width: 100%; max-width: 44rem; margin: 0.6rem auto 0; overflow: visible; }
+  svg.narrow { display: none; }
+  @container (max-width: 36rem) {
+    svg.wide { display: none; }
+    svg.narrow { display: block; max-width: 19rem; }
+    .narrow .tick, .narrow .tag { font-size: 12px; }
+    .narrow .sub { font-size: 11.5px; }
+  }
   .ring { fill: none; stroke: var(--fig-line); }
   .axis { stroke: var(--fig-line); stroke-width: 1; }
   .arc { fill: none; stroke: var(--fig-ink); stroke-width: 1.25; }

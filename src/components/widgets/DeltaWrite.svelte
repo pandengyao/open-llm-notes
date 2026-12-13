@@ -70,10 +70,73 @@
   const PIT = 11, BW = 8, BH = 15;           // mini-bars: pitch, width, unit height
   const ROW = (i: number) => 58 + i * 46;    // row centers of the write list
   const KX = 44, VX = 104;
-  const MX = 192, MY = 34, MC = 37;           // matrix top-left corner, cell pitch
-  const RX = 404, RY = (i: number) => ROW(i); // read-back panel
+  const RY = (i: number) => ROW(i);           // read-back rows line up with the write list
+  // Two drawings. Wide: write list, matrix and read-back side by side (600 units, shown at 1–1.1×). Narrow, for
+  // phones: write list and read-back side by side, the matrix below them (320 units, shown at about 0.82×); in the
+  // wide drawing the cell values shrank to about 4 px there.
+  type Geo = {
+    cls: string; VW: number; VH: number;
+    MX: number; MY: number; MC: number; cvDy: number; mHeadY: number; // matrix top-left corner, cell pitch
+    RX: number;                                                        // read-back panel
+    note: [number, number]; noteCls: string;
+  };
+  const WIDE: Geo = { cls: 'wide', VW: 600, VH: 244, MX: 192, MY: 34, MC: 37, cvDy: 19, mHeadY: 20, RX: 404, note: [84, 236], noteCls: 'note' };
+  const NARROW: Geo = { cls: 'narrow', VW: 320, VH: 492, MX: 72, MY: 274, MC: 44, cvDy: 24.5, mHeadY: 260, RX: 166, note: [6, 236], noteCls: 'note start' };
   const bar = (x: number, base: number, val: number) => `transform: translate(${x}px, ${base}px) scaleY(${val})`;
 </script>
+
+{#snippet pic(g: Geo)}
+  <svg viewBox="0 0 {g.VW} {g.VH}" class="pic {g.cls}" role="img" aria-label="{rule === 'sum' ? '直接累加' : 'delta 规则'}，第 {step + 1} 步：用 A、B、C 读回的误差分别是 {reads.map((r) => (r.on ? pct(r.err) + '%' : '未写入')).join('、')}">
+    <!-- Write list: all four steps are always shown; steps not reached yet are faded -->
+    <text x={KX + 2 * PIT - 1} y="20" class="var k-c">k</text>
+    <text x={VX + 2 * PIT - 1} y="20" class="var v-c">v</text>
+    <rect x="4" y="0" width="160" height="40" rx="6" class="band" style="transform: translateY({ROW(step) - 20}px)" />
+    {#each seq as w, i}
+      <g class="wrow" class:future={i > step}>
+        <text x="22" y={ROW(i) + 4.5} class="name">{w.label}</text>
+        <line x1={KX - 3} y1={ROW(i)} x2={KX + 4 * PIT} y2={ROW(i)} class="base" />
+        <line x1={VX - 3} y1={ROW(i)} x2={VX + 4 * PIT} y2={ROW(i)} class="base" />
+        {#each w.k as x, j}<rect x="0" y={-BH} width={BW} height={BH} class="kb" style={bar(KX + j * PIT, ROW(i), x)} />{/each}
+        {#each w.v as x, j}<rect x="0" y={-BH} width={BW} height={BH} class="vb" style={bar(VX + j * PIT, ROW(i), x)} />{/each}
+      </g>
+    {/each}
+    <text x={g.note[0]} y={g.note[1]} class={g.noteCls}>A 与 B 正交；A 与 C 的余弦是 0.6</text>
+
+    <!-- State matrix S: rows are v dimensions, columns are k dimensions -->
+    <text x={g.MX + 2 * g.MC} y={g.mHeadY} class="head">状态 S（v 维 × k 维）</text>
+    {#each S as row, i}
+      {#each row as x, j}
+        <rect x={g.MX + j * g.MC} y={g.MY + i * g.MC} width={g.MC - 3} height={g.MC - 3} rx="3" class="cell" style="fill-opacity: {0.04 + Math.min(Math.abs(x), 1.5) / 1.5 * 0.5}" />
+        <rect x={g.MX + j * g.MC - 0.5} y={g.MY + i * g.MC - 0.5} width={g.MC - 2} height={g.MC - 2} rx="3.5" class="hit" class:on={changed[i][j]} />
+        <text x={g.MX + j * g.MC + (g.MC - 3) / 2} y={g.MY + i * g.MC + g.cvDy} class="cv num" class:zero={Math.abs(x) < 0.005}>{Math.abs(x) < 0.005 ? '0' : x.toFixed(2).replace('-', '−')}</text>
+      {/each}
+    {/each}
+    {#each [1, 2, 3, 4] as c, j}<text x={g.MX + j * g.MC + (g.MC - 3) / 2} y={g.MY + 4 * g.MC + 12} class="ax">{c}</text>{/each}
+    <text x={g.MX + 4 * g.MC + 4} y={g.MY + 4 * g.MC + 12} class="ax start">列</text>
+    <g class="leg">
+      <rect x={g.MX} y={g.MY + 4 * g.MC + 24} width="11" height="11" rx="2" class="hit on" />
+      <text x={g.MX + 17} y={g.MY + 4 * g.MC + 33} class="note start">这一步改动过的格子</text>
+    </g>
+
+    <!-- read back with each key -->
+    <text x={g.RX + 70} y="20" class="head">用 key 读回 S k</text>
+    {#each reads as r, i}
+      <g class="rrow" class:off={!r.on}>
+        <text x={g.RX + 14} y={RY(i) + 4.5} class="name">{r.n}</text>
+        <line x1={g.RX + 34} y1={RY(i)} x2={g.RX + 34 + 4 * PIT + 3} y2={RY(i)} class="base" />
+        {#each r.o as x, j}<rect x="0" y={-BH} width={BW} height={BH} class="ob" style={bar(g.RX + 37 + j * PIT, RY(i), x)} />{/each}
+        {#each r.t as x, j}<rect x="0" y={-BH} width={BW} height={BH} class="tb" style={bar(g.RX + 37 + j * PIT, RY(i), x)} />{/each}
+        <text x={g.RX + 100} y={RY(i) + 4.5} class="err num" class:bad={r.err > 0.005}>{r.on ? `差 ${pct(r.err)}%` : '还没写'}</text>
+      </g>
+    {/each}
+    <g class="leg">
+      <rect x={g.RX + 34} y="182" width="9" height="11" rx="1" class="ob" />
+      <text x={g.RX + 49} y="191" class="note start">读出的 S k</text>
+      <rect x={g.RX + 34} y="200" width="9" height="11" rx="1" class="tb" />
+      <text x={g.RX + 49} y="209" class="note start">该对应的 v</text>
+    </g>
+  </svg>
+{/snippet}
 
 <figure class="figure dw">
   <div class="figure-body">
@@ -89,56 +152,8 @@
       </ol>
     </div>
 
-    <svg viewBox="0 0 600 244" class="pic" role="img" aria-label="{rule === 'sum' ? '直接累加' : 'delta 规则'}，第 {step + 1} 步：用 A、B、C 读回的误差分别是 {reads.map((r) => (r.on ? pct(r.err) + '%' : '未写入')).join('、')}">
-      <!-- Write list: all four steps are always shown; steps not reached yet are faded -->
-      <text x={KX + 2 * PIT - 1} y="20" class="var k-c">k</text>
-      <text x={VX + 2 * PIT - 1} y="20" class="var v-c">v</text>
-      <rect x="4" y="0" width="160" height="40" rx="6" class="band" style="transform: translateY({ROW(step) - 20}px)" />
-      {#each seq as w, i}
-        <g class="wrow" class:future={i > step}>
-          <text x="22" y={ROW(i) + 4.5} class="name">{w.label}</text>
-          <line x1={KX - 3} y1={ROW(i)} x2={KX + 4 * PIT} y2={ROW(i)} class="base" />
-          <line x1={VX - 3} y1={ROW(i)} x2={VX + 4 * PIT} y2={ROW(i)} class="base" />
-          {#each w.k as x, j}<rect x="0" y={-BH} width={BW} height={BH} class="kb" style={bar(KX + j * PIT, ROW(i), x)} />{/each}
-          {#each w.v as x, j}<rect x="0" y={-BH} width={BW} height={BH} class="vb" style={bar(VX + j * PIT, ROW(i), x)} />{/each}
-        </g>
-      {/each}
-      <text x="84" y="236" class="note">A 与 B 正交；A 与 C 的余弦是 0.6</text>
-
-      <!-- State matrix S: rows are v dimensions, columns are k dimensions -->
-      <text x={MX + 2 * MC} y="20" class="head">状态 S（v 维 × k 维）</text>
-      {#each S as row, i}
-        {#each row as x, j}
-          <rect x={MX + j * MC} y={MY + i * MC} width={MC - 3} height={MC - 3} rx="3" class="cell" style="fill-opacity: {0.04 + Math.min(Math.abs(x), 1.5) / 1.5 * 0.5}" />
-          <rect x={MX + j * MC - 0.5} y={MY + i * MC - 0.5} width={MC - 2} height={MC - 2} rx="3.5" class="hit" class:on={changed[i][j]} />
-          <text x={MX + j * MC + (MC - 3) / 2} y={MY + i * MC + 19} class="cv num" class:zero={Math.abs(x) < 0.005}>{Math.abs(x) < 0.005 ? '0' : x.toFixed(2).replace('-', '−')}</text>
-        {/each}
-      {/each}
-      {#each [1, 2, 3, 4] as c, j}<text x={MX + j * MC + (MC - 3) / 2} y={MY + 4 * MC + 12} class="ax">{c}</text>{/each}
-      <text x={MX + 4 * MC + 4} y={MY + 4 * MC + 12} class="ax start">列</text>
-      <g class="leg">
-        <rect x={MX} y={MY + 4 * MC + 24} width="11" height="11" rx="2" class="hit on" />
-        <text x={MX + 17} y={MY + 4 * MC + 33} class="note start">这一步改动过的格子</text>
-      </g>
-
-      <!-- read back with each key -->
-      <text x={RX + 70} y="20" class="head">用 key 读回 S k</text>
-      {#each reads as r, i}
-        <g class="rrow" class:off={!r.on}>
-          <text x={RX + 14} y={RY(i) + 4.5} class="name">{r.n}</text>
-          <line x1={RX + 34} y1={RY(i)} x2={RX + 34 + 4 * PIT + 3} y2={RY(i)} class="base" />
-          {#each r.o as x, j}<rect x="0" y={-BH} width={BW} height={BH} class="ob" style={bar(RX + 37 + j * PIT, RY(i), x)} />{/each}
-          {#each r.t as x, j}<rect x="0" y={-BH} width={BW} height={BH} class="tb" style={bar(RX + 37 + j * PIT, RY(i), x)} />{/each}
-          <text x={RX + 100} y={RY(i) + 4.5} class="err num" class:bad={r.err > 0.005}>{r.on ? `差 ${pct(r.err)}%` : '还没写'}</text>
-        </g>
-      {/each}
-      <g class="leg">
-        <rect x={RX + 34} y="182" width="9" height="11" rx="1" class="ob" />
-        <text x={RX + 49} y="191" class="note start">读出的 S k</text>
-        <rect x={RX + 34} y="200" width="9" height="11" rx="1" class="tb" />
-        <text x={RX + 49} y="209" class="note start">该对应的 v</text>
-      </g>
-    </svg>
+    {@render pic(WIDE)}
+    {@render pic(NARROW)}
 
     <div class="readout">
       {#each reads as r}
@@ -159,7 +174,8 @@
 
 <style>
   .controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.6rem 1.25rem; margin-bottom: 0.9rem; }
-  .modes { display: flex; gap: 0.35rem; }
+  .modes { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.35rem; }
+  .modes .chip-btn { white-space: nowrap; }
   .steps { list-style: none; margin: 0; padding: 0 0 0 1.25rem; display: flex; align-items: center; gap: 0.15rem; border-left: 1px solid var(--line); }
   .steps li { display: flex; align-items: center; }
   .steps li + li::before { content: '→'; margin: 0 0.15rem; font-size: 0.72rem; color: var(--soft); }
@@ -169,6 +185,12 @@
   .step-btn[aria-pressed='true'] { color: var(--ink); background: var(--wash); box-shadow: inset 0 0 0 1px var(--line); }
 
   .pic { display: block; width: 100%; max-width: 44rem; margin: 0 auto; height: auto; }
+  .pic.narrow { display: none; }
+  @container (max-width: 40rem) {
+    .pic.wide { display: none; }
+    .pic.narrow { display: block; max-width: 20rem; }
+    .narrow .cv, .narrow .ax, .narrow .note, .narrow .head, .narrow .err { font-size: 12.5px; }
+  }
   .var { font-family: 'KaTeX_Math', 'Times New Roman', serif; font-style: italic; font-size: 15px; text-anchor: middle; }
   .k-c { fill: var(--c-key-ink); } .v-c { fill: var(--c-value-ink); }
   .head { font-family: var(--font-ui); font-size: 12px; fill: var(--fig-text); text-anchor: middle; }

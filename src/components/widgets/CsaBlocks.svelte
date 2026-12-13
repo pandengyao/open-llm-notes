@@ -17,17 +17,66 @@
   let justMade = $derived(pending === 0);
   let winL = $derived(Math.max(0, p - WIN + 1));
 
-  const CX = 14, X0 = 66, TY = 34, TH = 18, EY = 112, EH = 16, SY = 160;
-  const px = (i: number) => X0 + i * CX;
-  const ex = (b: number) => px(b * M) + 3;                     // each entry is drawn under its own block
-  const EW = M * CX - 6;
+  // Two drawings of the same state. Wide: row labels in a left margin. Narrow (phones, shown at about 0.9×): 40 tokens in
+  // 288 units; row labels get lines of their own (the entries' label under its row, clear of the trapezoids) and the
+  // window label a second line above the tokens, so no two labels meet.
+  type Geo = { cls: string; narrow: boolean; CX: number; X0: number; TY: number; EY: number; SY: number; H: number };
+  const WIDE: Geo = { cls: 'wide', narrow: false, CX: 14, X0: 66, TY: 34, EY: 112, SY: 160, H: 196 };
+  const NARROW: Geo = { cls: 'narrow', narrow: true, CX: 7.2, X0: 4, TY: 34, EY: 96, SY: 168, H: 188 };
+  const TH = 18, EH = 16;
+  const px = (g: Geo, i: number) => g.X0 + i * g.CX;
+  const ex = (g: Geo, b: number) => px(g, b * M) + 3;                     // each entry is drawn under its own block
+  const ew = (g: Geo) => M * g.CX - 6;
   const src = (b: number) => [Math.max(0, (b - 1) * M), b * M + M - 1];
-  const VW = X0 + N * CX + 16;
-  const trap = (b: number) => {
+  const vw = (g: Geo) => g.X0 + N * g.CX + (g.narrow ? 4 : 16);
+  const trap = (g: Geo, b: number) => {
     const [a, z] = src(b);
-    return `M ${px(a) + 1} ${TY + TH + 3} L ${px(z) + CX - 1} ${TY + TH + 3} L ${ex(b) + EW} ${EY - 3} L ${ex(b)} ${EY - 3} Z`;
+    return `M ${px(g, a) + 1} ${g.TY + TH + 3} L ${px(g, z) + g.CX - 1} ${g.TY + TH + 3} L ${ex(g, b) + ew(g)} ${g.EY - 3} L ${ex(g, b)} ${g.EY - 3} Z`;
   };
 </script>
+
+{#snippet map(g: Geo)}
+  {@const EW = ew(g)}
+  <svg viewBox="0 0 {vw(g)} {g.H}" class="map {g.cls}" role="img" aria-label="第 {p + 1} 个 token：已压好 {made} 条，挑中 {picked.length} 条，窗口 {p - winL + 1} 个 token">
+    {#if g.narrow}
+      <text x={g.X0} y="11" class="rl start">原始 token</text>
+      <text x={g.X0} y={g.EY + EH + 13} class="rl start">压缩条目</text>
+      <text x={g.X0} y={g.SY - 14} class="rl start">索引分数</text>
+    {:else}
+      <text x={g.X0 - 10} y={g.TY + 13} class="rl">原始 token</text>
+      <text x={g.X0 - 10} y={g.EY + 12} class="rl">压缩条目</text>
+      <text x={g.X0 - 10} y={g.SY + 4} class="rl">索引分数</text>
+    {/if}
+
+    <!-- window: WIN tokens back from the current token -->
+    <rect x={px(g, winL) - 1.5} y={g.TY - 4} width={(p - winL + 1) * g.CX + 1} height={TH + 8} rx="4" class="win" />
+    <text x={px(g, winL) + ((p - winL + 1) * g.CX) / 2} y={g.TY - 9} class="wl">窗口</text>
+
+    <!-- selected entries and their 8 source tokens -->
+    {#each Array(NB) as _, b}
+      <path d={trap(g, b)} style="d: path('{trap(g, b)}')" class="trap" class:on={picked.includes(b)} />
+    {/each}
+
+    {#each Array(N) as _, i}
+      <rect x={px(g, i) + 1} y={g.TY} width={g.CX - 2} height={TH} rx={g.narrow ? 1.2 : 2} class="t"
+        class:future={i > p} class:cur={i === p} class:pend={i <= p && i >= p - pending + 1 && pending > 0} />
+    {/each}
+    {#each Array(NB - 1) as _, b}
+      <line x1={px(g, (b + 1) * M) - 0.5} x2={px(g, (b + 1) * M) - 0.5} y1={g.TY + 2} y2={g.TY + TH - 2} class="sep" />
+    {/each}
+
+    {#each Array(NB) as _, b}
+      {@const ok = b < made}
+      {@const on = picked.includes(b)}
+      <rect x={ex(g, b)} y={g.EY} width={EW} height={EH} rx="2.5" class="e" class:ok class:on class:fresh={ok && justMade && b === made - 1} />
+      <rect x={ex(g, b) + EW / 2 - 4} y={g.SY + 14 - (ok ? scores[b] * 24 : 0)} width="8" height={ok ? scores[b] * 24 : 0} rx="1" class="s" class:on />
+    {/each}
+    <line x1={g.X0} x2={g.X0 + N * g.CX} y1={g.SY + 14.5} y2={g.SY + 14.5} class="base" />
+    {#if pending > 0}
+      <text x={px(g, p - pending + 1) + (pending * g.CX) / 2} y={g.TY + TH + (g.narrow ? 17 : 14)} class="pl">还没压</text>
+    {/if}
+  </svg>
+{/snippet}
 
 <figure class="figure csab" class:dragging>
   <div class="figure-body">
@@ -38,39 +87,8 @@
       <output class="num" for="csab-p">第 {p + 1} 个</output>
     </div>
 
-    <svg viewBox="0 0 {VW} 196" class="map" role="img" aria-label="第 {p + 1} 个 token：已压好 {made} 条，挑中 {picked.length} 条，窗口 {p - winL + 1} 个 token">
-      <text x={X0 - 10} y={TY + 13} class="rl">原始 token</text>
-      <text x={X0 - 10} y={EY + 12} class="rl">压缩条目</text>
-      <text x={X0 - 10} y={SY + 4} class="rl">索引分数</text>
-
-      <!-- window: WIN tokens back from the current token -->
-      <rect x={px(winL) - 1.5} y={TY - 4} width={(p - winL + 1) * CX + 1} height={TH + 8} rx="4" class="win" />
-      <text x={px(winL) + ((p - winL + 1) * CX) / 2} y={TY - 9} class="wl">窗口</text>
-
-      <!-- selected entries and their 8 source tokens -->
-      {#each Array(NB) as _, b}
-        <path d={trap(b)} style="d: path('{trap(b)}')" class="trap" class:on={picked.includes(b)} />
-      {/each}
-
-      {#each Array(N) as _, i}
-        <rect x={px(i) + 1} y={TY} width={CX - 2} height={TH} rx="2" class="t"
-          class:future={i > p} class:cur={i === p} class:pend={i <= p && i >= p - pending + 1 && pending > 0} />
-      {/each}
-      {#each Array(NB - 1) as _, b}
-        <line x1={px((b + 1) * M) - 0.5} x2={px((b + 1) * M) - 0.5} y1={TY + 2} y2={TY + TH - 2} class="sep" />
-      {/each}
-
-      {#each Array(NB) as _, b}
-        {@const ok = b < made}
-        {@const on = picked.includes(b)}
-        <rect x={ex(b)} y={EY} width={EW} height={EH} rx="2.5" class="e" class:ok class:on class:fresh={ok && justMade && b === made - 1} />
-        <rect x={ex(b) + EW / 2 - 4} y={SY + 14 - (ok ? scores[b] * 24 : 0)} width="8" height={ok ? scores[b] * 24 : 0} rx="1" class="s" class:on />
-      {/each}
-      <line x1={X0} x2={X0 + N * CX} y1={SY + 14.5} y2={SY + 14.5} class="base" />
-      {#if pending > 0}
-        <text x={px(p - pending + 1) + (pending * CX) / 2} y={TY + TH + 14} class="pl">还没压</text>
-      {/if}
-    </svg>
+    {@render map(WIDE)}
+    {@render map(NARROW)}
     <ul class="legend" aria-hidden="true">
       <li><span class="sw cur"></span>当前词</li>
       <li><span class="sw pend"></span>当前块里还没压的 token：只能从窗口看到</li>
@@ -114,8 +132,16 @@
   .slider output { font-size: 1.05rem; font-weight: 650; color: var(--ink); text-align: right; white-space: nowrap; }
 
   .map { display: block; width: 100%; max-width: 44rem; margin: 1rem auto 0; height: auto; }
-  .rl { font-family: var(--font-ui); font-size: 11px; fill: var(--fig-text); text-anchor: end; }
-  .wl, .pl { font-family: var(--font-ui); font-size: 10.5px; fill: var(--fig-text); text-anchor: middle; }
+  .map.narrow { display: none; }
+  /* Drawing units: the wide drawing is shown at 0.95–1×, the narrow one at about 0.9× */
+  .rl { font-family: var(--font-ui); font-size: 11.5px; fill: var(--fig-text); text-anchor: end; }
+  .rl.start { text-anchor: start; }
+  .wl, .pl { font-family: var(--font-ui); font-size: 11px; fill: var(--fig-text); text-anchor: middle; }
+  .narrow .rl, .narrow .wl, .narrow .pl { font-size: 12px; }
+  @container (max-width: 34rem) {
+    .map.wide { display: none; }
+    .map.narrow { display: block; max-width: 19rem; }
+  }
   .win { fill: none; stroke: var(--fig-ink); stroke-width: 1.2; stroke-dasharray: 3 2; transition: x var(--dur-2) var(--ease-move), width var(--dur-2) var(--ease-move); }
   .t { fill: color-mix(in srgb, var(--fig-ink) 22%, var(--surface)); transition: fill var(--dur-2) var(--ease-out), opacity var(--dur-2) var(--ease-out); }
   .t.future { opacity: 0.28; }

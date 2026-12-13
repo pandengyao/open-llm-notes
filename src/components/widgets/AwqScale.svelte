@@ -23,10 +23,15 @@
   const STEP0 = 1 / 3;
   const ERR0 = 5.457;
 
-  const R = 1.12, H = 230, PAD = 10;
-  const y = (v: number) => PAD + ((R - v) / (2 * R)) * (H - 2 * PAD);
-  const X0 = 34, COLW = 58, WIDTH = X0 + COLW * 8 + 6;
-  const cx = (j: number) => X0 + COLW * j + COLW / 2;
+  const R = 1.12, PAD = 10;
+  // Two drawings. Wide: 524 units (shown at 1.1–1.2×), each column labeled "w₁ = 0.12 / 输入 ×16 / s = 1 / share".
+  // Narrow, for phones: 304 units (shown at about 0.87×); the column labels would not fit, so the four rows get
+  // headers on the left and the columns hold only the numbers. In the wide drawing the labels shrank to about 5 px there.
+  type Geo = { cls: string; narrow: boolean; X0: number; COLW: number; H: number; TW: number; BW: number; WIDTH: number };
+  const WIDE: Geo = { cls: 'wide', narrow: false, X0: 54, COLW: 58, H: 230, TW: 34, BW: 20, WIDTH: 54 + 58 * 8 + 6 };
+  const NARROW: Geo = { cls: 'narrow', narrow: true, X0: 54, COLW: 31, H: 200, TW: 23, BW: 14, WIDTH: 54 + 31 * 8 + 2 };
+  const y = (g: Geo, v: number) => PAD + ((R - v) / (2 * R)) * (g.H - 2 * PAD);
+  const cx = (g: Geo, j: number) => g.X0 + g.COLW * j + g.COLW / 2;
   // Each channel's own effective grid points: c·Δ/s_j, c = −3…3
   let ticks = $derived(W.map((_, j) => Array.from({ length: 2 * K + 1 }, (_, i) => ((i - K) * step) / s[j])));
   const f3 = (v: number) => (Math.abs(v) < 5e-4 ? '0' : v.toFixed(3));
@@ -40,6 +45,42 @@
   });
 </script>
 
+{#snippet plot(g: Geo)}
+  {@const H = g.H}
+  {@const ry = g.narrow ? [H + 14, H + 30, H + 46, H + 62] : [H + 8, H + 22, H + 36, H + 50]}
+  <svg viewBox="0 0 {g.WIDTH} {H + (g.narrow ? 68 : 58)}" class="plot {g.cls}" role="img" aria-label="8 个权重量化后的有效值；第 1 个通道乘 {s[0]}，组内步长 {f3(step)}，输出误差 {err.toFixed(2)}">
+    <line x1={g.X0} x2={g.WIDTH - 6} y1={y(g, 0)} y2={y(g, 0)} class="zero" />
+    {#each W as w, j}
+      {@const x = cx(g, j)}
+      <rect x={x - g.COLW / 2 + 2} y={PAD - 4} width={g.COLW - 4} height={H - 2 * PAD + 8} rx="3" class="col" class:hot={j === 0} />
+      {#each ticks[j] as v, i (i)}
+        <rect x={x - g.TW / 2} width={g.TW} height="1" class="tick" style="y: {y(g, Math.max(-R, Math.min(R, v))) - 0.5}px; opacity: {Math.abs(v) <= R ? 1 : 0}" />
+      {/each}
+      <rect x={x - g.BW / 2} width={g.BW} y={Math.min(y(g, w), y(g, 0))} height={Math.abs(y(g, w) - y(g, 0))} rx="2" class="orig" />
+      <rect x={x - g.BW / 2} width={g.BW} rx="2" class="qbar" style="y: {Math.min(y(g, eff[j]), y(g, 0))}px; height: {Math.max(Math.abs(y(g, eff[j]) - y(g, 0)), 0.01)}px" />
+      <circle cx={x} cy={y(g, w)} r="2.4" class="dot" />
+      {#if g.narrow}
+        <!-- Shortest form of each weight (0.9, −1), so neighbouring numbers keep a gap in the narrow columns -->
+        <text {x} y={ry[0]} class="lab num">{String(w).replace('-', '−')}</text>
+        <text {x} y={ry[1]} class="lab soft num">{MAG[j]}</text>
+        <text {x} y={ry[2]} class="lab soft num">{s[j]}</text>
+      {:else}
+        <text {x} y={ry[0]} class="lab">w<tspan baseline-shift="sub" font-size="8">{j + 1}</tspan> = {w.toFixed(2)}</text>
+        <text {x} y={ry[1]} class="lab soft">输入 ×{MAG[j]}</text>
+        <text {x} y={ry[2]} class="lab soft">s = {s[j]}</text>
+      {/if}
+      <text {x} y={ry[3]} class="lab" class:bad={contrib[j] / total > 0.5}>{share(contrib[j] / total)}</text>
+      <rect x={x - g.BW / 2} y={y(g, 0) - 3} width={g.BW} height="6" rx="2" class="lostmark" style="opacity: {codes[j] === 0 ? 1 : 0}" />
+    {/each}
+    {#if g.narrow}
+      <text x="2" y={ry[0]} class="lab start">权重 w</text>
+      <text x="2" y={ry[1]} class="lab start soft">输入 ×</text>
+      <text x="2" y={ry[2]} class="lab start soft">缩放 s</text>
+    {/if}
+    <text x={g.narrow ? 2 : g.X0 - 6} y={ry[3]} class="lab soft" class:start={g.narrow} class:end={!g.narrow}>误差占比</text>
+  </svg>
+{/snippet}
+
 <figure class="figure awq">
   <div class="figure-body">
     <div class="pick" role="radiogroup" aria-label="缩放强度 α">
@@ -48,25 +89,9 @@
       {/each}
     </div>
 
-    <svg viewBox="0 0 {WIDTH} {H + 58}" class="plot" role="img" aria-label="8 个权重量化后的有效值；第 1 个通道乘 {s[0]}，组内步长 {f3(step)}，输出误差 {err.toFixed(2)}">
-      <line x1={X0} x2={WIDTH - 6} y1={y(0)} y2={y(0)} class="zero" />
-      {#each W as w, j}
-        <rect x={cx(j) - COLW / 2 + 2} y={PAD - 4} width={COLW - 4} height={H - 2 * PAD + 8} rx="3" class="col" class:hot={j === 0} />
-        {#each ticks[j] as v, i (i)}
-          <rect x={cx(j) - 17} width="34" height="1" class="tick" style="y: {y(Math.max(-R, Math.min(R, v))) - 0.5}px; opacity: {Math.abs(v) <= R ? 1 : 0}" />
-        {/each}
-        <rect x={cx(j) - 10} width="20" y={Math.min(y(w), y(0))} height={Math.abs(y(w) - y(0))} rx="2" class="orig" />
-        <rect x={cx(j) - 10} width="20" rx="2" class="qbar" style="y: {Math.min(y(eff[j]), y(0))}px; height: {Math.max(Math.abs(y(eff[j]) - y(0)), 0.01)}px" />
-        <circle cx={cx(j)} cy={y(w)} r="2.4" class="dot" />
-        <text x={cx(j)} y={H + 8} class="lab">w<tspan baseline-shift="sub" font-size="8">{j + 1}</tspan> = {w.toFixed(2)}</text>
-        <text x={cx(j)} y={H + 22} class="lab soft">输入 ×{MAG[j]}</text>
-        <text x={cx(j)} y={H + 36} class="lab soft">s = {s[j]}</text>
-        <text x={cx(j)} y={H + 50} class="lab" class:bad={contrib[j] / total > 0.5}>{share(contrib[j] / total)}</text>
-        <rect x={cx(j) - 10} y={y(0) - 3} width="20" height="6" rx="2" class="lostmark" style="opacity: {codes[j] === 0 ? 1 : 0}" />
-      {/each}
-      <text x={X0 - 6} y={H + 50} class="lab end soft">误差占比</text>
-    </svg>
-    <p class="legend"><span class="sw o"></span>原来的权重<span class="sw q"></span>实际起作用的 Q(w·s)/s<span class="sw t"></span>这个通道自己的有效格点（间距 Δ/s）<span class="sw l"></span>被取成了 0</p>
+    {@render plot(WIDE)}
+    {@render plot(NARROW)}
+    <p class="legend"><span class="li"><span class="sw o"></span>原来的权重</span><span class="li"><span class="sw q"></span>实际起作用的 Q(w·s)/s</span><span class="li"><span class="sw t"></span>这个通道自己的有效格点（间距 Δ/s）</span><span class="li"><span class="sw l"></span>被取成了 0</span></p>
 
     <div class="readout">
       <div class="stat">
@@ -96,6 +121,13 @@
   .pick { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.4rem; }
   .pick small { margin-left: 0.35rem; font-size: 0.72rem; opacity: 0.75; }
   .plot { display: block; width: 100%; max-width: 40rem; margin: 1rem auto 0; height: auto; overflow: visible; }
+  .plot.narrow { display: none; }
+  @container (max-width: 36rem) {
+    .plot.wide { display: none; }
+    .plot.narrow { display: block; max-width: 19rem; }
+    .narrow .lab { font-size: 11.5px; }
+    .narrow .lab.start { font-size: 12px; }
+  }
   .col { fill: none; stroke: none; }
   .col.hot { fill: var(--fig-fill); opacity: 0.55; }
   .zero { stroke: var(--fig-soft); stroke-width: 1; }
@@ -107,9 +139,12 @@
   .lab { font-size: 10px; fill: var(--fig-ink); text-anchor: middle; font-variant-numeric: tabular-nums; transition: fill var(--dur-2) var(--ease-out); }
   .lab.soft { fill: var(--fig-text); }
   .lab.end { text-anchor: end; }
+  .lab.start { text-anchor: start; }
   .lab.bad { fill: var(--c-bad-ink); }
   .legend { margin: 0.5rem 0 0; text-align: center; font-size: 0.76rem; color: var(--soft); display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0.3rem 0.5rem; }
-  .sw { display: inline-block; width: 12px; height: 10px; border-radius: 2px; vertical-align: -1px; margin-left: 0.5rem; }
+  /* Each swatch stays on the same line as its label */
+  .li { display: inline-flex; align-items: center; gap: 0.35rem; }
+  .sw { display: inline-block; flex: none; width: 12px; height: 10px; border-radius: 2px; }
   .sw.o { background: var(--fig-fill); border: 1px solid var(--fig-line); }
   .sw.q { border: 1.5px solid var(--fig-ink); }
   .sw.l { background: color-mix(in srgb, var(--c-bad) 18%, var(--surface)); border: 1.5px solid var(--c-bad); }

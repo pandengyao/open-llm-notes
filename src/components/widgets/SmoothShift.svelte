@@ -34,10 +34,16 @@
   let wBad = $derived(wLv.filter((l) => l < LEVELS).length);
 
   // log y-axis, 0.01 to 100
-  const H = 170, PAD = 8, LO = -2, HI = 2;
-  const ly = (v: number) => PAD + ((HI - Math.log10(Math.max(v, 1e-3))) / (HI - LO)) * (H - 2 * PAD);
-  const BW = 14, GAP = 6, PW = 16 * (BW + GAP), X0 = 40, X1 = X0 + PW + 52;
-  const bx = (p: number, j: number) => (p === 0 ? X0 : X1) + j * (BW + GAP);
+  const PAD = 8, LO = -2, HI = 2;
+  // Two drawings. Wide: activation and weight panels side by side (738 units, shown at 0.83–0.9×). Narrow, for
+  // phones: the weight panel goes under the activation panel and each gets its own y labels (300 units, shown at
+  // about 0.88×); in the wide drawing the labels shrank to about 3.5 px there. OY = each panel's top.
+  type Geo = { cls: string; narrow: boolean; VW: number; VH: number; H: number; BW: number; GAP: number; X: number[]; OY: number[] };
+  const WIDE: Geo = { cls: 'wide', narrow: false, VW: 738, VH: 210, H: 170, BW: 14, GAP: 6, X: [40, 412], OY: [0, 0] };
+  const NARROW: Geo = { cls: 'narrow', narrow: true, VW: 300, VH: 376, H: 140, BW: 10, GAP: 6, X: [38, 38], OY: [0, 192] };
+  const pw = (g: Geo) => 16 * (g.BW + g.GAP);
+  const ly = (g: Geo, p: number, v: number) => g.OY[p] + PAD + ((HI - Math.log10(Math.max(v, 1e-3))) / (HI - LO)) * (g.H - 2 * PAD);
+  const bx = (g: Geo, p: number, j: number) => g.X[p] + j * (g.BW + g.GAP);
   const ticks = [0.01, 0.1, 1, 10, 100];
   const fmt = (v: number) => (v >= 10 ? v.toFixed(1) : v >= 1 ? v.toFixed(2) : v.toFixed(3));
   const pct = (v: number) => (v * 100).toFixed(1);
@@ -58,6 +64,31 @@
   });
 </script>
 
+{#snippet plot(g: Geo)}
+  {@const PW = pw(g)}
+  <svg viewBox="0 0 {g.VW} {g.VH}" class="plot {g.cls}" role="img" aria-label="16 个输入通道上激活和权重的最大幅度；激活张量最大 {fmt(row[0])}，权重张量最大 {fmt(row[1])}，输出误差 {pct(row[2])}%">
+    {#each [0, 1] as p}
+      {@const x0 = g.X[p]}
+      {@const base = g.OY[p] + g.H}
+      {@const vals = p === 0 ? act : wt}
+      {@const lv = p === 0 ? actLv : wLv}
+      {@const top = row[p]}
+      <text x={x0 + PW / 2} y={base + 34} class="hd">{p === 0 ? '激活 X ÷ s：每个通道的最大 |x|' : '权重 W × s：每个通道的最大 |w|'}</text>
+      {#each ticks as tk}
+        <line x1={x0 - 4} x2={x0 + PW - g.GAP} y1={ly(g, p, tk)} y2={ly(g, p, tk)} class="grid" />
+        {#if p === 0 || g.narrow}<text x={x0 - 8} y={ly(g, p, tk) + 3.5} class="tk">{tk}</text>{/if}
+      {/each}
+      {#each vals as v, j}
+        <rect x={bx(g, p, j)} width={g.BW} rx="2" class="bar" class:bad={lv[j] < LEVELS} style="y: {ly(g, p, v)}px; height: {base - PAD - ly(g, p, v)}px" />
+      {/each}
+      <rect x={x0 - 4} width={PW - g.GAP + 4} height="1.5" class="top" style="y: {ly(g, p, top) - 0.75}px" />
+      <g class="topg" style="transform: translateY({ly(g, p, top) - 5}px)"><text x={x0 + PW - g.GAP} y="0" class="topt">张量最大 {fmt(top)}</text></g>
+      <text x={x0 + 2} y={base + 12} class="tk start">通道 {CH[0]}</text>
+      <text x={x0 + PW - g.GAP} y={base + 12} class="tk end">激活小 →</text>
+    {/each}
+  </svg>
+{/snippet}
+
 <figure class="figure sq" class:dragging>
   <div class="figure-body">
     <div class="slider">
@@ -72,27 +103,9 @@
       <output class="num" for="sq-a">{off ? '—' : alpha.toFixed(2)}</output>
     </div>
 
-    <svg viewBox="0 0 {X1 + PW + 6} {H + 40}" class="plot" role="img" aria-label="16 个输入通道上激活和权重的最大幅度；激活张量最大 {fmt(row[0])}，权重张量最大 {fmt(row[1])}，输出误差 {pct(row[2])}%">
-      {#each [0, 1] as p}
-        {@const x0 = p === 0 ? X0 : X1}
-        {@const vals = p === 0 ? act : wt}
-        {@const lv = p === 0 ? actLv : wLv}
-        {@const top = row[p]}
-        <text x={x0 + PW / 2} y={H + 34} class="hd">{p === 0 ? '激活 X ÷ s：每个通道的最大 |x|' : '权重 W × s：每个通道的最大 |w|'}</text>
-        {#each ticks as tk}
-          <line x1={x0 - 4} x2={x0 + PW - GAP} y1={ly(tk)} y2={ly(tk)} class="grid" />
-          {#if p === 0}<text x={x0 - 8} y={ly(tk) + 3.5} class="tk">{tk}</text>{/if}
-        {/each}
-        {#each vals as v, j}
-          <rect x={bx(p, j)} width={BW} rx="2" class="bar" class:bad={lv[j] < LEVELS} style="y: {ly(v)}px; height: {H - PAD - ly(v)}px" />
-        {/each}
-        <rect x={x0 - 4} width={PW - GAP + 4} height="1.5" class="top" style="y: {ly(top) - 0.75}px" />
-        <g class="topg" style="transform: translateY({ly(top) - 5}px)"><text x={x0 + PW - GAP} y="0" class="topt">张量最大 {fmt(top)}</text></g>
-        <text x={x0 + 2} y={H + 12} class="tk start">通道 {CH[0]}</text>
-        <text x={x0 + PW - GAP} y={H + 12} class="tk end">激活小 →</text>
-      {/each}
-    </svg>
-    <p class="legend"><span class="sw n"></span>能用上 {LEVELS} 个以上格点<span class="sw b"></span>只用得上不到 {LEVELS} 个格点（正半轴，共 127 个）<span class="sw l"></span>整个张量的最大值，决定共用的步长</p>
+    {@render plot(WIDE)}
+    {@render plot(NARROW)}
+    <p class="legend"><span class="li"><span class="sw n"></span>能用上 {LEVELS} 个以上格点</span><span class="li"><span class="sw b"></span>只用得上不到 {LEVELS} 个格点（正半轴，共 127 个）</span><span class="li"><span class="sw l"></span>整个张量的最大值，决定共用的步长</span></p>
 
     <div class="readout">
       <div class="stat">
@@ -131,18 +144,27 @@
   .ticks span.first { transform: translateX(-9px); }
 
   .plot { display: block; width: 100%; max-width: 46rem; margin: 0.8rem auto 0; height: auto; overflow: visible; }
-  .hd { font-size: 11px; fill: var(--fig-text); text-anchor: middle; }
+  .plot.narrow { display: none; }
+  @container (max-width: 40rem) {
+    .plot.wide { display: none; }
+    .plot.narrow { display: block; max-width: 19rem; }
+    .narrow .hd, .narrow .tk, .narrow .topt { font-size: 12px; }
+  }
+  /* Drawing units: the wide plot is shown at 0.83–0.9× */
+  .hd { font-size: 13px; fill: var(--fig-text); text-anchor: middle; }
   .grid { stroke: var(--fig-line); stroke-width: 1; stroke-dasharray: 2 3; }
-  .tk { font-size: 9.5px; fill: var(--fig-text); text-anchor: end; font-variant-numeric: tabular-nums; }
+  .tk { font-size: 12px; fill: var(--fig-text); text-anchor: end; font-variant-numeric: tabular-nums; }
   .tk.start { text-anchor: start; }
   .bar { fill: color-mix(in srgb, var(--fig-ink) 30%, var(--surface)); stroke: none; transition: y var(--dur-3) var(--ease-move), height var(--dur-3) var(--ease-move), fill var(--dur-2) var(--ease-out), stroke var(--dur-2) var(--ease-out); }
   .bar.bad { fill: color-mix(in srgb, var(--c-bad) 18%, var(--surface)); stroke: var(--c-bad); stroke-width: 1.5; }
   .top { fill: var(--fig-ink); transition: y var(--dur-3) var(--ease-move); }
-  .topt { font-size: 9.5px; fill: var(--fig-ink); text-anchor: end; }
+  .topt { font-size: 12px; fill: var(--fig-ink); text-anchor: end; }
   .topg { transition: transform var(--dur-3) var(--ease-move); }
   .sq.dragging .bar, .sq.dragging .top, .sq.dragging .topg { transition-duration: 0ms; }
   .legend { margin: 0.5rem 0 0; text-align: center; font-size: 0.76rem; color: var(--soft); display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0.3rem 0.5rem; }
-  .sw { display: inline-block; width: 12px; height: 10px; border-radius: 2px; vertical-align: -1px; margin-left: 0.5rem; }
+  /* Each swatch stays on the same line as its label */
+  .li { display: inline-flex; align-items: center; gap: 0.35rem; }
+  .sw { display: inline-block; flex: none; width: 12px; height: 10px; border-radius: 2px; }
   .sw.n { background: color-mix(in srgb, var(--fig-ink) 30%, var(--surface)); }
   .sw.b { background: color-mix(in srgb, var(--c-bad) 18%, var(--surface)); border: 1.5px solid var(--c-bad); }
   .sw.l { height: 0; width: 16px; border-top: 1.5px solid var(--fig-ink); border-radius: 0; }

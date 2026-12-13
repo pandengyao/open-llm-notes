@@ -50,14 +50,14 @@
       <output class="num" for="mc-h">{h}</output>
     </div>
 
-    <svg viewBox="0 0 {SW} 46" class="strip" role="img" aria-label="{h} 个头，每头 {dh} 维，总宽度 {tot} 维">
+    <!-- The captions are HTML so they keep their size when the strip shrinks to a phone's width (in the drawing they were about 4 px there) -->
+    <svg viewBox="0 0 {SW} 35" preserveAspectRatio="none" class="strip" role="img" aria-label="{h} 个头，每头 {dh} 维，总宽度 {tot} 维">
       <rect x="0.5" y="4.5" width={512 * UNIT} height="26" rx="3" class="basebox" />
       {#each Array(h) as _, i}
         <rect x={i * dh * UNIT + 1} y="6" width={Math.max(dh * UNIT - 2, 1)} height="23" rx="2.5" class="seg" />
       {/each}
-      <text x="0" y="44" class="cap">虚线框：基准 8 × 64 = 512 维</text>
-      <text x={SW} y="44" class="cap" text-anchor="end">当前：{h} × {dh} = {tot} 维</text>
     </svg>
+    <p class="caps"><span>虚线框：基准 8 × 64 = 512 维</span><span>当前：{h} × {dh} = {tot} 维</span></p>
 
     <div class="readout">
       <div class="stat">
@@ -108,10 +108,15 @@
   .ticks span { position: absolute; transform: translateX(-50%); font-size: 0.7rem; color: var(--soft); font-variant-numeric: tabular-nums; }
   .ticks span.on { color: var(--ink); }
 
-  .strip { display: block; width: 100%; max-width: 40rem; margin: 0.6rem auto 0; height: auto; overflow: visible; }
+  .strip { display: block; width: 100%; max-width: 40rem; margin: 0.6rem auto 0; height: auto; aspect-ratio: 640 / 35; overflow: visible; }
+  .strip rect { vector-effect: non-scaling-stroke; }
+  /* Phones: at 1:1 the strip would be about 14 px tall; it only carries widths, so it is stretched to a readable height */
+  @container (max-width: 34rem) {
+    .strip { aspect-ratio: auto; height: 1.6rem; }
+  }
   .basebox { fill: none; stroke: var(--fig-soft); stroke-width: 1; stroke-dasharray: 3 3; }
   .seg { fill: color-mix(in srgb, var(--fig-ink) 22%, var(--surface)); stroke: var(--fig-ink); stroke-width: 0.8; }
-  .cap { font-family: var(--font-ui); font-size: 11px; fill: var(--fig-text, var(--fig-soft)); }
+  .caps { max-width: 40rem; margin: 0.1rem auto 0; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.1rem 1rem; font-family: var(--font-ui); font-size: 0.72rem; color: var(--fig-text, var(--fig-soft)); font-variant-numeric: tabular-nums; }
 
   .readout { max-width: 46rem; margin: 1.1rem auto 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); column-gap: 1.5rem; row-gap: 0.6rem; align-items: start; }
   .stat { display: flex; flex-direction: column; }

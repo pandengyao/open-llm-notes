@@ -32,6 +32,14 @@
   const cx = (j: number) => X0 + j * CW;
   const op = (m: number) => 0.03 + Math.sqrt(Math.min(m, 1)) * 0.82;
   const H = MY + T * CW + 16;
+  // Narrow drawing for phones (300 units, shown at about 0.88×): the wide one is 600 units and its labels shrank to
+  // about 4 px there. Row and section labels move onto their own lines, the per-token a values (constant within each
+  // kind of token) become one line of text, and the notes beside the matrix go under it.
+  const NX0 = 20, NCW = 23, NDY = 18, NDH = 30, NTY = 92, NMY = 128;
+  const ncx = (j: number) => NX0 + j * NCW;
+  const NH = NMY + T * NCW + 26;
+  const fa = (x: number) => x.toFixed(3).replace(/^0/, '');
+  let aLine = $derived(oi === 2 ? `A、B、C 是 ${fa(a[0])}，其余 ${fa(a[1])}` : `每个词都是 ${fa(a[0])}`);
   const states = [
     () => `所有词用同一个 Δ = 0.1：每个词都写进一点，旧内容每步留 0.905。到第 12 个词，A、B、C 合计只占 ${pct(content)}%，9 个填充词占 ${pct(filler)}%：模型分不出哪个词该记。矩阵每条斜线上的数都一样，权重只看隔了几个词，这就是一个卷积。`,
     () => `Δ = 2：旧内容每步只留 0.135，新词几乎整个覆盖状态。到第 12 个词，状态里 ${pct(w[T - 1])}% 是最后一个填充词，A、B、C 合计约 ${pct(content)}%。固定的 Δ 只能在“每个都记一点”和“只记最后一个”之间挑，不能按内容挑。`,
@@ -47,7 +55,7 @@
       {/each}
     </div>
 
-    <svg viewBox="0 0 600 {H}" class="pic" role="img" aria-label="{opts[oi].label}：第 12 步的状态里，要记的 A、B、C 合计占 {pct(content)}%，填充词占 {pct(filler)}%">
+    <svg viewBox="0 0 600 {H}" class="pic wide" role="img" aria-label="{opts[oi].label}：第 12 步的状态里，要记的 A、B、C 合计占 {pct(content)}%，填充词占 {pct(filler)}%">
       <!-- Each token's Δ: when a bar's value changes it scales to the new value -->
       <text x={X0 - 12} y={DY + DH - 14} class="rl">写入比例</text>
       <text x={X0 - 12} y={DY + DH - 2} class="rl">1 − a</text>
@@ -56,7 +64,7 @@
         <rect x={cx(j) + 5} y={DY} width={CW - 10} height={DH} class="db" class:c={isC(j)} style="transform: scaleY({Math.max(1 - a[j], 0.02)})" />
         <text x={cx(j) + CW / 2} y={DY + DH + 13} class="av num">{a[j].toFixed(3).replace(/^0/, '')}</text>
       {/each}
-      <text x={X0 - 12} y={DY + DH + 13} class="rl">留下 a = e<tspan baseline-shift="super" font-size="8">−Δ</tspan></text>
+      <text x={X0 - 12} y={DY + DH + 13} class="rl">留下 a = e<tspan baseline-shift="super" font-size="9">−Δ</tspan></text>
 
       <!-- tokens -->
       {#each toks as t, j}
@@ -81,6 +89,32 @@
       <text x={cx(T) + 8} y={MY + 4 * CW} class="side soft">第 i 行第 j 列：</text>
       <text x={cx(T) + 8} y={MY + 4 * CW + 15} class="side soft">第 j 个词在第 i 步</text>
       <text x={cx(T) + 8} y={MY + 4 * CW + 30} class="side soft">的状态里占多少</text>
+    </svg>
+
+    <svg viewBox="0 0 300 {NH}" class="pic narrow" role="img" aria-label="{opts[oi].label}：第 12 步的状态里，要记的 A、B、C 合计占 {pct(content)}%，填充词占 {pct(filler)}%">
+      <text x={NX0} y="12" class="nl">写入比例 1 − a</text>
+      <line x1={NX0 - 2} y1={NDY + NDH} x2={ncx(T)} y2={NDY + NDH} class="axis" />
+      {#each D as _, j}
+        <rect x={ncx(j) + 4} y={NDY} width={NCW - 8} height={NDH} class="db" class:c={isC(j)} style="transform: scaleY({Math.max(1 - a[j], 0.02)})" />
+      {/each}
+      <text x={NX0} y={NDY + NDH + 17} class="nl">留下 a = e<tspan baseline-shift="super" font-size="9">−Δ</tspan>：{aLine}</text>
+      <text x={NX0 - 5} y={NTY + 1.5} class="rl">词</text>
+      {#each toks as t, j}
+        <rect x={ncx(j) + 2} y={NTY - 12} width={NCW - 4} height="18" rx="4" class="tok" class:c={isC(j)} />
+        <text x={ncx(j) + NCW / 2} y={NTY + 1.5} class="tt" class:c={isC(j)}>{t}</text>
+      {/each}
+      <text x={NX0} y={NMY - 8} class="nl">第 i 行：第 i 步的状态里各词占多少</text>
+      {#each M as row, i}
+        <text x={NX0 - 5} y={NMY + i * NCW + 15.5} class="rl num">{i + 1}</text>
+        {#each row as m, j}
+          {#if j <= i}
+            <rect x={ncx(j) + 1} y={NMY + i * NCW + 1} width={NCW - 2} height={NCW - 2} rx="2.5" class="mc" style="fill-opacity: {op(m)}" />
+            {#if i === T - 1}<text x={ncx(j) + NCW / 2} y={NMY + i * NCW + 15.5} class="mv num" class:inv={op(m) > 0.5}>{Math.round(m * 100)}</text>{/if}
+          {/if}
+        {/each}
+      {/each}
+      <rect x={ncx(0) - 1} y={NMY + (T - 1) * NCW - 1} width={T * NCW + 2} height={NCW + 2} rx="4" class="last" />
+      <text x={NX0} y={NMY + T * NCW + 18} class="nl"><tspan class="strong">第 12 步的状态</tspan>：各词占多少（%）</text>
     </svg>
 
     <div class="readout">
@@ -110,17 +144,25 @@
 <style>
   .pick { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.4rem; }
   .pic { display: block; width: 100%; max-width: 44rem; margin: 0.9rem auto 0; height: auto; }
+  .pic.narrow { display: none; }
+  @container (max-width: 40rem) {
+    .pic.wide { display: none; }
+    .pic.narrow { display: block; max-width: 19rem; }
+    .narrow .rl, .narrow .mv { font-size: 12px; }
+  }
+  .nl { font-family: var(--font-ui); font-size: 12px; fill: var(--fig-text); }
+  .nl .strong { fill: var(--ink); font-weight: 600; }
   .rl { font-family: var(--font-ui); font-size: 10.5px; fill: var(--fig-text); text-anchor: end; }
   .axis { stroke: var(--fig-line); stroke-width: 1; }
   .db { fill: var(--fig-soft); fill-opacity: 0.55; transform-box: fill-box; transform-origin: 50% 100%; transition: transform var(--dur-3) var(--ease-move); }
   .db.c { fill: var(--fig-ink); fill-opacity: 0.85; }
-  .av { font-family: var(--font-ui); font-size: 9px; fill: var(--fig-text); text-anchor: middle; }
+  .av { font-family: var(--font-ui); font-size: 10px; fill: var(--fig-text); text-anchor: middle; }
   .tok { fill: var(--surface); stroke: var(--fig-line); stroke-width: 1; }
   .tok.c { fill: var(--fig-fill); stroke: var(--fig-ink); stroke-width: 1.3; }
   .tt { font-family: var(--font-ui); font-size: 12px; fill: var(--fig-text); text-anchor: middle; }
   .tt.c { fill: var(--ink); font-weight: 650; }
   .mc { fill: var(--fig-ink); transition: fill-opacity var(--dur-2) var(--ease-out); }
-  .mv { font-family: var(--font-ui); font-size: 9.5px; fill: var(--ink); text-anchor: middle; transition: fill var(--dur-2) var(--ease-out); }
+  .mv { font-family: var(--font-ui); font-size: 10px; fill: var(--ink); text-anchor: middle; transition: fill var(--dur-2) var(--ease-out); }
   .mv.inv { fill: var(--surface); }
   .last { fill: none; stroke: var(--ink); stroke-width: 1.4; }
   .side { font-family: var(--font-ui); font-size: 11.5px; fill: var(--ink); font-weight: 600; }

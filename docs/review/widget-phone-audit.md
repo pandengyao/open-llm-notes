@@ -2,7 +2,7 @@
 
 Date: 2026-12-12
 Scope: every interactive widget in `src/components/widgets/` (61, all used by at least one article) and `src/components/home/ModelDiagram.svelte`, on the 41 Chinese article pages that use them and the home page. There are no English article pages yet, so only the Chinese locale was checked.
-Status: Groups A and B fixed locally by one shared slider rule; four of the seven group C widgets (FlashIo, HiCacheBreakEven, LmHeadCost, MhaHeads) fixed (see “Fixes”); approved for release by the user on 2026-12-13 (“可以提交发布”). SamplingKnobs, RadixTree and AttnQkv (group C) were still being fixed in another session at release time and were left out of it; they were fixed afterwards (see “Fixes”, second round) and approved for release by the user on 2026-12-13 (“可以提交发布”); they change three published pages (sampling, radix-attention, attention). Group C is done; group D is open. The slider fix changes the phone layout of 29 widgets on 25 pages, 24 of them already published (the KV-sharing article is not yet); the chart fixes touch four published pages, three of them not affected by the slider fix (flash-attention, hicache, lm-head; mha is), so 28 pages in all, 27 of them already live.
+Status: Groups A and B fixed locally by one shared slider rule; four of the seven group C widgets (FlashIo, HiCacheBreakEven, LmHeadCost, MhaHeads) fixed (see “Fixes”); approved for release by the user on 2026-12-13 (“可以提交发布”). SamplingKnobs, RadixTree and AttnQkv (group C) were still being fixed in another session at release time and were left out of it; they were fixed afterwards (see “Fixes”, second round) and approved for release by the user on 2026-12-13 (“可以提交发布”); they change three published pages (sampling, radix-attention, attention). Group C is done. Group D (SVG text) is fixed for all 28 widgets (see “Fixes”, third round) and approved for release by the user on 2026-12-13 (“可以提交发布”); it changes 22 published pages. The slider fix changes the phone layout of 29 widgets on 25 pages, 24 of them already published (the KV-sharing article is not yet); the chart fixes touch four published pages, three of them not affected by the slider fix (flash-attention, hicache, lm-head; mha is), so 28 pages in all, 27 of them already live.
 
 Why: while re-reviewing the KV-sharing article, MqaBatch turned out to have been broken on phones since publication (zero-width bars, slider ticks piled on one spot) while the page itself had no horizontal overflow, so earlier page-level checks passed (see `review/kv-sharing.md`, item 7). This audit looks for the same class of defect everywhere.
 
@@ -184,6 +184,58 @@ Done in a separate session after the first round was released; layout and text-f
 - AttnQkv: the audit had this as two touching labels; measured in all eight states it was 6–7 overlapping pairs each. The nine columns are 26 px at 375 px and labels like “10.7%” are about 35 px; and since `.pct` was a box exactly one column wide, `text-align: center` did not center the overflowing text, which spilled to the right only. Below 26rem (the existing breakpoint) each column now becomes a row: the word with its tag (“分隔符”, “自己”) under it, a horizontal bar on the same scale, and the percentage in a right-hand column. The bar height became a `--h` custom property on the track (markup change, no text). 26rem keeps the desktop layout at 560 px and up, where the labels fit.
 
 Verified on the dev server with transitions disabled, at 375, 560, 768, 1024 and 1280 px, every state: SamplingKnobs both openings × four modes × eight slider stops, plus three draws per mode (88 states per width), RadixTree all six steps, AttnQkv two modes × four layers; every run hydrated. 0 overlapping text, nothing outside the figure body, nothing clipped or cut with an ellipsis, no sideways scrolling, no sampled token broken across lines. Layouts: SamplingKnobs rows up to 768 px, columns at 1024 and 1280; RadixTree wrapping up to 768 px, proportional one-line bar at 1024 and 1280; AttnQkv rows at 375 px only. AttnQkv bar widths match their values to within 1 px; the desktop bars are unchanged (98.1 % is 157 px of the 160 px track, labels 6 px above). Screenshots: all three at 375 px, SamplingKnobs at 375 px in the dark theme (min-p 0.1 after a draw) and at 768 px, RadixTree request 4 at 375 px, AttnQkv at 1280 px. Type check 0 errors, tests 10/10, 92 pages built, 0 broken references.
+
+### SVG text, group D (2026-12-13): all 28 widgets
+
+Asked: “接着修 SVG 小字”. The pattern is the tokenizer figure 7 one: each widget draws its SVG twice from the same data and state, a wide drawing for desktop and a narrow one about 300 units wide for phones, and a `@container` rule shows one of them. The narrow drawing is capped at 18–20rem, so 12-unit text renders at 10–12 px from 375 px up to the breakpoint. Where the two drawings share most of their markup, it lives in one Svelte snippet that takes a geometry object (positions, sizes, which labels to show); a `<pattern>` or `<marker>` gets one id per drawing, because the copy inside the hidden SVG does not paint. Where a drawing only carried a heading or a caption, the text moved into HTML instead. The switch sits at 34–40rem of figure width (26 and 28rem for EmbedTable and EngramHash), chosen per widget from where the wide drawing's text drops below about 9.5 px; for reference the figure is 263 px wide at a 375 px viewport, 611 px at 768 and 662 px at 1280.
+
+| Widget | Narrow layout |
+|---|---|
+| FlashOnlineSoftmax | No second drawing: the plane's labels are 12.5 units (they were sized for full width but the plane is shown at about 0.8× beside the table), 11 below 36rem |
+| HcGain | Stacks below 42rem (was 34rem); chart text 13.5–14.5 units; cell values 12 px below 30rem |
+| EmbedTable | Narrow heatmap with 17 columns and a shorter label column below 26rem |
+| EngramHash | Cell strip wraps at 10 per line instead of 19, lines balanced (11 cells → 6 + 5) |
+| MoeRoutingBias | The sparkline takes its own row in the readout below 34rem, axis text 11 px |
+| DsaPick | “最早” and “当前词 →” moved out of the SVG into HTML; the SVG has no text left |
+| MhaCost | The two captions moved into HTML; the strip stretches to the width (`preserveAspectRatio="none"`, non-scaling strokes) |
+| RadixTree | Narrow drawing is an indented outline (one node per row, parent above child) instead of a left-to-right tree |
+| HcaRatio | Narrow bar with segment labels above it and swatches; headings and the zoom caption moved into HTML |
+| CsaBlocks | Narrow token map with 7.2-unit cells; row names on their own lines |
+| ResidualAblate | Narrow chart, 300 units, same log scale and ticks |
+| ResidualDepth | Output panel under the input panel |
+| NormCompare | Each row's name and description on a line above its bars |
+| MambaScan | Row labels become step numbers, section labels go on their own lines, the per-token a values become one sentence (“A、B、C 是 .497，其余 .995”; a is constant within each kind of token), and the notes beside the matrix go under it |
+| DeltaWrite | Write list and read-back side by side, the matrix under them |
+| DeltaCapacity | Row names above each chart; the bottom caption on its own line |
+| KdaDecay | Rows labeled with α only (header “α”); both headings on two lines |
+| ChunkBudget | Lane names above the lanes, the two scale bars on a line each; the first-token note is centered under its line and kept inside the drawing |
+| BatchSlots | 15.5-unit cells, step numbers on odd steps only, caption on two lines |
+| EpFanout | The grid alone across the width, notes above and below |
+| SmoothShift | Weight panel under the activation panel, each with its own y labels |
+| GptqSteps | Output panel under the weight panel |
+| QuantGrid | Narrower columns, taller plot; code labels thinned to every 2nd (or more) code when their spacing is under 1.15× the font size |
+| AwqScale | The four label rows get headers on the left (权重 w, 输入 ×, 缩放 s, 误差占比) and the columns hold only numbers, in their shortest form (0.9, −1) |
+| YarnBands | The YaRN band names go above the plot on two lines, each inside its band; legend on two rows |
+| NopeCount | The output bars sit right beside the matrix rows they belong to; captions shortened or split |
+| SwaReach | 6.5-unit cells, rows labeled with the layer number (header “层”) |
+| RopeRotation | The score curve under the circle |
+
+Some wide drawings were also small on desktop, and their text was raised: SmoothShift (8.5 px at 1280, now 10.8), MambaScan (value labels 9–9.5 → 10 units), FlashOnlineSoftmax (9–9.5 → 12.5 units), HcGain (10.5 → 14.5 units), MoeRoutingBias (10 → 14 units), ResidualAblate (10.5 → 11 units), QuantGrid (9.5–10 → 11 units), DsaPick and RadixTree.
+
+Also fixed in passing, in the same widgets:
+
+- Controls that broke inside a button or squeezed a group name to one character per line at 375 px: DeltaWrite and RopeRotation (mode buttons), KdaDecay (dimension tabs), BatchSlots (“一组请求”), NopeCount (“遮罩”, “输入” now sit on their own line above their buttons).
+- Legends whose swatch landed on a different line from its label: SmoothShift, QuantGrid, AwqScale (each swatch and label are now one unit).
+- GptqSteps: the compensation arrow covered the “0.6” label of w₂; it now lands between the old and new position. The w subscripts went from 8 to 10 units.
+- AwqScale: “误差占比” started 12 units left of the drawing; the label column is wider.
+- ChunkBudget: the axis title sat above the SVG box (y = 6 with 11.5-unit text); the wide viewBox now starts at y = −8.
+- DsaPick: the four remaining 不挑时 became 不做选择时, as in the article (see `review/site-wording.md`).
+
+New reader-facing text exists only in the narrow drawings, where a label had to be shortened or split: MambaScan (第 i 行：第 i 步的状态里各词占多少; the a-value sentence), AwqScale (row headers), NopeCount (注意力权重：行是当前词，列是被看的词; 输出), EpFanout (the notes regrouped into two lines), YarnBands (band names split), KdaDecay (α header), SwaReach (层), BatchSlots (caption split). Everything else reuses the existing strings.
+
+Verified on the dev server with transitions disabled, every button state and three slider positions of each widget, at 375, 414, 768 and 1280 px: smallest SVG text per widget 9.9–12.3 px at 375 px (was 3.1–8.9), and at least 9.7 px at the other three widths; 0 overlapping text, no text outside its drawing, no sideways scrolling. QuantGrid's code labels checked in all 12 bit-width × granularity combinations. Screenshots at 375 px of every widget, several in more than one state (RadixTree request 4, DeltaWrite step 4, KdaDecay slowest pair, SmoothShift and QuantGrid after a change, GptqSteps step 2, YarnBands with YaRN). Type check 0 errors, tests 10/10, 92 pages built, 0 broken references.
+
+Not done: the figures' text is still hard-coded Chinese (locale migration, see `review/site-wording.md` section 3); dark theme not checked for these widgets (no colors changed); ResidualDepth's wide arrow between the panels is a zero-length path that shows only its head, as before.
 
 ## Not covered
 

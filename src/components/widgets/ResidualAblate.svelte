@@ -21,8 +21,13 @@
   const ly = (p: number) => (Math.log10(Math.max(p, 10)) - LO) / (HI - LO);
   const ticks = [10, 100, 1e3, 1e4, 1e5, 1e6, 1e7, 1e8, 1e9];
   const tl: Record<number, string> = { 10: '10', 100: '100', 1e3: '1千', 1e4: '1万', 1e5: '10万', 1e6: '100万', 1e7: '1千万', 1e8: '1亿', 1e9: '10亿' };
-  const X0 = 52, CW = 620, H = 200, Y0 = 10;
-  const bw = CW / L;
+  // Two drawings of the same bars: wide, and narrow for phones (shown at about 0.9×; the wide one is 690 units, so its
+  // axis labels shrank to about 4 px there). Same scales, only the geometry differs.
+  type Geo = { cls: string; W: number; X0: number; CW: number; pad: number };
+  const WIDE: Geo = { cls: 'wide', W: 690, X0: 52, CW: 620, pad: 2 };
+  const NARROW: Geo = { cls: 'narrow', W: 300, X0: 46, CW: 248, pad: 1.2 };
+  const H = 200, Y0 = 10;
+  const bwOf = (g: Geo) => g.CW / L;
   const y = (p: number) => Y0 + H - ly(p) * H;
   const fmt = (p: number) => (p < 100 ? p.toFixed(2) : Math.round(p).toLocaleString('en-US'));
   const bad = (p: number) => p > BASE * 2;
@@ -37,33 +42,38 @@
   });
 </script>
 
+{#snippet chart(g: Geo)}
+  <svg viewBox="0 0 {g.W} {H + 46}" class="chart {g.cls}" role="group" aria-label="每次改一层时的困惑度">
+    {#each ticks as tk}
+      <line x1={g.X0} x2={g.X0 + g.CW} y1={y(tk)} y2={y(tk)} class="gl" />
+      <text x={g.X0 - 6} y={y(tk) + 4} class="yt">{tl[tk]}</text>
+    {/each}
+    <line x1={g.X0} x2={g.X0 + g.CW} y1={y(BASE)} y2={y(BASE)} class="base" />
+    <text x={g.X0 + g.CW - 4} y={y(BASE) - 5} class="bl">原模型 {BASE.toFixed(1)}</text>
+    {#key kind}
+      <g in:fade={t(2)}>
+        {#each vals as p, i}
+          <rect x={g.X0 + i * bwOf(g) + g.pad} y={y(p)} width={bwOf(g) - 2 * g.pad} height={Math.max(y(BASE) - y(p), 1.5)} rx="2" class="bar" class:bad={bad(p)} class:on={pick === i + 1} />
+        {/each}
+      </g>
+    {/key}
+    {#each vals as _, i}
+      <rect x={g.X0 + i * bwOf(g)} y={Y0} width={bwOf(g)} height={H + 22} class="hit" role="button" tabindex="0" aria-label="第 {i + 1} 层" aria-pressed={pick === i + 1}
+        onclick={() => (pick = i + 1)} onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick = i + 1; } if (e.key === 'ArrowRight') pick = Math.min(L, pick + 1); if (e.key === 'ArrowLeft') pick = Math.max(1, pick - 1); }} />
+      {#if (i + 1) % 3 === 1 || i + 1 === L}<text x={g.X0 + i * bwOf(g) + bwOf(g) / 2} y={Y0 + H + 16} class="xt" class:on={pick === i + 1}>{i + 1}</text>{/if}
+    {/each}
+    <rect x={g.X0 + (pick - 1) * bwOf(g)} y={Y0} width={bwOf(g)} height={H} class="sel" />
+    <text x={g.X0 + g.CW / 2} y={Y0 + H + 36} class="xl">改的是第几层（从 1 数）</text>
+  </svg>
+{/snippet}
+
 <figure class="figure ra">
   <div class="figure-body">
     <div class="modes" role="radiogroup" aria-label="怎么删">
       {#each kinds as k}<button type="button" class="chip-btn" role="radio" aria-checked={kind === k.id} onclick={() => (kind = k.id)}>{k.label}</button>{/each}
     </div>
-    <svg viewBox="0 0 690 {H + 46}" class="chart" role="group" aria-label="每次改一层时的困惑度">
-      {#each ticks as tk}
-        <line x1={X0} x2={X0 + CW} y1={y(tk)} y2={y(tk)} class="gl" />
-        <text x={X0 - 6} y={y(tk) + 4} class="yt">{tl[tk]}</text>
-      {/each}
-      <line x1={X0} x2={X0 + CW} y1={y(BASE)} y2={y(BASE)} class="base" />
-      <text x={X0 + CW - 4} y={y(BASE) - 5} class="bl">原模型 {BASE.toFixed(1)}</text>
-      {#key kind}
-        <g in:fade={t(2)}>
-          {#each vals as p, i}
-            <rect x={X0 + i * bw + 2} y={y(p)} width={bw - 4} height={Math.max(y(BASE) - y(p), 1.5)} rx="2" class="bar" class:bad={bad(p)} class:on={pick === i + 1} />
-          {/each}
-        </g>
-      {/key}
-      {#each vals as _, i}
-        <rect x={X0 + i * bw} y={Y0} width={bw} height={H + 22} class="hit" role="button" tabindex="0" aria-label="第 {i + 1} 层" aria-pressed={pick === i + 1}
-          onclick={() => (pick = i + 1)} onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick = i + 1; } if (e.key === 'ArrowRight') pick = Math.min(L, pick + 1); if (e.key === 'ArrowLeft') pick = Math.max(1, pick - 1); }} />
-        {#if (i + 1) % 3 === 1 || i + 1 === L}<text x={X0 + i * bw + bw / 2} y={Y0 + H + 16} class="xt" class:on={pick === i + 1}>{i + 1}</text>{/if}
-      {/each}
-      <rect x={X0 + (pick - 1) * bw} y={Y0} width={bw} height={H} class="sel" />
-      <text x={X0 + CW / 2} y={Y0 + H + 36} class="xl">改的是第几层（从 1 数）</text>
-    </svg>
+    {@render chart(WIDE)}
+    {@render chart(NARROW)}
 
     <div class="readout">
       <div class="stat"><span class="v num" class:bad={bad(v)}>{fmt(v)}</span><span class="k">第 {pick} 层：困惑度（越低越好）</span></div>
@@ -79,14 +89,21 @@
 <style>
   .modes { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.4rem; }
   .chart { display: block; width: 100%; max-width: 46rem; margin: 1rem auto 0; overflow: visible; }
+  .chart.narrow { display: none; }
+  @container (max-width: 34rem) {
+    .chart.wide { display: none; }
+    .chart.narrow { display: block; max-width: 19rem; }
+    .narrow .yt, .narrow .xt, .narrow .bl, .narrow .xl { font-size: 12px; }
+  }
   .gl { stroke: color-mix(in srgb, var(--fig-soft) 25%, transparent); stroke-width: 1; }
-  .yt, .xt { font-size: 10.5px; fill: var(--soft); font-variant-numeric: tabular-nums; }
+  /* Drawing units: the wide chart is shown at 0.9–1× */
+  .yt, .xt { font-size: 11px; fill: var(--soft); font-variant-numeric: tabular-nums; }
   .yt { text-anchor: end; }
   .xt { text-anchor: middle; }
   .xt.on { fill: var(--ink); }
   .xl { font-size: 11px; fill: var(--soft); text-anchor: middle; }
   .base { stroke: var(--fig-ink); stroke-width: 1.5; }
-  .bl { font-size: 10.5px; fill: var(--soft); text-anchor: end; }
+  .bl { font-size: 11px; fill: var(--soft); text-anchor: end; }
   .bar { fill: color-mix(in srgb, var(--fig-ink) 55%, var(--surface)); transition: fill var(--dur-1) var(--ease-out); }
   .bar.bad { fill: color-mix(in srgb, var(--c-bad) 18%, var(--surface)); stroke: var(--c-bad); stroke-width: 1.5; }
   .bar.on:not(.bad) { fill: var(--fig-ink); }

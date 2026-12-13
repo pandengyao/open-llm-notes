@@ -33,19 +33,47 @@
   let cos = $derived(Math.sqrt(Math.max(0, 1 - ratio * ratio)));
   let rmsStd = $derived(Math.sqrt(rms.reduce((a, v) => a + (v - mean(rms)) ** 2, 0) / N));
 
-  const X0 = 150, W = 520, BW = W / N, K = 15, CLIP = 3;
-  const rowY = [58, 148, 238];
+  const CLIP = 3;
+  // Two drawings of the same rows. Wide: names in a left column (720 units, shown at 0.85–1×). Narrow, for phones:
+  // each row's name goes on a line above its bars, so the drawing is 300 units wide and the names stay at about
+  // 10–12 px; in the wide drawing they shrank to about 4 px there.
+  type Geo = { cls: string; VW: number; VH: number; X0: number; W: number; K: number; pad: number; rowY: number[]; stacked: boolean };
+  const WIDE: Geo = { cls: 'wide', VW: 720, VH: 290, X0: 150, W: 520, K: 15, pad: 3, rowY: [58, 148, 238], stacked: false };
+  const NARROW: Geo = { cls: 'narrow', VW: 300, VH: 252, X0: 10, W: 280, K: 9, pad: 2.5, rowY: [52, 136, 220], stacked: true };
   const rowsMeta = [
     { k: '输入 x', s: '不归一化时子层看到的' },
     { k: 'LayerNorm', s: '减均值，除以标准差' },
     { k: 'RMSNorm', s: '只除以均方根' },
   ];
   let rows = $derived([x, ln, rms]);
-  const hh = (v: number) => Math.max(-CLIP, Math.min(CLIP, v)) * K;
+  const hh = (g: Geo, v: number) => Math.max(-CLIP, Math.min(CLIP, v)) * g.K;
   const fmt = (v: number) => (v >= 100 ? v.toFixed(0) : v >= 10 ? v.toFixed(1) : v.toFixed(2));
   const QWEN = { lo: 0.013, hi: 0.042 };
   let inQwen = $derived(ti === 1 && mu <= 0.05);
 </script>
+
+{#snippet rowsSvg(g: Geo)}
+  {@const BW = g.W / N}
+  <svg viewBox="0 0 {g.VW} {g.VH}" class="rows {g.cls}" role="img" aria-label="{tab.label} {val}：LayerNorm 和 RMSNorm 输出方向的余弦 {cos.toFixed(3)}">
+    {#each rows as r, ri}
+      {@const y = g.rowY[ri]}
+      {@const over = Math.max(...r.map(Math.abs)) > CLIP}
+      {#if g.stacked}
+        <text x={g.X0} y={y - g.K * CLIP - 10} class="rk">{rowsMeta[ri].k}<tspan class="rs" dx="8">{rowsMeta[ri].s}</tspan></text>
+        {#if ri === 0}<text x={g.X0 + g.W} y={y - g.K * CLIP - 10} class="side end clip-t" class:on={over}>超出画幅</text>{/if}
+      {:else}
+        <text x="0" y={y - 4} class="rk">{rowsMeta[ri].k}</text>
+        <text x="0" y={y + 14} class="rs">{rowsMeta[ri].s}</text>
+        {#if ri === 0}<text x={g.X0 + g.W + 14} y={y + 4} class="side clip-t" class:on={over}>超出画幅</text>{/if}
+      {/if}
+      <line x1={g.X0 - 6} x2={g.X0 + g.W + 6} y1={y} y2={y} class="zero" />
+      {#each r as v, i}
+        <rect x={g.X0 + i * BW + g.pad} y={y - g.K} width={BW - 2 * g.pad} height={g.K} rx="1.5" class="bar" class:clip={Math.abs(v) > CLIP} class:soft={ri === 0}
+          style="transform-origin: 0 {y}px; transform: scaleY({hh(g, v) / g.K})" />
+      {/each}
+    {/each}
+  </svg>
+{/snippet}
 
 <figure class="figure nc" class:dragging>
   <div class="figure-body">
@@ -68,21 +96,8 @@
     </div>
     {#key ti}<p class="fixed" in:fade={t(2)}>{ti === 0 ? '这一页只改放大倍数，均值 μ 固定为 0' : '这一页只改均值 μ，放大倍数固定为 ×1'}</p>{/key}
 
-    <svg viewBox="0 0 720 290" class="rows" role="img" aria-label="{tab.label} {val}：LayerNorm 和 RMSNorm 输出方向的余弦 {cos.toFixed(3)}">
-      {#each rows as r, ri}
-        {@const y = rowY[ri]}
-        <text x="0" y={y - 4} class="rk">{rowsMeta[ri].k}</text>
-        <text x="0" y={y + 14} class="rs">{rowsMeta[ri].s}</text>
-        <line x1={X0 - 6} x2={X0 + W + 6} y1={y} y2={y} class="zero" />
-        {#each r as v, i}
-          <rect x={X0 + i * BW + 3} y={y - K} width={BW - 6} height={K} rx="1.5" class="bar" class:clip={Math.abs(v) > CLIP} class:soft={ri === 0}
-            style="transform-origin: 0 {y}px; transform: scaleY({hh(v) / K})" />
-        {/each}
-        {#if ri === 0}
-          <text x={X0 + W + 14} y={y + 4} class="side clip-t" class:on={Math.max(...r.map(Math.abs)) > CLIP}>超出画幅</text>
-        {/if}
-      {/each}
-    </svg>
+    {@render rowsSvg(WIDE)}
+    {@render rowsSvg(NARROW)}
 
     <div class="readout">
       {#if ti === 0}
@@ -136,6 +151,12 @@
   .band span { position: absolute; left: 0; top: 0.15rem; white-space: nowrap; font-size: 0.7rem; color: var(--soft); }
 
   .rows { display: block; width: 100%; max-width: 46rem; margin: 0.4rem auto 0; overflow: visible; }
+  .rows.narrow { display: none; }
+  @container (max-width: 40rem) {
+    .rows.wide { display: none; }
+    .rows.narrow { display: block; max-width: 19rem; margin-top: 0.8rem; }
+    .narrow .rs, .narrow .side { font-size: 12px; }
+  }
   .rk { font-size: 14px; fill: var(--ink); }
   .rs { font-size: 11.5px; fill: var(--soft); }
   .zero { stroke: var(--fig-line); stroke-dasharray: 3 3; }
@@ -146,6 +167,7 @@
   .nc.dragging .bar { transition-duration: 0ms; }
   .side { font-size: 11.5px; fill: var(--c-bad-ink); opacity: 0; transition: opacity var(--dur-2) var(--ease-out); }
   .side.on { opacity: 1; }
+  .side.end { text-anchor: end; }
 
   .readout { max-width: 44rem; margin: 1rem auto 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 2.5rem; row-gap: 0.6rem; align-items: start; }
   .stat { display: flex; flex-direction: column; }

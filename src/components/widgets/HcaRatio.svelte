@@ -18,17 +18,58 @@
   const n0 = (n: number) => n.toLocaleString('en-US');
   const mLabel = (v: number) => (v >= 1024 ? `${v / 1024}K` : `${v}`);
 
+  // Geometry of the two drawings. Wide: the article column. Narrow: phones, where the two segment labels go above the bar
+  // (inside it they would not fit) with a swatch each.
+  type Geo = { cls: string; W: number; X0: number; X1: number; narrow: boolean };
+  const WIDE: Geo = { cls: 'wide', W: 700, X0: 20, X1: 680, narrow: false };
+  const NARROW: Geo = { cls: 'narrow', W: 300, X0: 8, X1: 288, narrow: true };
   // log axis
-  const AX0 = 20, AX1 = 680, L20 = 20;
-  const ax = (v: number) => AX0 + (Math.log2(v) / L20) * (AX1 - AX0);
+  const L20 = 20;
+  const ax = (g: Geo, v: number) => g.X0 + (Math.log2(v) / L20) * (g.X1 - g.X0);
   const axTicks = [1, 4, 16, 128, 1024, 8192, 65536, 1048576];
   const axLabel = (v: number) => (v >= 1048576 ? '1M' : v >= 1024 ? `${v / 1024}K` : `${v}`);
   // zoom on the last 512 tokens
-  const Z = 512, ZX0 = 20, ZX1 = 680, ZY = 112, ZH = 26;
-  const zx = (i: number) => ZX0 + (i / Z) * (ZX1 - ZX0);
+  const Z = 512, ZY = 4, ZH = 26;
+  const zx = (g: Geo, i: number) => g.X0 + (i / Z) * (g.X1 - g.X0);
   let blocks = $derived(m === 1 ? [] : m >= Z ? [[0, Z]] : Array.from({ length: Z / m }, (_, b) => [b * m, (b + 1) * m]));
   const winL = Z - W;
 </script>
+
+{#snippet barPanel(g: Geo)}
+  {@const by = g.narrow ? 20 : 4}
+  <svg viewBox="0 0 {g.W} {by + 42}" class="map {g.cls}" role="img" aria-label="前文 1M 个 token，每 {m} 个压成 1 条，每层要看 {entries} 条">
+    <rect x={g.X0} y={by} width={ax(g, m) - g.X0} height="22" class="seg left" style="width: {ax(g, m) - g.X0}px" />
+    <rect x={ax(g, m)} y={by} width={g.X1 - ax(g, m)} height="22" class="seg right" class:bad={mi <= 1} style="x: {ax(g, m)}px; width: {g.X1 - ax(g, m)}px" />
+    <rect x={ax(g, m) - 0.75} y={by - 4} width="1.5" height="30" class="div" style="x: {ax(g, m) - 0.75}px" />
+    {#each axTicks as v}
+      <line x1={ax(g, v)} x2={ax(g, v)} y1={by + 22} y2={by + 26} class="tk" />
+      <text x={ax(g, v)} y={by + 38} class="tl">{axLabel(v)}</text>
+    {/each}
+    {#if g.narrow}
+      <rect x={g.X0} y="3" width="9" height="9" rx="1.5" class="seg left" />
+      <text x={g.X0 + 13} y="11.5" class="sk">每条 {n0(m)} 个 token</text>
+      <text x={g.X1 - 13} y="11.5" class="sk end">{n0(T / m)} 条</text>
+      <rect x={g.X1 - 9} y="3" width="9" height="9" rx="1.5" class="seg right" class:bad={mi <= 1} />
+    {:else}
+      <text x={g.X0 + 4} y={by + 15} class="sl" style="opacity: {mi >= 2 ? 1 : 0}">每条 {n0(m)} 个 token</text>
+      <text x={g.X1 - 4} y={by + 15} class="sr" style="opacity: {mi <= 4 ? 1 : 0}">{n0(T / m)} 条</text>
+    {/if}
+  </svg>
+{/snippet}
+
+{#snippet zoomPanel(g: Geo)}
+  <svg viewBox="0 0 {g.W} {ZY + ZH + 24}" class="map zoom {g.cls}" aria-hidden="true">
+    {#if m === 1}
+      {#each Array(64) as _, j}<rect x={zx(g, j * 8) + 0.3} y={ZY} width={zx(g, 8) - g.X0 - 0.6} height={ZH} class="blk" />{/each}
+    {:else}
+      {#each blocks as [a, z], j (`${m}-${j}`)}
+        <rect x={zx(g, a) + 0.6} y={ZY} width={Math.max(0.8, zx(g, z) - zx(g, a) - 1.2)} height={ZH} rx="2" class="blk" class:alt={j % 2 === 1} />
+      {/each}
+    {/if}
+    <rect x={zx(g, winL)} y={ZY - 4} width={zx(g, Z) - zx(g, winL)} height={ZH + 8} rx="4" class="win" />
+    <text x={(zx(g, winL) + zx(g, Z)) / 2} y={ZY + ZH + 19} class="tl">窗口 128</text>
+  </svg>
+{/snippet}
 
 <figure class="figure hca" class:dragging>
   <div class="figure-body">
@@ -44,30 +85,15 @@
       <output class="num" for="hca-m">{m === 1 ? '不压' : `${n0(m)} → 1`}</output>
     </div>
 
-    <svg viewBox="0 0 700 176" class="map" role="img" aria-label="前文 1M 个 token，每 {m} 个压成 1 条，每层要看 {entries} 条">
-      <text x={AX0} y="14" class="hd">前文 1M 个 token = 每条合成几个 × 一共几条（对数轴）</text>
-      <rect x={AX0} y="24" width={ax(m) - AX0} height="22" class="seg left" style="width: {ax(m) - AX0}px" />
-      <rect x={ax(m)} y="24" width={AX1 - ax(m)} height="22" class="seg right" class:bad={mi <= 1} style="x: {ax(m)}px; width: {AX1 - ax(m)}px" />
-      <rect x={ax(m) - 0.75} y="20" width="1.5" height="30" class="div" style="x: {ax(m) - 0.75}px" />
-      {#each axTicks as v}
-        <line x1={ax(v)} x2={ax(v)} y1="46" y2="50" class="tk" />
-        <text x={ax(v)} y="61" class="tl">{axLabel(v)}</text>
-      {/each}
-      <text x={AX0 + 4} y="39" class="sl" style="opacity: {mi >= 2 ? 1 : 0}">每条 {n0(m)} 个 token</text>
-      <text x={AX1 - 4} y="39" class="sr" style="opacity: {mi <= 4 ? 1 : 0}">{n0(T / m)} 条</text>
-
-      <text x={ZX0} y={ZY - 12} class="hd">放大最后 512 个 token：同一块合成同一条，最右边 128 个由窗口原样看</text>
-      {#if m === 1}
-        {#each Array(64) as _, j}<rect x={zx(j * 8) + 0.3} y={ZY} width={zx(8) - ZX0 - 0.6} height={ZH} class="blk" />{/each}
-      {:else}
-        {#each blocks as [a, z], j (`${m}-${j}`)}
-          <rect x={zx(a) + 0.6} y={ZY} width={Math.max(0.8, zx(z) - zx(a) - 1.2)} height={ZH} rx="2" class="blk" class:alt={j % 2 === 1} />
-        {/each}
-      {/if}
-      <rect x={zx(winL)} y={ZY - 4} width={zx(Z) - zx(winL)} height={ZH + 8} rx="4" class="win" />
-      <text x={(zx(winL) + zx(Z)) / 2} y={ZY + ZH + 18} class="tl">窗口 128</text>
-      <text x={ZX0} y={ZY + ZH + 18} class="tl start">{m === 1 ? '每个 token 自己一条（示意每格 8 个）' : m >= Z ? `这 512 个都在同一条里（一条合成 ${n0(m)} 个）` : `每格一条，合成 ${m} 个 token`}</text>
-    </svg>
+    <!-- Two panels, each drawn twice from the same values: wide, and narrow for phones (shown at about 0.9×; the wide one
+         is 700 units, so on a phone its text shrank to about 4 px). Panel titles and the zoom caption are HTML. -->
+    <p class="hd">前文 1M 个 token = 每条合成几个 × 一共几条（对数轴）</p>
+    {@render barPanel(WIDE)}
+    {@render barPanel(NARROW)}
+    <p class="hd">放大最后 512 个 token：同一块合成同一条，最右边 128 个由窗口原样看</p>
+    {@render zoomPanel(WIDE)}
+    {@render zoomPanel(NARROW)}
+    <p class="cap">{m === 1 ? '每个 token 自己一条（示意每格 8 个）' : m >= Z ? `这 512 个都在同一条里（一条合成 ${n0(m)} 个）` : `每格一条，合成 ${m} 个 token`}</p>
 
     <div class="readout">
       <div class="stat">
@@ -115,11 +141,20 @@
   .ticks span { position: absolute; transform: translateX(-50%); font-size: 0.7rem; color: var(--soft); white-space: nowrap; font-variant-numeric: tabular-nums; }
   .ticks span.on { color: var(--ink); }
 
-  .map { display: block; width: 100%; max-width: 46rem; margin: 1rem auto 0; height: auto; }
-  .hd { font-family: var(--font-ui); font-size: 11.5px; fill: var(--fig-text); }
-  .tl { font-family: var(--font-ui); font-size: 10.5px; fill: var(--fig-text); text-anchor: middle; font-variant-numeric: tabular-nums; }
-  .tl.start { text-anchor: start; }
-  .sl, .sr { font-family: var(--font-ui); font-size: 11px; transition: opacity var(--dur-2) var(--ease-out); }
+  .map { display: block; width: 100%; max-width: 46rem; margin: 0.3rem auto 0; height: auto; overflow: visible; }
+  .map.narrow { display: none; }
+  .hd, .cap { max-width: 46rem; margin: 1rem auto 0; font-family: var(--font-ui); font-size: 0.76rem; line-height: 1.45; color: var(--fig-text); }
+  .cap { margin-top: 0.2rem; }
+  /* Drawing units: the wide drawing is shown at 0.85–0.95×, so 11.5–12 units stay at about 10 px */
+  .tl { font-family: var(--font-ui); font-size: 11.5px; fill: var(--fig-text); text-anchor: middle; font-variant-numeric: tabular-nums; }
+  .sl, .sr { font-family: var(--font-ui); font-size: 12px; transition: opacity var(--dur-2) var(--ease-out); }
+  .sk { font-family: var(--font-ui); font-size: 12px; fill: var(--ink); font-variant-numeric: tabular-nums; }
+  .sk.end { text-anchor: end; }
+  @container (max-width: 34rem) {
+    .map.wide { display: none; }
+    .map.narrow { display: block; max-width: 19rem; }
+    .narrow .tl { font-size: 12px; }
+  }
   .sl { fill: var(--ink); }
   .sr { fill: var(--surface); text-anchor: end; }
   .seg { transition: x var(--dur-3) var(--ease-move), width var(--dur-3) var(--ease-move), fill var(--dur-2) var(--ease-out); }

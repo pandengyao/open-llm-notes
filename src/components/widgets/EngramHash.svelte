@@ -44,10 +44,29 @@
 
   // Tables: one row of cells per head, as many cells as that head's prime; the number in a cell is how many 2-grams land in that row
   const CW = 22, GAP = 3;
+  // Each head's table is drawn twice: one line of up to 19 cells, and for phones lines of 10, which phones show at about 1×
+  // (a single line of 19 would shrink the counts to about 6 px)
+  const NARROW_PER_LINE = 10;
   const count = (p: number, r: number) => grams.filter((x) => rowOf(x, p) === r).length;
   const others = (p: number) => grams.filter((x) => x !== g && rowOf(x, p) === rowOf(g, p));
   const fmtE = (v: number) => (v >= 1 ? v.toFixed(1) : v >= 0.05 ? v.toFixed(2) : '< 0.05');
 </script>
+
+{#snippet cells(p: number, hi: number, maxPerLine: number, cls: string)}
+  <!-- Lines are balanced (11 cells → 6 + 5, not 10 + 1); the width stays maxPerLine cells so every head has the same cell size -->
+  {@const lines = Math.ceil(p / maxPerLine)}
+  {@const perLine = Math.ceil(p / lines)}
+  <svg viewBox="0 0 {maxPerLine * (CW + GAP)} {lines * (CW + GAP) - GAP}" class="cells {cls}" role="img" aria-label="头 {hi + 1}：{g.text} 落在第 {rowOf(g, p)} 行">
+    {#each Array(p) as _, r}
+      {@const c = count(p, r)}
+      {@const mine = r === rowOf(g, p)}
+      {@const x = (r % perLine) * (CW + GAP)}
+      {@const y = Math.floor(r / perLine) * (CW + GAP)}
+      <rect {x} {y} width={CW} height={CW} rx="3" class="cell" class:used={c > 0} class:mine class:clash={mine && c > 1} />
+      {#if c > 0}<text x={x + CW / 2} y={y + CW / 2 + 4} class="cn" class:mine>{c}</text>{/if}
+    {/each}
+  </svg>
+{/snippet}
 
 <figure class="figure egh">
   <div class="figure-body">
@@ -70,14 +89,8 @@
         {@const on = hi < k}
         <div class="trow" style="opacity: {on ? 1 : 0.28}" aria-hidden={!on}>
           <span class="tl">头 {hi + 1}<small>{p} 行</small></span>
-          <svg viewBox="0 0 {19 * (CW + GAP)} {CW}" class="cells" role="img" aria-label="头 {hi + 1}：{g.text} 落在第 {rowOf(g, p)} 行">
-            {#each Array(p) as _, r}
-              {@const c = count(p, r)}
-              {@const mine = r === rowOf(g, p)}
-              <rect x={r * (CW + GAP)} y="0" width={CW} height={CW} rx="3" class="cell" class:used={c > 0} class:mine class:clash={mine && c > 1} />
-              {#if c > 0}<text x={r * (CW + GAP) + CW / 2} y={CW / 2 + 4} class="cn" class:mine>{c}</text>{/if}
-            {/each}
-          </svg>
+          {@render cells(p, hi, 19, 'cells-wide')}
+          {@render cells(p, hi, NARROW_PER_LINE, 'cells-narrow')}
           <span class="same">{#key `${sel}-${hi}`}<span in:fade={t(2)}>{others(p).length ? '同一行还有：' + others(p).map((x) => x.text).join('、') : '这一行只有它'}</span>{/key}</span>
         </div>
       {/each}
@@ -127,6 +140,7 @@
   .tl { font-size: 0.82rem; color: var(--ink); display: flex; flex-direction: column; line-height: 1.25; }
   .tl small { font-size: 0.7rem; color: var(--soft); }
   .cells { width: 100%; display: block; }
+  .cells-narrow { display: none; }
   .cell { fill: var(--surface); stroke: var(--fig-line); stroke-width: 1; transition: fill var(--dur-2) var(--ease-out), stroke var(--dur-2) var(--ease-out); }
   .cell.used { fill: var(--fig-fill); }
   .cell.mine { fill: var(--fig-ink); stroke: var(--fig-ink); }
@@ -147,5 +161,10 @@
     .trow { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 0.3rem 0.6rem; }
     .cells { grid-column: 1 / -1; grid-row: 2; }
     .same { min-height: 0; justify-content: flex-end; text-align: right; }
+  }
+  /* Phones: lines of 10 cells, capped at 17rem so the counts grow to at most about 1.1× */
+  @container (max-width: 28rem) {
+    .cells-wide { display: none; }
+    .cells-narrow { display: block; max-width: 17rem; }
   }
 </style>

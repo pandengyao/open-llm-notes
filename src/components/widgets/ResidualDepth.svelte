@@ -14,13 +14,66 @@
   let dragging = $state(false);
   let row = $derived(modes[mode][step]);
   const D = data.d;
-  const W = 300, X0 = 92, X1 = 420, BW = W / D;
-  const K = 13, CLIP = 2.9;
-  const rowsY = [62, 170];
-  const h = (v: number) => Math.max(-CLIP, Math.min(CLIP, v)) * K;
+  const CLIP = 2.9;
+  // Two drawings of the same bars. Wide: input and output panels side by side (740 units, shown at 0.8–1×).
+  // Narrow, for phones: the output panel goes under the input panel, so the drawing is 300 units wide and its text
+  // stays at about 10–11 px; the side-by-side drawing shrank to a third there and its labels to about 4 px.
+  type Geo = {
+    cls: string; VW: number; VH: number; K: number; PW: number;
+    inX: number; outX: number; inY: number[]; outY: number[];
+    names: { x: number; y: number; r: number }[];
+    headIn: [number, number]; headOut: [number, number];
+    arrow: string; mid: [number, number]; midCls: string;
+  };
+  const WIDE: Geo = {
+    cls: 'wide', VW: 740, VH: 232, K: 13, PW: 300,
+    inX: 92, outX: 420, inY: [62, 170], outY: [62, 170],
+    names: [{ x: 40, y: 62, r: 0 }, { x: 40, y: 170, r: 1 }],
+    headIn: [242, 16], headOut: [570, 16],
+    // The gap between the panels only fits the arrowhead (the path has zero length, as before).
+    arrow: 'M 406 116 H 406', mid: [406, 106], midCls: 'mid',
+  };
+  const NARROW: Geo = {
+    cls: 'narrow', VW: 300, VH: 300, K: 8.5, PW: 264,
+    inX: 30, outX: 30, inY: [52, 112], outY: [224, 284],
+    names: [{ x: 12, y: 52, r: 0 }, { x: 12, y: 112, r: 1 }, { x: 12, y: 224, r: 0 }, { x: 12, y: 284, r: 1 }],
+    headIn: [162, 14], headOut: [162, 186],
+    arrow: 'M 162 140 V 166', mid: [172, 157], midCls: 'mid start',
+  };
+  const h = (g: Geo, v: number) => Math.max(-CLIP, Math.min(CLIP, v)) * g.K;
   const f2 = (x: number) => (x >= 0 ? '+' : '−') + Math.abs(x).toFixed(2);
   let lost = $derived(row.ex_pair > 0.9);
 </script>
+
+{#snippet strips(g: Geo)}
+  {@const BW = g.PW / D}
+  <svg viewBox="0 0 {g.VW} {g.VH}" class="strips {g.cls}" role="img" aria-label="穿过 {stops[step]} 层以后，输出和自己输入的余弦 {f2(row.ex_self)}，两个输出之间的余弦 {f2(row.ex_pair)}">
+    <text x={g.headIn[0]} y={g.headIn[1]} class="head">输入（两个互相垂直的向量）</text>
+    <text x={g.headOut[0]} y={g.headOut[1]} class="head">穿过 {stops[step]} 层以后</text>
+    {#each g.names as n}<text x={n.x} y={n.y + 5} class="name">{n.r === 0 ? 'A' : 'B'}</text>{/each}
+    {#each [0, 1] as r}
+      {@const yi = g.inY[r]}
+      {@const yo = g.outY[r]}
+      {@const inp = r === 0 ? data.A : data.B}
+      <line x1={g.inX - 4} x2={g.inX + g.PW + 4} y1={yi} y2={yi} class="base" />
+      <line x1={g.outX - 4} x2={g.outX + g.PW + 4} y1={yo} y2={yo} class="base" />
+      {#each inp as v, i}
+        <rect x={g.inX + i * BW + 0.8} y={v >= 0 ? yi - h(g, v) : yi} width={BW - 1.6} height={Math.abs(h(g, v))} rx="1" class="bar in" />
+      {/each}
+      {#key mode}
+        <g in:fade={t(2)}>
+          {#each (r === 0 ? row.outA : row.outB) as v, i}
+            <rect x={g.outX + i * BW + 0.8} y={yo - g.K} width={BW - 1.6} height={g.K} rx="1" class="bar out" class:bad={lost}
+              style="transform-origin: 0 {yo}px; transform: scaleY({h(g, v) / g.K})" />
+          {/each}
+        </g>
+      {/key}
+    {/each}
+    <path d={g.arrow} class="arrow" marker-end="url(#rd-arrow-{g.cls})" />
+    <text x={g.mid[0]} y={g.mid[1]} class={g.midCls}>{stops[step]} 层</text>
+    <defs><marker id="rd-arrow-{g.cls}" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M 0 0.5 L 7.5 4 L 0 7.5 Z" class="arrow-head" /></marker></defs>
+  </svg>
+{/snippet}
 
 <figure class="figure rd" class:dragging>
   <div class="figure-body">
@@ -42,31 +95,8 @@
       </div>
     </div>
 
-    <svg viewBox="0 0 740 232" class="strips" role="img" aria-label="穿过 {stops[step]} 层以后，输出和自己输入的余弦 {f2(row.ex_self)}，两个输出之间的余弦 {f2(row.ex_pair)}">
-      <text x={X0 + W / 2} y="16" class="head">输入（两个互相垂直的向量）</text>
-      <text x={X1 + W / 2} y="16" class="head">穿过 {stops[step]} 层以后</text>
-      {#each [0, 1] as r}
-        {@const y = rowsY[r]}
-        {@const inp = r === 0 ? data.A : data.B}
-        <text x="40" y={y + 5} class="name">{r === 0 ? 'A' : 'B'}</text>
-        <line x1={X0 - 4} x2={X0 + W + 4} y1={y} y2={y} class="base" />
-        <line x1={X1 - 4} x2={X1 + W + 4} y1={y} y2={y} class="base" />
-        {#each inp as v, i}
-          <rect x={X0 + i * BW + 0.8} y={v >= 0 ? y - h(v) : y} width={BW - 1.6} height={Math.abs(h(v))} rx="1" class="bar in" />
-        {/each}
-        {#key mode}
-          <g in:fade={t(2)}>
-            {#each (r === 0 ? row.outA : row.outB) as v, i}
-              <rect x={X1 + i * BW + 0.8} y={y - K} width={BW - 1.6} height={K} rx="1" class="bar out" class:bad={lost}
-                style="transform-origin: 0 {y}px; transform: scaleY({h(v) / K})" />
-            {/each}
-          </g>
-        {/key}
-      {/each}
-      <path d="M {X0 + W + 14} 116 H {X1 - 14}" class="arrow" marker-end="url(#rd-arrow)" />
-      <text x={(X0 + W + X1) / 2} y="106" class="mid">{stops[step]} 层</text>
-      <defs><marker id="rd-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M 0 0.5 L 7.5 4 L 0 7.5 Z" class="arrow-head" /></marker></defs>
-    </svg>
+    {@render strips(WIDE)}
+    {@render strips(NARROW)}
 
     <div class="readout">
       <div class="stat">
@@ -120,9 +150,15 @@
   .ticks span.on { color: var(--ink); font-weight: 650; }
 
   .strips { display: block; width: 100%; max-width: 46rem; margin: 0.6rem auto 0; overflow: visible; }
+  .strips.narrow { display: none; }
+  @container (max-width: 40rem) {
+    .strips.wide { display: none; }
+    .strips.narrow { display: block; max-width: 19rem; }
+  }
   .head { font-size: 12.5px; fill: var(--soft); text-anchor: middle; }
   .name { font-size: 15px; fill: var(--ink); text-anchor: middle; font-family: var(--font-serif); }
   .mid { font-size: 12px; fill: var(--soft); text-anchor: middle; }
+  .mid.start { text-anchor: start; }
   .base { stroke: var(--fig-line); stroke-width: 1; }
   .arrow { stroke: var(--fig-soft); stroke-width: 1.3; fill: none; }
   .arrow-head { fill: var(--fig-soft); }

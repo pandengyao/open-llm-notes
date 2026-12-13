@@ -30,12 +30,17 @@
   const pctTxt = (x: number) => (x < 0.001 ? '0' : x < 0.1 ? (x * 100).toFixed(1) : Math.round(x * 100).toString());
 
   // Layout: a heatmap on top (rows = key dimensions, columns = distance), three weight curves below
-  const LX = 128, CW = 6.6, RH = 14, HY = 30;
-  const CY = HY + 8 * RH + 48, CH = 84;
-  const px = (dt: number) => LX + dt * CW + CW / 2;
-  const py = (w: number) => CY + CH - w * CH;
-  const path = (a: number[], ds: number[]) => Array.from({ length: N }, (_, dt) => `${dt ? 'L' : 'M'} ${px(dt).toFixed(1)} ${py(curve(a, ds, dt)).toFixed(1)}`).join(' ');
-  let paths = $derived(picks.map((p) => path(alpha, p.dims)));
+  // Two drawings. Wide: row labels "第 j 维 · α" in a left column (600 units, shown at 1–1.1×). Narrow, for phones
+  // (306 units, shown at about 0.86×): rows are labeled with α alone, and the two headings wrap onto two lines each;
+  // in the wide drawing the labels shrank to about 5 px there.
+  type Geo = { cls: string; narrow: boolean; VW: number; LX: number; CW: number; RH: number; HY: number; CY: number; CH: number };
+  const WIDE: Geo = { cls: 'wide', narrow: false, VW: 600, LX: 128, CW: 6.6, RH: 14, HY: 30, CY: 30 + 8 * 14 + 48, CH: 84 };
+  const NARROW: Geo = { cls: 'narrow', narrow: true, VW: 306, LX: 46, CW: 3.9, RH: 16, HY: 52, CY: 242, CH: 76 };
+  const px = (g: Geo, dt: number) => g.LX + dt * g.CW + g.CW / 2;
+  const py = (g: Geo, w: number) => g.CY + g.CH - w * g.CH;
+  const path = (g: Geo, a: number[], ds: number[]) => Array.from({ length: N }, (_, dt) => `${dt ? 'L' : 'M'} ${px(g, dt).toFixed(1)} ${py(g, curve(a, ds, dt)).toFixed(1)}`).join(' ');
+  let paths = $derived({ wide: picks.map((p) => path(WIDE, alpha, p.dims)), narrow: picks.map((p) => path(NARROW, alpha, p.dims)) });
+  const aTxt = (a: number) => a.toFixed(3).replace(/0+$/, '').replace(/\.$/, '');
   const stateText = (m: 'gdn' | 'kda', i: number) => {
     if (m === 'gdn') return `Gated DeltaNet 的一个头只有一个门：8 维每步都保留 0.9，热图 8 行一模一样。不管 q、k 落在哪几维，权重都按同一条曲线随距离下降，三条曲线叠成了一条。这个头只有一种“记性”。`;
     return [
@@ -45,6 +50,46 @@
     ][i];
   };
 </script>
+
+{#snippet pic(g: Geo)}
+  <svg viewBox="0 0 {g.VW} {g.CY + g.CH + 30}" class="pic {g.cls}" role="img" aria-label="{mode === 'gdn' ? 'Gated DeltaNet' : 'KDA'}，q、k 落在{picks[pi].label}：半衰距离 {fmtHl(hl)} 步，32 步以前剩 {pctTxt(at32)}%">
+    {#if g.narrow}
+      <text x="4" y="14" class="head start">Δ 步以前写入的内容，这一维还剩多少</text>
+      <text x="4" y="30" class="head start">（每步乘一次保留率 <tspan class="sym">α</tspan>）</text>
+      <text x={g.LX - 6} y={g.HY - 5} class="rl sym">α</text>
+    {:else}
+      <text x={g.LX} y="18" class="head start">Δ 步以前写入的内容，这一维还剩多少（每步乘一次保留率）</text>
+    {/if}
+    {#each alpha as a, j}
+      {@const on = dims.includes(j)}
+      <text x={g.LX - 8} y={g.HY + j * g.RH + (g.RH - 2) / 2 + 4.5} class="rl num">{g.narrow ? aTxt(a) : `第 ${j + 1} 维 · ${aTxt(a)}`}</text>
+      {#each Array(N) as _, dt}
+        <rect x={g.LX + dt * g.CW} y={g.HY + j * g.RH} width={g.CW - 0.8} height={g.RH - 2} class="hc" style="fill-opacity: {0.05 + a ** dt * 0.8}" />
+      {/each}
+      <rect x={g.LX - 1.5} y={g.HY + j * g.RH - 1.5} width={N * g.CW + 2.2} height={g.RH + 1} rx="2" class="sel" class:on />
+    {/each}
+    {#each [0, 16, 32, 48, 63] as dt}
+      <text x={px(g, dt)} y={g.HY + 8 * g.RH + 12} class="ax">{dt}</text>
+    {/each}
+
+    {#if g.narrow}
+      <text x="4" y={g.CY - 26} class="head start">q、k 只落在所选两维时，给 Δ 步以前的</text>
+      <text x="4" y={g.CY - 10} class="head start">token 的权重（距离 0 时是 1）</text>
+    {:else}
+      <text x={g.LX} y={g.CY - 8} class="head start">q、k 只落在所选两维时，给 Δ 步以前的 token 的权重（距离 0 时是 1）</text>
+    {/if}
+    <line x1={g.LX} y1={g.CY + g.CH} x2={g.LX + N * g.CW} y2={g.CY + g.CH} class="axis" />
+    <line x1={g.LX} y1={py(g, 0.5)} x2={g.LX + N * g.CW} y2={py(g, 0.5)} class="ref" />
+    <text x={g.LX - 8} y={py(g, 0.5) + 4} class="rl">一半</text>
+    <text x={g.LX - 8} y={py(g, 1) + 4} class="rl">1</text>
+    <text x={g.LX - 8} y={g.CY + g.CH + 4} class="rl">0</text>
+    {#each paths[g.narrow ? 'narrow' : 'wide'] as d, i}
+      <path {d} style="d: path('{d}')" class="cv" class:on={i === pi} />
+    {/each}
+    <text x={px(g, 0)} y={g.CY + g.CH + 18} class="ax start">0</text>
+    <text x={g.LX + N * g.CW} y={g.CY + g.CH + 18} class="ax end">距离 Δ（步）63</text>
+  </svg>
+{/snippet}
 
 <figure class="figure kd">
   <div class="figure-body">
@@ -61,32 +106,8 @@
       </div>
     </div>
 
-    <svg viewBox="0 0 600 {CY + CH + 30}" class="pic" role="img" aria-label="{mode === 'gdn' ? 'Gated DeltaNet' : 'KDA'}，q、k 落在{picks[pi].label}：半衰距离 {fmtHl(hl)} 步，32 步以前剩 {pctTxt(at32)}%">
-      <text x={LX} y="18" class="head start">Δ 步以前写入的内容，这一维还剩多少（每步乘一次保留率）</text>
-      {#each alpha as a, j}
-        {@const on = dims.includes(j)}
-        <text x={LX - 8} y={HY + j * RH + 10.5} class="rl num">第 {j + 1} 维 · {a.toFixed(3).replace(/0+$/, '').replace(/\.$/, '')}</text>
-        {#each Array(N) as _, dt}
-          <rect x={LX + dt * CW} y={HY + j * RH} width={CW - 0.8} height={RH - 2} class="hc" style="fill-opacity: {0.05 + a ** dt * 0.8}" />
-        {/each}
-        <rect x={LX - 1.5} y={HY + j * RH - 1.5} width={N * CW + 2.2} height={RH + 1} rx="2" class="sel" class:on />
-      {/each}
-      {#each [0, 16, 32, 48, 63] as dt}
-        <text x={px(dt)} y={HY + 8 * RH + 12} class="ax">{dt}</text>
-      {/each}
-
-      <text x={LX} y={CY - 8} class="head start">q、k 只落在所选两维时，给 Δ 步以前的 token 的权重（距离 0 时是 1）</text>
-      <line x1={LX} y1={CY + CH} x2={LX + N * CW} y2={CY + CH} class="axis" />
-      <line x1={LX} y1={py(0.5)} x2={LX + N * CW} y2={py(0.5)} class="ref" />
-      <text x={LX - 8} y={py(0.5) + 4} class="rl">一半</text>
-      <text x={LX - 8} y={py(1) + 4} class="rl">1</text>
-      <text x={LX - 8} y={CY + CH + 4} class="rl">0</text>
-      {#each paths as d, i}
-        <path {d} style="d: path('{d}')" class="cv" class:on={i === pi} />
-      {/each}
-      <text x={px(0)} y={CY + CH + 18} class="ax start">0</text>
-      <text x={LX + N * CW} y={CY + CH + 18} class="ax end">距离 Δ（步）63</text>
-    </svg>
+    {@render pic(WIDE)}
+    {@render pic(NARROW)}
 
     <div class="readout">
       <div class="stat">
@@ -115,14 +136,22 @@
 <style>
   .controls { display: flex; flex-direction: column; align-items: center; gap: 0.6rem; margin-bottom: 0.6rem; }
   .modes { display: flex; gap: 0.35rem; flex-wrap: wrap; justify-content: center; }
-  .tabs { display: flex; gap: 0.3rem; align-items: center; }
+  .tabs { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.3rem; align-items: center; }
   .tabs .lab { font-size: 0.8rem; color: var(--soft); margin-right: 0.3rem; }
-  .tab { font: inherit; font-size: 0.8rem; min-height: 32px; padding: 0 0.6rem; border: 1px solid var(--line); border-radius: 8px; background: none; color: var(--text); cursor: pointer; transition: background-color var(--dur-1) var(--ease-out), color var(--dur-1) var(--ease-out), transform var(--dur-1) var(--ease-out); }
+  .tab { font: inherit; font-size: 0.8rem; min-height: 32px; padding: 0 0.6rem; border: 1px solid var(--line); border-radius: 8px; background: none; color: var(--text); cursor: pointer; white-space: nowrap; transition: background-color var(--dur-1) var(--ease-out), color var(--dur-1) var(--ease-out), transform var(--dur-1) var(--ease-out); }
   .tab:hover { color: var(--ink); background: var(--wash); }
   .tab:active { transform: scale(0.97); }
   .tab[aria-checked='true'] { color: var(--ink); background: var(--wash); border-color: var(--soft); }
 
   .pic { display: block; width: 100%; max-width: 46rem; margin: 0.6rem auto 0; height: auto; }
+  .pic.narrow { display: none; }
+  @container (max-width: 40rem) {
+    .pic.wide { display: none; }
+    .pic.narrow { display: block; max-width: 19rem; }
+    .narrow .head, .narrow .rl, .narrow .ax { font-size: 12px; }
+  }
+  .sym { font-family: 'KaTeX_Math', 'Times New Roman', serif; font-style: italic; }
+  .rl.sym { font-size: 14px; }
   .head { font-family: var(--font-ui); font-size: 11.5px; fill: var(--fig-text); }
   .head.start { text-anchor: start; }
   .rl { font-family: var(--font-ui); font-size: 10.5px; fill: var(--fig-text); text-anchor: end; }

@@ -36,7 +36,6 @@
   // The y-axis is fixed at −0.11…0.17 so the scale doesn't change between settings: the max original value is 0.097; the max quantized value is 0.164 at per-tensor 3-bit (0.097 rounds to grid point 1),
   // and the min is −0.097 at g128 2-bit. Quantized values for all 12 combinations fall within this range, so no bar sticks out of the canvas.
   const TOP = 0.17, BOT = -0.11, H = 248, PAD = 14;
-  const y = (v: number) => PAD + ((TOP - v) / (TOP - BOT)) * (H - 2 * PAD);
   // Grid lines: draw only those within the visible range; when too dense (spacing under 5px) draw none and explain it below the figure instead
   let levels = $derived.by(() => {
     const px = (step / (TOP - BOT)) * (H - 2 * PAD);
@@ -45,13 +44,42 @@
     for (let c = -K; c <= K; c++) if (c * step <= TOP && c * step >= BOT) ls.push(c);
     return { dense: false, ls };
   });
-  const X0 = 46, COLW = 30, WIDTH = X0 + COLW * 16 + 10;
-  const cx = (i: number) => X0 + COLW * i + COLW / 2;
+  // Two drawings. Wide: 536 units, shown at 1.1–1.2×. Narrow, for phones: 290 units (shown at about 0.9×) with
+  // narrower columns and a taller plot; in the wide drawing the labels shrank to about 5 px there.
+  // LF = code-label font size in drawing units; labels are thinned to every 2nd (or more) code when they would collide.
+  type Geo = { cls: string; H: number; X0: number; COLW: number; BW: number; WIDTH: number; LF: number };
+  const WIDE: Geo = { cls: 'wide', H, X0: 46, COLW: 30, BW: 18, WIDTH: 46 + 30 * 16 + 10, LF: 11 };
+  const NARROW: Geo = { cls: 'narrow', H: 280, X0: 36, COLW: 15.5, BW: 11, WIDTH: 36 + 15.5 * 16 + 6, LF: 12 };
+  const y = (g: Geo, v: number) => PAD + ((TOP - v) / (TOP - BOT)) * (g.H - 2 * PAD);
+  const cx = (g: Geo, i: number) => g.X0 + g.COLW * i + g.COLW / 2;
+  const stride = (g: Geo) => Math.max(1, Math.ceil((g.LF * 1.15) / ((step / (TOP - BOT)) * (g.H - 2 * PAD))));
   const fmt = (v: number) => (Math.abs(v) < 1e-9 ? '0' : v.toFixed(Math.abs(v) < 0.01 ? 4 : 3));
   let prev = $state('');
   function pickB(i: number) { if (i === bi) return; prev = `${BITS[bi]} 位 → ${BITS[i]} 位：`; bi = i; }
   function pickG(i: number) { if (i === gi) return; prev = `${grans[gi].label} → ${grans[i].label}：`; gi = i; }
 </script>
+
+{#snippet plot(g: Geo)}
+  {@const st = stride(g)}
+  <svg viewBox="0 0 {g.WIDTH} {g.H + 22}" class="plot {g.cls}" role="img" aria-label="16 个权重量化前后的值，步长 {fmt(step)}，其中 {zeros} 个被取成 0">
+    {#each levels.ls as c (c)}
+      <line x1={g.X0} x2={g.WIDTH - 10} y1={y(g, c * step)} y2={y(g, c * step)} class="lv" class:zero={c === 0} in:fade={t(2)} />
+      {#if c % st === 0}<text x={g.X0 - 6} y={y(g, c * step) + 3.5} class="lvl" in:fade={t(2)}>{c}</text>{/if}
+    {/each}
+    {#if levels.dense}<line x1={g.X0} x2={g.WIDTH - 10} y1={y(g, 0)} y2={y(g, 0)} class="lv zero" />{/if}
+    {#each W as w, i}
+      {@const q = Q[i]}
+      {@const lost = codes[i] === 0 && Math.abs(w) > 0.002}
+      {@const x = cx(g, i) - g.BW / 2}
+      <rect {x} width={g.BW} y={Math.min(y(g, w), y(g, 0))} height={Math.abs(y(g, w) - y(g, 0))} rx="2" class="orig" />
+      <rect {x} width={g.BW} rx="2" class="qbar" style="y: {Math.min(y(g, q), y(g, 0))}px; height: {Math.max(Math.abs(y(g, q) - y(g, 0)), 0.01)}px" />
+      <circle cx={cx(g, i)} cy={y(g, w)} r="2.6" class="dot" />
+      {#if lost}<rect {x} y={y(g, 0) - 3} width={g.BW} height="6" rx="2" class="lostmark" in:fade={t(2)} />{/if}
+    {/each}
+    <text x={g.X0 - 6} y={PAD - 2} class="axl">编码</text>
+    <text x={(g.X0 + g.WIDTH) / 2} y={g.H + 16} class="axl mid">16 个输入通道（第 1608–1623 个）</text>
+  </svg>
+{/snippet}
 
 <figure class="figure qg">
   <div class="figure-body">
@@ -67,24 +95,9 @@
       {/each}
     </div>
 
-    <svg viewBox="0 0 {WIDTH} {H + 22}" class="plot" role="img" aria-label="16 个权重量化前后的值，步长 {fmt(step)}，其中 {zeros} 个被取成 0">
-      {#each levels.ls as c (c)}
-        <line x1={X0} x2={WIDTH - 10} y1={y(c * step)} y2={y(c * step)} class="lv" class:zero={c === 0} in:fade={t(2)} />
-        <text x={X0 - 6} y={y(c * step) + 3.5} class="lvl" in:fade={t(2)}>{c}</text>
-      {/each}
-      {#if levels.dense}<line x1={X0} x2={WIDTH - 10} y1={y(0)} y2={y(0)} class="lv zero" />{/if}
-      {#each W as w, i}
-        {@const q = Q[i]}
-        {@const lost = codes[i] === 0 && Math.abs(w) > 0.002}
-        <rect x={cx(i) - 9} width="18" y={Math.min(y(w), y(0))} height={Math.abs(y(w) - y(0))} rx="2" class="orig" />
-        <rect x={cx(i) - 9} width="18" rx="2" class="qbar" style="y: {Math.min(y(q), y(0))}px; height: {Math.max(Math.abs(y(q) - y(0)), 0.01)}px" />
-        <circle cx={cx(i)} cy={y(w)} r="2.6" class="dot" />
-        {#if lost}<rect x={cx(i) - 9} y={y(0) - 3} width="18" height="6" rx="2" class="lostmark" in:fade={t(2)} />{/if}
-      {/each}
-      <text x={X0 - 6} y={PAD - 2} class="axl">编码</text>
-      <text x={(X0 + WIDTH) / 2} y={H + 16} class="axl mid">16 个输入通道（第 1608–1623 个）</text>
-    </svg>
-    <p class="legend"><span class="sw o"></span>原来的权重（圆点是精确值）<span class="sw q"></span>量化后实际用的值 <span class="sw l"></span>本来不是 0、被取成了 0 <span class="dense" class:on={levels.dense} aria-hidden={!levels.dense}>格点太密，没有画出来</span></p>
+    {@render plot(WIDE)}
+    {@render plot(NARROW)}
+    <p class="legend"><span class="li"><span class="sw o"></span>原来的权重（圆点是精确值）</span><span class="li"><span class="sw q"></span>量化后实际用的值</span><span class="li"><span class="sw l"></span>本来不是 0、被取成了 0</span><span class="dense" class:on={levels.dense} aria-hidden={!levels.dense}>格点太密，没有画出来</span></p>
 
     <div class="readout">
       <div class="stat">
@@ -120,17 +133,25 @@
   .tab[aria-checked='true'] { color: var(--ink); background: var(--wash); border-color: var(--soft); }
 
   .plot { display: block; width: 100%; max-width: 40rem; margin: 1rem auto 0; height: auto; overflow: visible; }
+  .plot.narrow { display: none; }
+  @container (max-width: 36rem) {
+    .plot.wide { display: none; }
+    .plot.narrow { display: block; max-width: 19rem; }
+    .narrow .lvl, .narrow .axl { font-size: 12px; }
+  }
   .lv { stroke: var(--fig-line); stroke-width: 1; }
   .lv.zero { stroke: var(--fig-soft); }
-  .lvl { font-size: 9.5px; fill: var(--fig-text); text-anchor: end; font-variant-numeric: tabular-nums; }
-  .axl { font-size: 10px; fill: var(--fig-text); text-anchor: end; }
+  .lvl { font-size: 11px; fill: var(--fig-text); text-anchor: end; font-variant-numeric: tabular-nums; }
+  .axl { font-size: 11px; fill: var(--fig-text); text-anchor: end; }
   .axl.mid { text-anchor: middle; }
   .orig { fill: var(--fig-fill); stroke: var(--fig-line); stroke-width: 1; }
   .qbar { fill: none; stroke: var(--fig-ink); stroke-width: 1.5; transition: y var(--dur-3) var(--ease-move), height var(--dur-3) var(--ease-move); }
   .dot { fill: var(--fig-soft); }
   .lostmark { fill: color-mix(in srgb, var(--c-bad) 18%, var(--surface)); stroke: var(--c-bad); stroke-width: 1.5; }
   .legend { margin: 0.5rem 0 0; text-align: center; font-size: 0.76rem; color: var(--soft); display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0.3rem 0.5rem; }
-  .sw { display: inline-block; width: 12px; height: 10px; border-radius: 2px; vertical-align: -1px; margin-left: 0.5rem; }
+  /* Each swatch stays on the same line as its label */
+  .li { display: inline-flex; align-items: center; gap: 0.35rem; }
+  .sw { display: inline-block; flex: none; width: 12px; height: 10px; border-radius: 2px; }
   .sw.o { background: var(--fig-fill); border: 1px solid var(--fig-line); }
   .sw.q { border: 1.5px solid var(--fig-ink); }
   .sw.l { background: color-mix(in srgb, var(--c-bad) 18%, var(--surface)); border: 1.5px solid var(--c-bad); }

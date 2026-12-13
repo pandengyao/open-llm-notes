@@ -22,13 +22,45 @@
   let ok = $derived(reach > dist);
   let need = $derived(Math.ceil(dist / (W - 1)));
 
-  const CX = 13, CY = 17, X0 = 70, Y0 = 18;
-  const px = (i: number) => X0 + i * CX;
+  // Two drawings. Wide: 610 units, shown at about 1×. Narrow, for phones: 300 units (shown at about 0.88×), narrower
+  // cells and rows labeled with the layer number only; in the wide drawing the labels shrank to about 5 px there.
+  type Geo = { cls: string; narrow: boolean; CX: number; CY: number; X0: number; Y0: number; VW: number; H: number };
+  const geo = (cls: string, narrow: boolean, CX: number, CY: number, X0: number, Y0: number, padR: number): Geo =>
+    ({ cls, narrow, CX, CY, X0, Y0, VW: X0 + N * CX + padR, H: Y0 + (MAXL + 1) * CY + 30 });
+  const WIDE = geo('wide', false, 13, 17, 70, 18, 20);
+  const NARROW = geo('narrow', true, 6.5, 14, 30, 22, 10);
+  const px = (g: Geo, i: number) => g.X0 + i * g.CX;
   // rows: layer = 0 is the input, layer = Lc is the top layer
-  const rowY = (layer: number) => Y0 + (MAXL - layer) * CY;
-  const H = Y0 + (MAXL + 1) * CY + 30;
-  let bd = $derived(`M ${px(last - W + 1) + 1} ${rowY(Lc) - 3} v -4 H ${px(last) + CX - 1} v 4`);
+  const rowY = (g: Geo, layer: number) => g.Y0 + (MAXL - layer) * g.CY;
+  const bd = (g: Geo) => `M ${px(g, last - W + 1) + 1} ${rowY(g, Lc) - 3} v -4 H ${px(g, last) + g.CX - 1} v 4`;
 </script>
+
+{#snippet grid(g: Geo)}
+  {@const CX = g.CX}
+  {@const CY = g.CY}
+  {@const d = bd(g)}
+  <svg viewBox="0 0 {g.VW} {g.H}" class="grid {g.cls}" role="img" aria-label="窗口 {W}、{Lc} 层时，最上面一层的最后一个词能依赖到 {cover} 个输入 token">
+    {#if g.narrow}<text x={g.X0 - 4} y={g.Y0 - 8} class="rl">层</text>{/if}
+    {#each Array(MAXL + 1) as _, layer}
+      {@const y = rowY(g, layer)}
+      {@const active = layer <= Lc}
+      {@const depth = Lc - layer}
+      <text x={g.X0 - (g.narrow ? 4 : 10)} y={y + CY / 2 + (g.narrow ? 3.5 : 5)} class="rl" class:off={!active}>{layer === 0 ? '输入' : g.narrow ? layer : `第 ${layer} 层`}</text>
+      {#each Array(N) as _, i}
+        {@const inCone = active && i >= left(depth)}
+        <rect x={px(g, i) + (g.narrow ? 0.6 : 1)} y={y + 2} width={CX - (g.narrow ? 1.2 : 2)} height={CY - (g.narrow ? 4 : 5)} rx={g.narrow ? 1.2 : 2}
+          class="c" class:on={inCone} class:top={active && layer === Lc && i === last} class:off={!active}
+          class:tgt={i === target && layer === 0} class:miss={i === target && layer === 0 && !ok} />
+      {/each}
+    {/each}
+    <!-- Window-width ruler: drawn on the top layer, spanning W tokens back from the current token -->
+    <path {d} style="d: path('{d}')" class="brace" />
+    <text x={px(g, last - W / 2 + 1)} y={rowY(g, Lc) - 10} class="bl">W = {W}</text>
+    <text x={px(g, target) + CX / 2} y={rowY(g, 0) + CY + 12} class="tl" class:miss-t={!ok}>关键词</text>
+    <text x={g.narrow ? px(g, last) + CX : px(g, last) + CX / 2} y={rowY(g, 0) + CY + 12} class="tl" class:end={g.narrow}>当前词</text>
+    <text x={px(g, target) + CX / 2} y={rowY(g, 0) + CY + 24} class="tl soft">相隔 {dist}</text>
+  </svg>
+{/snippet}
 
 <figure class="figure swa" class:dragging>
   <div class="figure-body">
@@ -45,26 +77,8 @@
       </span>
     </div>
 
-    <svg viewBox="0 0 {X0 + N * CX + 20} {H}" class="grid" role="img" aria-label="窗口 {W}、{Lc} 层时，最上面一层的最后一个词能依赖到 {cover} 个输入 token">
-      {#each Array(MAXL + 1) as _, layer}
-        {@const y = rowY(layer)}
-        {@const active = layer <= Lc}
-        {@const depth = Lc - layer}
-        <text x={X0 - 10} y={y + CY / 2 + 5} class="rl" class:off={!active}>{layer === 0 ? '输入' : `第 ${layer} 层`}</text>
-        {#each Array(N) as _, i}
-          {@const inCone = active && i >= left(depth)}
-          <rect x={px(i) + 1} y={y + 2} width={CX - 2} height={CY - 5} rx="2"
-            class="c" class:on={inCone} class:top={active && layer === Lc && i === last} class:off={!active}
-            class:tgt={i === target && layer === 0} class:miss={i === target && layer === 0 && !ok} />
-        {/each}
-      {/each}
-      <!-- Window-width ruler: drawn on the top layer, spanning W tokens back from the current token -->
-      <path d={bd} style="d: path('{bd}')" class="brace" />
-      <text x={px(last - W / 2 + 1)} y={rowY(Lc) - 10} class="bl">W = {W}</text>
-      <text x={px(target) + CX / 2} y={rowY(0) + CY + 12} class="tl" class:miss-t={!ok}>关键词</text>
-      <text x={px(last) + CX / 2} y={rowY(0) + CY + 12} class="tl">当前词</text>
-      <text x={px(target) + CX / 2} y={rowY(0) + CY + 24} class="tl soft">相隔 {dist}</text>
-    </svg>
+    {@render grid(WIDE)}
+    {@render grid(NARROW)}
 
     <div class="readout">
       <div class="stat">
@@ -111,6 +125,12 @@
   .w-btn[aria-checked='true'] { color: var(--ink); background: var(--wash); border-color: var(--soft); }
 
   .grid { display: block; width: 100%; max-width: 44rem; margin: 1.2rem auto 0; height: auto; }
+  .grid.narrow { display: none; }
+  @container (max-width: 40rem) {
+    .grid.wide { display: none; }
+    .grid.narrow { display: block; max-width: 19rem; }
+    .narrow .rl, .narrow .bl, .narrow .tl { font-size: 12px; }
+  }
   .rl { font-family: var(--font-ui); font-size: 11.5px; fill: var(--fig-text); text-anchor: end; transition: opacity var(--dur-2) var(--ease-out); }
   .rl.off { opacity: 0.35; }
   .c { fill: var(--fig-fill); transition: fill var(--dur-2) var(--ease-out), opacity var(--dur-2) var(--ease-out); }
@@ -124,6 +144,7 @@
   .bl { font-family: var(--font-ui); font-size: 11.5px; fill: var(--ink); text-anchor: middle; }
   .tl { font-family: var(--font-ui); font-size: 11.5px; fill: var(--ink); text-anchor: middle; }
   .tl.soft { fill: var(--fig-text); }
+  .tl.end { text-anchor: end; }
   .tl.miss-t { fill: var(--c-bad-ink); }
 
   .readout { max-width: 44rem; margin: 1.1rem auto 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 1.5rem; row-gap: 0.6rem; align-items: start; }

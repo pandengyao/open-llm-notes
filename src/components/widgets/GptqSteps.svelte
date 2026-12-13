@@ -37,14 +37,52 @@
   let finalOther = $derived(err(steps[mode === 'rtn' ? 'gptq' : 'rtn'][3].w));
   let comp = $derived(mode === 'gptq' && si >= 2);
 
+  // Two drawings. Wide: weights and outputs side by side (560 units, shown at about 1.1×). Narrow, for phones: the
+  // output panel goes under the weight panel (300 units, shown at about 0.88×); in the wide drawing the labels
+  // shrank to about 5 px there. WY / OY = the rows of the weight and output panels.
+  type Geo = { cls: string; VW: number; VH: number; L: number; R: number; BX: number; BW: number; WY: number[]; OY: number[]; hd2: [number, number] };
+  const WIDE: Geo = { cls: 'wide', VW: 560, VH: 150, L: 60, R: 300, BX: 380, BW: 150, WY: [44, 104], OY: [44, 104], hd2: [455, 14] };
+  const NARROW: Geo = { cls: 'narrow', VW: 300, VH: 256, L: 40, R: 284, BX: 70, BW: 180, WY: [44, 104], OY: [182, 218], hd2: [160, 154] };
   // number line: −0.15 to 1.15
-  const L = 60, Rr = 300;
-  const nx = (v: number) => L + ((v + 0.15) / 1.3) * (Rr - L);
+  const nx = (g: Geo, v: number) => g.L + ((v + 0.15) / 1.3) * (g.R - g.L);
   // output bars: 0 to 1
-  const BX = 380, BW = 150;
-  const bx = (v: number) => BX + v * BW;
-  const ROWY = [44, 104];
+  const bx = (g: Geo, v: number) => g.BX + v * g.BW;
 </script>
+
+{#snippet pl(g: Geo)}
+  <svg viewBox="0 0 {g.VW} {g.VH}" class="pl {g.cls}" role="img" aria-label="两个权重分别是 {w[0]} 和 {w[1]}，两条样本的输出是 {y[0].toFixed(2)} 和 {y[1].toFixed(2)}，原来是 0.8 和 0.4">
+    <defs>
+      <marker id="gs-arr-{g.cls}" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L8,4 L0,8 z" class="arrhead" /></marker>
+    </defs>
+    <text x={(g.L + g.R) / 2} y="14" class="hd">权重和格点</text>
+    <text x={g.hd2[0]} y={g.hd2[1]} class="hd">这一层的输出</text>
+    {#each [0, 1] as j}
+      <text x="10" y={g.WY[j] + 4} class="rl">w<tspan baseline-shift="sub" font-size="10">{j + 1}</tspan></text>
+      <line x1={g.L} x2={g.R} y1={g.WY[j]} y2={g.WY[j]} class="axis" />
+      {#each [0, 1] as gv}
+        <line x1={nx(g, gv)} x2={nx(g, gv)} y1={g.WY[j] - 9} y2={g.WY[j] + 9} class="grid" />
+        <text x={nx(g, gv)} y={g.WY[j] + 22} class="tk">{gv}</text>
+      {/each}
+      <circle cx={nx(g, 0.4)} cy={g.WY[j]} r="5" class="ghost" />
+      <g class="mv" style="transform: translateX({nx(g, w[j])}px)">
+        <circle cx="0" cy={g.WY[j]} r="6" class="dot" class:q={st.done[j]} />
+        <text x="0" y={g.WY[j] - 12} class="val">{w[j].toFixed(1)}</text>
+      </g>
+    {/each}
+    <!-- The arrow lands between the old and new position of w₂, clear of the value label above the dot -->
+    <path d="M {nx(g, 0.4)} {g.WY[0] + 12} C {nx(g, 0.4) + 30} {g.WY[0] + 32}, {nx(g, 0.5)} {g.WY[1] - 32}, {nx(g, 0.5)} {g.WY[1] - 9}" class="comp" class:on={comp} marker-end="url(#gs-arr-{g.cls})" />
+    <text x={nx(g, 0.62) + 8} y={(g.WY[0] + g.WY[1]) / 2 + 4} class="comp-t" class:on={comp}>+0.2</text>
+
+    {#each [0, 1] as tt}
+      <text x={g.BX - 10} y={g.OY[tt] + 4} class="rl end">样本 {tt + 1}</text>
+      <line x1={bx(g, 0)} x2={bx(g, 0)} y1={g.OY[tt] - 12} y2={g.OY[tt] + 12} class="axis" />
+      <rect x={bx(g, 0)} y={g.OY[tt] - 8} height="16" rx="2" class="bar" style="width: {Math.max(y[tt], 0) * g.BW}px" />
+      <line x1={bx(g, Y[tt])} x2={bx(g, Y[tt])} y1={g.OY[tt] - 13} y2={g.OY[tt] + 13} class="ref" />
+      <text x={bx(g, 1) + 6} y={g.OY[tt] + 4} class="ov num">{y[tt].toFixed(1)}</text>
+    {/each}
+    <text x={bx(g, 0.8)} y={g.OY[1] + 30} class="tk">虚线 = 原输出</text>
+  </svg>
+{/snippet}
 
 <figure class="figure gs">
   <div class="figure-body">
@@ -59,37 +97,8 @@
       <button type="button" class="step-btn next" onclick={() => (si = (si + 1) % 4)}>{si === 3 ? '从头再来' : '下一步'}</button>
     </div>
 
-    <svg viewBox="0 0 560 150" class="pl" role="img" aria-label="两个权重分别是 {w[0]} 和 {w[1]}，两条样本的输出是 {y[0].toFixed(2)} 和 {y[1].toFixed(2)}，原来是 0.8 和 0.4">
-      <defs>
-        <marker id="gs-arr" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L8,4 L0,8 z" class="arrhead" /></marker>
-      </defs>
-      <text x={(L + Rr) / 2} y="14" class="hd">权重和格点</text>
-      <text x={BX + BW / 2} y="14" class="hd">这一层的输出</text>
-      {#each [0, 1] as j}
-        <text x="10" y={ROWY[j] + 4} class="rl">w<tspan baseline-shift="sub" font-size="8">{j + 1}</tspan></text>
-        <line x1={L} x2={Rr} y1={ROWY[j]} y2={ROWY[j]} class="axis" />
-        {#each [0, 1] as g}
-          <line x1={nx(g)} x2={nx(g)} y1={ROWY[j] - 9} y2={ROWY[j] + 9} class="grid" />
-          <text x={nx(g)} y={ROWY[j] + 22} class="tk">{g}</text>
-        {/each}
-        <circle cx={nx(0.4)} cy={ROWY[j]} r="5" class="ghost" />
-        <g class="mv" style="transform: translateX({nx(w[j])}px)">
-          <circle cx="0" cy={ROWY[j]} r="6" class="dot" class:q={st.done[j]} />
-          <text x="0" y={ROWY[j] - 12} class="val">{w[j].toFixed(1)}</text>
-        </g>
-      {/each}
-      <path d="M {nx(0.4)} {ROWY[0] + 12} C {nx(0.4) + 30} {ROWY[0] + 32}, {nx(0.5)} {ROWY[1] - 32}, {nx(0.58)} {ROWY[1] - 9}" class="comp" class:on={comp} marker-end="url(#gs-arr)" />
-      <text x={nx(0.62) + 8} y={(ROWY[0] + ROWY[1]) / 2 + 4} class="comp-t" class:on={comp}>+0.2</text>
-
-      {#each [0, 1] as tt}
-        <text x={BX - 10} y={ROWY[tt] + 4} class="rl end">样本 {tt + 1}</text>
-        <line x1={bx(0)} x2={bx(0)} y1={ROWY[tt] - 12} y2={ROWY[tt] + 12} class="axis" />
-        <rect x={bx(0)} y={ROWY[tt] - 8} height="16" rx="2" class="bar" style="width: {Math.max(y[tt], 0) * BW}px" />
-        <line x1={bx(Y[tt])} x2={bx(Y[tt])} y1={ROWY[tt] - 13} y2={ROWY[tt] + 13} class="ref" />
-        <text x={bx(1) + 6} y={ROWY[tt] + 4} class="ov num">{y[tt].toFixed(1)}</text>
-      {/each}
-      <text x={bx(0.8)} y={ROWY[1] + 30} class="tk">虚线 = 原输出</text>
-    </svg>
+    {@render pl(WIDE)}
+    {@render pl(NARROW)}
 
     <div class="readout">
       <div class="stat">
@@ -121,6 +130,12 @@
   .step-btn.next { margin-left: 0.5rem; color: var(--ink); border-color: var(--soft); min-width: 5.5rem; justify-content: center; }
 
   .pl { display: block; width: 100%; max-width: 40rem; margin: 1.1rem auto 0; height: auto; overflow: visible; }
+  .pl.narrow { display: none; }
+  @container (max-width: 36rem) {
+    .pl.wide { display: none; }
+    .pl.narrow { display: block; max-width: 19rem; }
+    .narrow .hd, .narrow .rl.end, .narrow .tk, .narrow .val, .narrow .comp-t, .narrow .ov { font-size: 12px; }
+  }
   .hd { font-size: 11px; fill: var(--fig-text); text-anchor: middle; }
   .rl { font-size: 13px; fill: var(--fig-ink); font-family: 'KaTeX_Math', serif; font-style: italic; }
   .rl.end { text-anchor: end; font-family: var(--font-ui); font-style: normal; font-size: 11px; }

@@ -23,6 +23,10 @@
   };
   let labels = $derived(Array.from({ length: T }, (_, j) => (bos && j === 0 ? '⟨bos⟩' : '啊')));
   const C = 34, GX = 70, GY = 34;
+  // Narrow drawing for phones (300 units, shown at about 0.88×): the output bars sit right next to the matrix rows
+  // they belong to and the captions are shortened or split; the wide drawing is 600 units and its labels shrank to
+  // about 5 px there.
+  const NC = 24, NGX = 40, NGY = 42, NBX = NGX + T * NC + 8, NBW = 32;
   // Remember which toggle was flipped last, so the status sentence first says "what just changed" and then gives the current result
   let last = $state<'mask' | 'input' | null>(null);
   function setMask(v: boolean) { if (causal !== v) { causal = v; last = 'mask'; } }
@@ -63,7 +67,7 @@
       </div>
     </div>
 
-    <svg viewBox="0 0 600 352" role="img" aria-label="8 个位置的输出，有 {distinct} 种不同的值">
+    <svg viewBox="0 0 600 352" class="wide" role="img" aria-label="8 个位置的输出，有 {distinct} 种不同的值">
       <text x={GX + (T * C) / 2} y={18} class="cap">注意力权重（行：当前词，列：被看的词）</text>
       {#each Array(T) as _, i}
         <text x={GX - 8} y={GY + i * C + C / 2 + 4} class="rl">{labels[i]}</text>
@@ -80,6 +84,24 @@
         <rect x={420} y={GY + i * C + 7} width={Math.max(o * 130, 3)} height={C - 14} rx="2" class="bar" class:flat={distinct === 1} />
         <text x={420 + Math.max(o * 130, 3) + 8} y={GY + i * C + C / 2 + 4} class="val">{frac(o)}</text>
       {/each}
+    </svg>
+    <svg viewBox="0 0 300 {NGY + T * NC + 60}" class="narrow" role="img" aria-label="8 个位置的输出，有 {distinct} 种不同的值">
+      <text x="150" y="14" class="cap">注意力权重：行是当前词，列是被看的词</text>
+      <text x={NBX} y={NGY - 8} class="cap left">输出</text>
+      {#each Array(T) as _, i}
+        <text x={NGX - 6} y={NGY + i * NC + NC / 2 + 4} class="rl">{labels[i]}</text>
+        <text x={NGX + i * NC + NC / 2} y={NGY + T * NC + 14} class="cl">{labels[i]}</text>
+        {#each Array(T) as _, j}
+          <rect x={NGX + j * NC + 1} y={NGY + i * NC + 1} width={NC - 2} height={NC - 2} rx="2"
+            class="cell" class:on={sees(i, j, causal)} class:bos={bos && j === 0 && sees(i, j, causal)} />
+        {/each}
+      {/each}
+      {#each out as o, i}
+        <rect x={NBX} y={NGY + i * NC + 5} width={Math.max(o * NBW, 3)} height={NC - 10} rx="2" class="bar" class:flat={distinct === 1} />
+        <text x={NBX + Math.max(o * NBW, 3) + 5} y={NGY + i * NC + NC / 2 + 4} class="val">{frac(o)}</text>
+      {/each}
+      <text x="150" y={NGY + T * NC + 36} class="cap">每行看得见的格子平分权重；</text>
+      <text x="150" y={NGY + T * NC + 52} class="cap">{bos ? '实色列（起始标记）value = 1，其余 0' : '8 个词的 value 都是 0'}</text>
     </svg>
 
     <div class="readout">
@@ -99,11 +121,23 @@
 <style>
   .top { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.6rem 1.6rem; margin-bottom: 0.6rem; }
   .grp { display: flex; align-items: center; gap: 0.35rem; }
+  .grp button { white-space: nowrap; }
+  /* Phones: the group name gets its own line above its buttons instead of being squeezed to one character per line */
+  @container (max-width: 34rem) {
+    .grp { flex-wrap: wrap; justify-content: center; }
+    .grp .lab { flex-basis: 100%; text-align: center; margin: 0; }
+  }
   .lab { font-size: 0.86rem; color: var(--soft); margin-right: 0.2rem; }
   .step-btn { font: inherit; font-size: 0.8rem; min-height: 30px; padding: 0 0.6rem; border: 1px solid var(--line); border-radius: var(--r-sm); background: none; color: var(--text); cursor: pointer; transition: background-color var(--dur-1) var(--ease-out), color var(--dur-1) var(--ease-out), border-color var(--dur-1) var(--ease-out); }
   .step-btn:hover { color: var(--ink); background: var(--wash); }
   .step-btn[aria-checked='true'] { color: var(--ink); background: var(--wash); border-color: var(--soft); }
   svg { display: block; width: 100%; max-width: 46rem; margin: 0 auto; }
+  svg.narrow { display: none; }
+  @container (max-width: 40rem) {
+    svg.wide { display: none; }
+    svg.narrow { display: block; max-width: 19rem; }
+    .narrow .cap, .narrow .cl { font-size: 12px; }
+  }
   .cap { font-size: 11.5px; fill: var(--fig-text); text-anchor: middle; }
   .cap.left { text-anchor: start; }
   .rl { font-size: 12px; fill: var(--fig-ink); text-anchor: end; font-family: var(--font-serif); }

@@ -191,14 +191,16 @@
 
   .plane { width: 100%; height: auto; display: block; }
   .axis { stroke: var(--fig-line); stroke-width: 1; }
-  .axis-label { font-size: 9px; fill: var(--faint); }
+  /* SVG text sizes are in drawing units (the plane is 260 wide). Beside the table the plane is shown at about 0.8×, so 12.5 units
+     render at about 10 px; on its own on phones it is shown at about 1×, so 11 units there (see the container query) */
+  .axis-label { font-size: 12.5px; fill: var(--faint); }
   .target { fill: none; stroke: var(--fig-soft); stroke-width: 1.2; stroke-dasharray: 3 2; }
   .target-dot { fill: var(--fig-soft); }
   .trace { fill: none; stroke: var(--fig-line); stroke-width: 1.2; }
   .dot { fill: var(--fig-soft); transition: cx var(--dur-3) var(--ease-move), cy var(--dur-3) var(--ease-move); }
   .dot.now { fill: var(--fig-ink); }
-  .tag { font-size: 9.5px; fill: var(--fig-soft); }
-  .hint { font-size: 9.5px; fill: var(--faint); }
+  .tag { font-size: 12.5px; fill: var(--fig-soft); }
+  .hint { font-size: 12.5px; fill: var(--faint); }
 
   .readout { max-width: 46rem; margin: 1.25rem auto 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 2.5rem; row-gap: 0.6rem; align-items: start; }
   .stat { display: flex; flex-direction: column; }
@@ -212,5 +214,6 @@
     .table-wrap table { min-width: 23rem; }
     th { white-space: normal; }
     .plane { max-width: 16rem; margin-inline: auto; }
+    .axis-label, .tag, .hint { font-size: 11px; }
   }
 </style>

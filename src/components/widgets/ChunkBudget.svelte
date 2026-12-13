@@ -19,8 +19,16 @@
   let over = $derived(cur.st > SLO);
 
   // Timeline: 0 to 66 t0 (at c = 128, prefill takes 64 t0)
-  const AX = 66, X0 = 78, XW = 540, sx = (t: number) => X0 + (t / AX) * XW;
-  const LANE1 = 34, LANE2 = 92, H = 168;
+  // Two drawings. Wide: lane names in a left column (640 units, shown at 0.95–1×). Narrow, for phones (300 units,
+  // shown at about 0.88×): each lane's name goes on a line above it and the two scale bars get a line each; in the
+  // wide drawing the labels shrank to about 5 px there. VY: the wide axis title sits at y = 6, so the box starts above 0.
+  const AX = 66;
+  type Geo = { cls: string; narrow: boolean; VW: number; VY: number; X0: number; XW: number; LANE1: number; LANE2: number; H: number };
+  const WIDE: Geo = { cls: 'wide', narrow: false, VW: 640, VY: -8, X0: 78, XW: 540, LANE1: 34, LANE2: 92, H: 168 };
+  const NARROW: Geo = { cls: 'narrow', narrow: true, VW: 300, VY: 0, X0: 8, XW: 284, LANE1: 62, LANE2: 150, H: 244 };
+  const sx = (g: Geo, t: number) => g.X0 + (t / AX) * g.XW;
+  // Narrow drawing: the first-token note is centered under its line but kept inside the drawing (it is about 170 units long)
+  const flagX = (g: Geo, t: number) => Math.min(Math.max(sx(g, t), g.X0 + 86), g.X0 + g.XW - 86);
   let blocks = $derived(Array.from({ length: cur.steps }, (_, k) => ({ x0: k * cur.st, x1: (k + 1) * cur.st })));
   // After prefill finishes, the others keep emitting one token every t0 (light color)
   let after = $derived(Array.from({ length: Math.max(0, Math.floor(AX - cur.total)) }, (_, k) => cur.total + k + 1));
@@ -31,6 +39,63 @@
   const dir = (d: number, up: string, down: string) => (Math.abs(d) < 0.005 ? '不变' : `${d > 0 ? up : down}了 ${f2(Math.abs(d))} t0`);
   let delta = $derived(prevI === i ? '' : `从 ${lab(stops[prevI])} 换到 ${lab(c)}：别人的最长等待${dir(cur.st - prev.st, '增长', '缩短')}，长 prompt 的首 token ${dir(cur.total - prev.total, '推迟', '提前')}。`);
 </script>
+
+{#snippet timeline(g: Geo)}
+  {@const { X0, XW, LANE1, LANE2, H } = g}
+  {@const u = XW / AX}
+  {@const AY = g.narrow ? 36 : LANE1 - 8}
+  {@const s2x = g.narrow ? X0 : X0 + 90}
+  {@const s2y = g.narrow ? H - 2 : H - 12}
+  <svg viewBox="0 {g.VY} {g.VW} {H - g.VY}" class="tl {g.cls}" role="img" aria-label="块大小 {c}：长 prompt 的预填充分成 {cur.steps} 步，每步 {f1(cur.st)} 个 t0，共 {f1(cur.total)} 个 t0；其他请求最长等 {f1(cur.st)} 个 t0 才出一个词">
+    {#if g.narrow}
+      <text x={X0} y="12" class="head">时间，单位 t0（纯解码一步）</text>
+      <text x={X0} y={LANE1 - 10} class="head">长 prompt 的预填充</text>
+      <text x={X0} y={LANE2 - 8} class="head">其他请求出词的时刻</text>
+    {:else}
+      <text x="4" y={LANE1 + 20} class="head">长 prompt</text>
+      <text x="4" y={LANE1 + 35} class="head">的预填充</text>
+      <text x="4" y={LANE2 + 6} class="head">其他请求</text>
+      <text x="4" y={LANE2 + 21} class="head">出词的时刻</text>
+    {/if}
+    <!-- timeline -->
+    <line x1={X0} y1={AY} x2={X0 + XW} y2={AY} class="axis" />
+    {#each [0, 16, 32, 48, 64] as t}
+      <line x1={sx(g, t)} y1={AY - 3} x2={sx(g, t)} y2={AY + 3} class="axis" />
+      <text x={sx(g, t)} y={AY - 8} class="tick">{t}</text>
+    {/each}
+    {#if !g.narrow}<text x={X0 + XW} y={LANE1 - 28} class="head end">时间，单位 t0（纯解码一步）</text>{/if}
+
+    <!-- Lane 1: each prefill chunk; width = that step's duration -->
+    {#each blocks as b}
+      <rect x={sx(g, b.x0) + 0.5} y={LANE1} width={Math.max(sx(g, b.x1) - sx(g, b.x0) - 1, 1)} height="30" rx="2" class="blk" class:bad={over} />
+    {/each}
+    <!-- first token -->
+    <line x1={sx(g, cur.total)} y1={LANE1 - 6} x2={sx(g, cur.total)} y2={LANE1 + 38} class="first" />
+    {#if g.narrow}
+      <text x={flagX(g, cur.total)} y={LANE1 + 52} class="flag" text-anchor="middle">长 prompt 的首 token：{fmtTotal(cur.total)} t0</text>
+    {:else}
+      <text x={sx(g, cur.total) + (cur.total > 36 ? -5 : 5)} y={LANE1 + 52} class="flag" text-anchor={cur.total > 36 ? 'end' : 'start'}>长 prompt 的首 token：{fmtTotal(cur.total)} t0</text>
+    {/if}
+
+    <!-- Lane 2: the others emit one token at the end of every step -->
+    <line x1={X0} y1={LANE2 + 14} x2={X0 + XW} y2={LANE2 + 14} class="base" />
+    {#each blocks as b}
+      <line x1={sx(g, b.x1)} y1={LANE2 + 4} x2={sx(g, b.x1)} y2={LANE2 + 24} class="dec" />
+    {/each}
+    {#each after as t}
+      <line x1={sx(g, t)} y1={LANE2 + 6} x2={sx(g, t)} y2={LANE2 + 22} class="dec soft" />
+    {/each}
+    <!-- the longest single wait -->
+    <path d="M {sx(g, 0)} {LANE2 + 32} v 5 H {sx(g, cur.st)} v -5" class="gap" class:bad={over} style="d: path('M {sx(g, 0)} {LANE2 + 32} v 5 H {sx(g, cur.st)} v -5')" />
+    <text x={sx(g, cur.st) + 6} y={LANE2 + 40} class="flag" class:bad={over}>别人最长等 {f1(cur.st)} t0</text>
+
+    <!-- scale bars -->
+    <path d="M {X0} {s2y - (g.narrow ? 26 : 0) - 8} v 5 H {X0 + u} v -5" class="scale" />
+    <text x={X0 + u + 6} y={s2y - (g.narrow ? 26 : 0)} class="head">= 1 t0</text>
+    <path d="M {s2x} {s2y - 8} v 5 H {s2x + u * SLO} v -5" class="scale dash" />
+    <text x={s2x + u * SLO + 6} y={s2y} class="head">= 5 t0，Sarathi-Serve 的严格 TBT 目标</text>
+  </svg>
+{/snippet}
 
 <figure class="figure chunk" class:dragging>
   <div class="figure-body">
@@ -50,45 +115,8 @@
       <p class="setup">一个 {P.toLocaleString('en-US')} token 的长 prompt 到达，同一批里有 {D} 个请求正在逐词生成。每一步先放这 {D} 个解码 token，再放 <i>c</i> 个预填充 token，这一步共 {D} + <i>c</i> 个。</p>
     </div>
 
-    <svg viewBox="0 0 640 {H}" class="tl" role="img" aria-label="块大小 {c}：长 prompt 的预填充分成 {cur.steps} 步，每步 {f1(cur.st)} 个 t0，共 {f1(cur.total)} 个 t0；其他请求最长等 {f1(cur.st)} 个 t0 才出一个词">
-      <text x="4" y={LANE1 + 20} class="head">长 prompt</text>
-      <text x="4" y={LANE1 + 35} class="head">的预填充</text>
-      <text x="4" y={LANE2 + 6} class="head">其他请求</text>
-      <text x="4" y={LANE2 + 21} class="head">出词的时刻</text>
-      <!-- timeline -->
-      <line x1={X0} y1={LANE1 - 8} x2={X0 + XW} y2={LANE1 - 8} class="axis" />
-      {#each [0, 16, 32, 48, 64] as t}
-        <line x1={sx(t)} y1={LANE1 - 11} x2={sx(t)} y2={LANE1 - 5} class="axis" />
-        <text x={sx(t)} y={LANE1 - 16} class="tick">{t}</text>
-      {/each}
-      <text x={X0 + XW} y={LANE1 - 28} class="head end">时间，单位 t0（纯解码一步）</text>
-
-      <!-- Lane 1: each prefill chunk; width = that step's duration -->
-      {#each blocks as b}
-        <rect x={sx(b.x0) + 0.5} y={LANE1} width={Math.max(sx(b.x1) - sx(b.x0) - 1, 1)} height="30" rx="2" class="blk" class:bad={over} />
-      {/each}
-      <!-- first token -->
-      <line x1={sx(cur.total)} y1={LANE1 - 6} x2={sx(cur.total)} y2={LANE1 + 38} class="first" />
-      <text x={sx(cur.total) + (cur.total > 36 ? -5 : 5)} y={LANE1 + 52} class="flag" text-anchor={cur.total > 36 ? 'end' : 'start'}>长 prompt 的首 token：{fmtTotal(cur.total)} t0</text>
-
-      <!-- Lane 2: the others emit one token at the end of every step -->
-      <line x1={X0} y1={LANE2 + 14} x2={X0 + XW} y2={LANE2 + 14} class="base" />
-      {#each blocks as b}
-        <line x1={sx(b.x1)} y1={LANE2 + 4} x2={sx(b.x1)} y2={LANE2 + 24} class="dec" />
-      {/each}
-      {#each after as t}
-        <line x1={sx(t)} y1={LANE2 + 6} x2={sx(t)} y2={LANE2 + 22} class="dec soft" />
-      {/each}
-      <!-- the longest single wait -->
-      <path d="M {sx(0)} {LANE2 + 32} v 5 H {sx(cur.st)} v -5" class="gap" class:bad={over} style="d: path('M {sx(0)} {LANE2 + 32} v 5 H {sx(cur.st)} v -5')" />
-      <text x={sx(cur.st) + 6} y={LANE2 + 40} class="flag" class:bad={over}>别人最长等 {f1(cur.st)} t0</text>
-
-      <!-- scale bar -->
-      <path d="M {X0} {H - 20} v 5 H {X0 + XW / AX} v -5" class="scale" />
-      <text x={X0 + XW / AX + 6} y={H - 12} class="head">= 1 t0</text>
-      <path d="M {X0 + 90} {H - 20} v 5 H {X0 + 90 + (XW / AX) * SLO} v -5" class="scale dash" />
-      <text x={X0 + 90 + (XW / AX) * SLO + 6} y={H - 12} class="head">= 5 t0，Sarathi-Serve 的严格 TBT 目标</text>
-    </svg>
+    {@render timeline(WIDE)}
+    {@render timeline(NARROW)}
 
     <div class="readout">
       <div class="stat">
@@ -140,6 +168,12 @@
   .setup { margin: 0; text-align: center; font-size: 0.8rem; color: var(--soft); min-height: calc(1.6em * 2); line-height: 1.6; }
 
   .tl { display: block; width: 100%; max-width: 44rem; margin: 0.6rem auto 0; height: auto; overflow: visible; }
+  .tl.narrow { display: none; }
+  @container (max-width: 40rem) {
+    .tl.wide { display: none; }
+    .tl.narrow { display: block; max-width: 19rem; }
+    .narrow .head, .narrow .tick, .narrow .flag { font-size: 12px; }
+  }
   .head { font-family: var(--font-ui); font-size: 11.5px; fill: var(--fig-text); }
   .head.end { text-anchor: end; }
   .tick { font-family: var(--font-ui); font-size: 11px; fill: var(--fig-text); text-anchor: middle; }

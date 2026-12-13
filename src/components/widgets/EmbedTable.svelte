@@ -28,8 +28,14 @@
   let outG = $derived(mean(M, false));
   const f2 = (x: number) => (Math.abs(x) < 0.005 ? '0.00' : x.toFixed(2));
 
-  // Heatmap: darker cell = more similar; negative values are drawn as light as 0
-  const C = 27, X0 = 64, Y0 = 8;
+  // Heatmap: darker cell = more similar; negative values are drawn as light as 0.
+  // Two drawings of the same matrix: the wide one, and a narrow one with smaller cells that phones show at about 1×,
+  // so its labels stay 11–13 px instead of shrinking to about 7 px (C: cell size, X0: room for row labels, lab: how far
+  // the selected-row outline reaches into the labels).
+  type Geo = { C: number; X0: number; lab: number };
+  const WIDE: Geo = { C: 27, X0: 64, lab: 56 };
+  const NARROW: Geo = { C: 17, X0: 44, lab: 42 };
+  const Y0 = 8;
   const shade = (v: number) => (v >= 0.999 ? 88 : Math.max(0, Math.min(1, v / 0.6)) * 70);
   // same-group blocks: drawn along the diagonal
   const blocks: { a: number; b: number }[] = [];
@@ -38,6 +44,24 @@
   let nb = $derived(data.neighbors[sel]);
 </script>
 
+{#snippet heat({ C, X0, lab }: Geo, cls: string)}
+  <svg viewBox="0 0 {X0 + N * C + 6} {Y0 + N * C + 40}" class="heat {cls}" role="img" aria-label="12 个词两两之间的余弦相似度，同组平均 {f2(inG)}，不同组平均 {f2(outG)}">
+      {#each W as w, i}
+        <text x={X0 - 8} y={Y0 + i * C + C / 2 + 4.5} class="wl" class:on={i === sel}>{w}</text>
+        <text x={X0 + i * C + C / 2} y={Y0 + N * C + 16} class="wc">{w.length > 1 ? w[0] : w}</text>
+        {#each W as _, j}
+          <rect x={X0 + j * C + 1} y={Y0 + i * C + 1} width={C - 2} height={C - 2} rx="2" class="cell"
+            style="fill: color-mix(in srgb, var(--fig-ink) {shade(M[i][j])}%, var(--surface))" />
+        {/each}
+      {/each}
+      {#each blocks as b}
+        <rect x={X0 + b.a * C} y={Y0 + b.a * C} width={(b.b - b.a + 1) * C} height={(b.b - b.a + 1) * C} rx="3" class="blk" />
+      {/each}
+      <rect x={X0 - lab} y={Y0 + sel * C} width={N * C + lab} height={C} rx="3" class="selrow" />
+      <text x={X0 + (N * C) / 2} y={Y0 + N * C + 36} class="cap">列的顺序和行相同（两字词只写第一个字）</text>
+    </svg>
+{/snippet}
+
 <figure class="figure emb">
   <div class="figure-body">
     <div class="modes" role="radiogroup" aria-label="Embedding 表是怎么来的">
@@ -45,21 +69,8 @@
     </div>
 
     <div class="body">
-      <svg viewBox="0 0 {X0 + N * C + 6} {Y0 + N * C + 40}" class="heat" role="img" aria-label="12 个词两两之间的余弦相似度，同组平均 {f2(inG)}，不同组平均 {f2(outG)}">
-        {#each W as w, i}
-          <text x={X0 - 8} y={Y0 + i * C + C / 2 + 4.5} class="wl" class:on={i === sel}>{w}</text>
-          <text x={X0 + i * C + C / 2} y={Y0 + N * C + 16} class="wc">{w.length > 1 ? w[0] : w}</text>
-          {#each W as _, j}
-            <rect x={X0 + j * C + 1} y={Y0 + i * C + 1} width={C - 2} height={C - 2} rx="2" class="cell"
-              style="fill: color-mix(in srgb, var(--fig-ink) {shade(M[i][j])}%, var(--surface))" />
-          {/each}
-        {/each}
-        {#each blocks as b}
-          <rect x={X0 + b.a * C} y={Y0 + b.a * C} width={(b.b - b.a + 1) * C} height={(b.b - b.a + 1) * C} rx="3" class="blk" />
-        {/each}
-        <rect x={X0 - 56} y={Y0 + sel * C} width={N * C + 56} height={C} rx="3" class="selrow" />
-        <text x={X0 + (N * C) / 2} y={Y0 + N * C + 36} class="cap">列的顺序和行相同（两字词只写第一个字）</text>
-      </svg>
+      {@render heat(WIDE, 'heat-wide')}
+      {@render heat(NARROW, 'heat-narrow')}
 
       <div class="side">
         <div class="pick" role="radiogroup" aria-label="看哪个词的最近邻">
@@ -124,10 +135,11 @@
   .modes { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.35rem; margin-bottom: 1rem; }
   .body { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 1.6rem; align-items: start; max-width: 46rem; margin: 0 auto; }
   .heat { display: block; width: 100%; height: auto; }
+  .heat-narrow { display: none; }
   .wl { font-family: var(--font-serif); font-size: 13px; fill: var(--fig-text); text-anchor: end; transition: fill var(--dur-1) var(--ease-out); }
   .wl.on { fill: var(--ink); }
   .wc { font-family: var(--font-serif); font-size: 12px; fill: var(--fig-text); text-anchor: middle; }
-  .cap { font-size: 11px; fill: var(--fig-text); text-anchor: middle; }
+  .cap { font-size: 12px; fill: var(--fig-text); text-anchor: middle; }
   .cell { transition: fill var(--dur-2) var(--ease-out); }
   .blk { fill: none; stroke: var(--fig-soft); stroke-width: 1; stroke-dasharray: 3 2; }
   .selrow { fill: none; stroke: var(--fig-ink); stroke-width: 1.5; transition: y var(--dur-2) var(--ease-move); }
@@ -155,7 +167,13 @@
   .state { grid-column: 1 / -1; min-height: calc(1.7em * 2); margin: 0.2rem 0 0; font-family: var(--font-serif); font-size: 1rem; line-height: 1.7; color: var(--text); }
   @container (max-width: 34rem) {
     .body { grid-template-columns: minmax(0, 1fr); gap: 0.85rem; }
-    .heat { max-width: 22rem; margin-inline: auto; }
+    .heat-wide { max-width: 22rem; margin-inline: auto; }
     .nb li { grid-template-columns: minmax(4.5rem, 6rem) minmax(0, 1fr) 2.45rem; }
+  }
+  /* Phones: the narrow drawing, capped at 18rem so its text grows to at most about 1.15× */
+  @container (max-width: 26rem) {
+    .heat-wide { display: none; }
+    .heat-narrow { display: block; max-width: 18rem; margin-inline: auto; }
+    .heat-narrow .cap { font-size: 11px; }
   }
 </style>
