@@ -56,9 +56,9 @@
     <div class="chart" role="img" aria-label="“小说”对前面各个词的注意力权重，句子里最大的一个是“{toks[top]}”，{pct(probs[top])}%；开头标记 {pct(start)}%">
       {#each probs as p, i}
         <div class="col">
-          <div class="track">
-            <span class="pct num" class:peak={i === top} style="bottom: calc({Math.max(p * 100, 0.8)}% + 6px)">{pct(p)}%</span>
-            <div class="bar" class:peak={i === top} class:start={i === 0} style="height: {Math.max(p * 100, 0.8)}%"></div>
+          <div class="track" style="--h: {Math.max(p * 100, 0.8)}">
+            <span class="pct num" class:peak={i === top}>{pct(p)}%</span>
+            <div class="bar" class:peak={i === top} class:start={i === 0}></div>
           </div>
           {#if i === 0}<span class="word soft">开头</span><span class="tag">分隔符</span>{:else}<span class="word">{toks[i]}</span><span class="tag">{i === n - 1 ? '自己' : ''}</span>{/if}
         </div>
@@ -103,9 +103,10 @@
   .chart { display: grid; grid-template-columns: repeat(9, 1fr); gap: 0.9rem; max-width: 46rem; margin: 0.5rem auto 0; }
   .col { display: flex; flex-direction: column; align-items: center; min-width: 0; }
   .track { position: relative; width: 100%; height: 10rem; display: flex; align-items: flex-end; margin-top: 1.3rem; }
-  .pct { position: absolute; left: 0; right: 0; text-align: center; font-size: 0.78rem; color: var(--soft); transition: bottom var(--dur-3) var(--ease-move), color var(--dur-2) var(--ease-out); }
+  /* --h is the weight in percent, set per column; the narrow layout turns the same value into a width */
+  .pct { position: absolute; left: 0; right: 0; bottom: calc(var(--h) * 1% + 6px); text-align: center; font-size: 0.78rem; color: var(--soft); transition: bottom var(--dur-3) var(--ease-move), color var(--dur-2) var(--ease-out); }
   .pct.peak { color: var(--ink); }
-  .bar { width: 100%; background: color-mix(in srgb, var(--fig-ink) 22%, var(--surface)); border-radius: 6px 6px 2px 2px; transition: height var(--dur-3) var(--ease-move), background-color var(--dur-2) var(--ease-out); }
+  .bar { width: 100%; height: calc(var(--h) * 1%); background: color-mix(in srgb, var(--fig-ink) 22%, var(--surface)); border-radius: 6px 6px 2px 2px; transition: height var(--dur-3) var(--ease-move), background-color var(--dur-2) var(--ease-out); }
   .bar.peak { background: var(--fig-ink); }
   .bar.start { background: repeating-linear-gradient(45deg, color-mix(in srgb, var(--fig-ink) 40%, var(--surface)) 0 3px, var(--surface) 3px 6px); box-shadow: inset 0 0 0 1px var(--fig-soft); }
   :global([data-theme='dark']) .bar.peak { background: color-mix(in srgb, var(--fig-ink) 78%, var(--surface)); }
@@ -121,9 +122,17 @@
   .k { font-size: 0.78rem; color: var(--soft); margin-top: 0.3rem; }
   .k2 { font-size: 0.72rem; color: var(--soft); margin-top: 0.1rem; line-height: 1.5; min-height: calc(1.5em * 2); }
   .state { grid-column: 1 / -1; min-height: calc(1.7em * 3); margin: 0; font-family: var(--font-serif); font-size: 1rem; line-height: 1.7; color: var(--text); }
+  /* Narrow figures: nine columns of about 26 px cannot hold labels such as “10.7%” (about 35 px), so neighbouring
+     percentages overlapped in every state. Below 26rem each column becomes a row: the word (with its tag under it),
+     a horizontal bar on the same scale, and the percentage in a column of its own. */
   @container (max-width: 26rem) {
-    .chart { grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 0.25rem; }
-    .word { font-size: 0.83rem; }
-    .tag { white-space: normal; text-align: center; }
+    .chart { grid-template-columns: minmax(0, 1fr); gap: 0.35rem; margin-top: 1rem; }
+    .col { display: grid; grid-template-columns: 3.2rem minmax(0, 1fr) 3.2rem; column-gap: 0.5rem; align-items: center; }
+    .word { grid-area: 1 / 1; justify-self: end; margin-top: 0; font-size: 0.92rem; line-height: 1.3; }
+    .tag { grid-area: 2 / 1; justify-self: end; min-height: 0; margin-top: 0; line-height: 1.3; }
+    .tag:empty { display: none; }
+    .track { grid-area: 1 / 2 / span 2 / 3; display: block; height: 1.15rem; margin-top: 0; border-left: 1px solid var(--fig-line); }
+    .bar { position: absolute; left: 0; top: 0; bottom: 0; width: calc(var(--h) * 1%); height: auto; border-radius: 2px 6px 6px 2px; transition: width var(--dur-3) var(--ease-move), background-color var(--dur-2) var(--ease-out); }
+    .pct { left: calc(100% + 0.5rem); right: auto; bottom: auto; top: 50%; width: 3.2rem; transform: translateY(-50%); text-align: right; transition: color var(--dur-2) var(--ease-out); }
   }
 </style>

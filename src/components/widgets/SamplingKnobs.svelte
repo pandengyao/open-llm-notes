@@ -112,7 +112,7 @@
     if (o.kept >= V) return '不截断：所有 token 都留着。';
     if (mode === 'topk') return `只留概率最高的 ${n(val)} 个，它们原来合计 ${pct(o.mass)}%；其余清零，留下的重新归一化成 100%。`;
     if (mode === 'topp') return `从高到低累加，加到 ${pct(val)}% 为止：这个开头要 ${n(o.kept)} 个 token 才够。分布越平，留下的越多。`;
-    return `门槛 = 第一名的概率 ${pct(o.p[0])}% × ${val} = ${pct(val * o.p[0])}%，低于它的都清掉：留下 ${n(o.kept)} 个。第一名越有把握，门槛越高。`;
+    return `门槛 = 第一名的概率 ${pct(o.p[0])}% × ${val} = ${pct(val * o.p[0])}%，低于它的都清零：留下 ${n(o.kept)} 个。第一名越有把握，门槛越高。`;
   });
   const H = 9.5; // rem, height of the bar area
   let cols = $derived([
@@ -128,12 +128,12 @@
       <span class="ctx-k">开头</span>
       {#each ctxs as c, i}<button type="button" class="tab" role="radio" aria-checked={ci === i} onclick={() => (ci = i)}>{c.text}……</button>{/each}
     </div>
-    <div class="modes" role="radiogroup" aria-label="调哪一个">
+    <div class="modes" role="radiogroup" aria-label="调节哪个参数">
       {#each modes as m}<button type="button" class="chip-btn" role="radio" aria-checked={mode === m.id} onclick={() => (mode = m.id)}>{m.label}</button>{/each}
     </div>
 
     <div class="slider">
-      <label class="lab" for="smp-s">{mode === 'temp' ? '温度 T' : mode === 'topk' ? '留几个 k' : mode === 'topp' ? '累计到 p' : '门槛比例'}</label>
+      <label class="lab" for="smp-s">{mode === 'temp' ? '温度 T' : mode === 'topk' ? '保留个数 k' : mode === 'topp' ? '累计到 p' : '门槛比例'}</label>
       <div class="track-wrap">
         <input id="smp-s" type="range" min="0" max={stops[mode].length - 1} step="1" bind:value={idx[mode]} aria-valuetext={fmtStop(mode, val)}
           onpointerdown={() => (dragging = true)} onpointerup={() => (dragging = false)} onkeydown={() => (dragging = true)} onkeyup={() => (dragging = false)} onblur={() => (dragging = false)} onpointercancel={() => (dragging = false)} onlostpointercapture={() => (dragging = false)} />
@@ -150,10 +150,10 @@
       {#each cols as c}
         <!-- The temperature tab has no truncation: at temperature 0 the other tokens have probability 0, so write “0%” rather than drawing “×” -->
         <div class="col" class:cut={!c.keep && mode !== 'temp'} class:zero={!c.keep && mode === 'temp'}>
-          <div class="track" style="height: {H}rem">
-            <span class="ghost" style="height: {c.before * 100}%"></span>
-            <span class="bar" class:grp={c.ui} style="height: {Math.max(c.now * 100, c.keep ? 0.6 : 0)}%"></span>
-            <span class="pct num" style="bottom: calc({Math.max(c.now, c.before) * 100}% + 4px)">{c.keep ? pct(c.now) + '%' : mode === 'temp' ? '0%' : '×'}</span>
+          <div class="track" style="--track-h: {H}rem">
+            <span class="ghost" style="--before: {c.before}"></span>
+            <span class="bar" class:grp={c.ui} style="--now: {Math.max(c.now * 100, c.keep ? 0.6 : 0)}"></span>
+            <span class="pct num" style="--top: {Math.max(c.now, c.before)}">{c.keep ? pct(c.now) + '%' : mode === 'temp' ? '0%' : '×'}</span>
           </div>
           <span class="w" class:ui={c.ui}>{c.label}</span>
         </div>
@@ -166,7 +166,7 @@
       <span class="draws" aria-live="polite">
         {#if draws.length}
           {#key seed}<span in:fade={tr(2)}>{#each draws as d}<span class="tok" class:odd={d >= TOPN} class:mid={d >= SHOW && d < TOPN}>{d < TOPN ? show(ctx.items[d].w!) : '？'}</span>{/each}</span>{/key}
-        {:else}<span class="hint">点一下，看看同一个开头每次接什么（一次可能的结果）</span>{/if}
+        {:else}<span class="hint">点击按钮，查看同一个开头每次接出什么（一次可能的结果）</span>{/if}
       </span>
     </div>
 
@@ -190,7 +190,7 @@
     </div>
   </div>
   <figcaption class="caption">
-    Qwen3-0.6B-Base 实测的下一个 token 分布（float32），不是示意。淡灰虚线框是温度 1、截断前的分布，实色柱是调整并重新归一化以后的分布；“×”表示被截掉，温度 0 时第一名以外的概率都是 0。300 名以后的 token 按 logit 分箱计算，合计概率和逐个计算相差不到 0.01 个百分点。抽样用固定种子，每点一次换一批随机数；黑字是前 10 名，灰字是第 11–300 名，“？”是 300 名以后的某个 token（数据里没有存它的文字）。按名次分组只是统计，排名低不等于接不下去。↵ 是换行。
+    Qwen3-0.6B-Base 实测的下一个 token 分布（float32），不是示意。淡灰虚线框是温度 1、截断前的分布，实色柱是调整并重新归一化以后的分布；“×”表示被截掉，温度 0 时第一名以外的概率都是 0。300 名以后的 token 按 logit 分箱计算，合计概率和逐个计算相差不到 0.01 个百分点。抽样用固定种子，每点一次换一批随机数；黑字是前 10 名，灰字是第 11–300 名，“？”是 300 名以后的某个 token（数据里没有存它的文字）。按名次分组只是统计，排名低不等于不能作为续写。↵ 是换行。
   </figcaption>
 </figure>
 
@@ -214,23 +214,45 @@
 
   .chart { max-width: 46rem; margin: 1.6rem auto 0; display: grid; grid-template-columns: repeat(10, 1fr) 1.25fr 1.25fr; gap: 0.5rem; }
   .col { display: flex; flex-direction: column; align-items: center; min-width: 0; }
-  .track { position: relative; width: 100%; border-bottom: 1px solid var(--fig-line); }
-  .ghost { position: absolute; left: 0; right: 0; bottom: 0; border: 1px dashed var(--fig-soft); border-bottom: none; border-radius: 4px 4px 0 0; opacity: 0.7; }
-  .bar { position: absolute; left: 12%; right: 12%; bottom: 0; background: var(--fig-ink); border-radius: 4px 4px 1px 1px; transition: height var(--dur-3) var(--ease-move); }
+  /* Geometry comes from custom properties set per column (--before, --now in percent, --top), so the narrow layout can turn the same values into widths */
+  .track { position: relative; width: 100%; height: var(--track-h); border-bottom: 1px solid var(--fig-line); }
+  .ghost { position: absolute; left: 0; right: 0; bottom: 0; height: calc(var(--before) * 100%); border: 1px dashed var(--fig-soft); border-bottom: none; border-radius: 4px 4px 0 0; opacity: 0.7; }
+  .bar { position: absolute; left: 12%; right: 12%; bottom: 0; height: calc(var(--now) * 1%); background: var(--fig-ink); border-radius: 4px 4px 1px 1px; transition: height var(--dur-3) var(--ease-move); }
   .bar.grp { background: color-mix(in srgb, var(--fig-ink) 35%, var(--surface)); }
-  .pct { position: absolute; left: -0.3rem; right: -0.3rem; text-align: center; font-size: 0.7rem; color: var(--soft); transition: bottom var(--dur-3) var(--ease-move); white-space: nowrap; }
+  .pct { position: absolute; left: -0.3rem; right: -0.3rem; bottom: calc(var(--top) * 100% + 4px); text-align: center; font-size: 0.7rem; color: var(--soft); transition: bottom var(--dur-3) var(--ease-move); white-space: nowrap; }
   .smp.dragging .bar, .smp.dragging .pct { transition-duration: 0ms; }
   .col.cut .pct { color: var(--c-bad-ink); }
   .w { margin-top: 0.45rem; font-family: var(--font-serif); font-size: 0.92rem; color: var(--ink); white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; transition: opacity var(--dur-2) var(--ease-out); }
   .w.ui { font-family: var(--font-ui); font-size: 0.66rem; color: var(--soft); text-align: center; line-height: 1.3; white-space: pre-line; }
   .col.cut .w, .col.zero .w { opacity: 0.4; }
+  /* Narrow figures: twelve columns leave about 15 px each on a phone, so the percentages pile up and the token labels
+     are cut; even at tablet width (about 42 px a column) three-character tokens such as “华盛顿” are cut. Below 44rem each
+     column becomes a row: label, a horizontal bar on the same scale, and the percentage in a column of its own. */
+  @container (max-width: 44rem) {
+    .chart { grid-template-columns: minmax(0, 1fr); gap: 0.35rem; margin-top: 1.2rem; }
+    .col { display: grid; grid-template-columns: 4.6rem minmax(0, 1fr) 3.2rem; column-gap: 0.5rem; align-items: center; }
+    .w { grid-column: 1; grid-row: 1; margin-top: 0; justify-self: end; text-align: right; }
+    .w.ui { text-align: right; }
+    .track { grid-column: 2; grid-row: 1; height: 1.15rem; border-bottom: none; border-left: 1px solid var(--fig-line); }
+    .ghost { top: 0; right: auto; height: auto; width: calc(var(--before) * 100%); border: 1px dashed var(--fig-soft); border-left: none; border-radius: 0 4px 4px 0; }
+    .bar { top: 14%; bottom: 14%; left: 0; right: auto; height: auto; width: calc(var(--now) * 1%); border-radius: 1px 4px 4px 1px; transition: width var(--dur-3) var(--ease-move); }
+    .pct { left: calc(100% + 0.5rem); right: auto; bottom: auto; top: 50%; width: 3.2rem; transform: translateY(-50%); text-align: right; transition: none; }
+  }
+  /* Phones: the four mode buttons keep their words on one line; the sampled tokens go under the button, where they
+     have the full width */
+  @container (max-width: 34rem) {
+    .modes { flex-wrap: wrap; }
+    .modes .chip-btn { white-space: nowrap; padding: 0 0.7rem; }
+    .draw-row { flex-direction: column; }
+  }
 
   .draw-row { max-width: 46rem; margin: 1.1rem auto 0; display: flex; align-items: flex-start; gap: 0.8rem; min-height: 3.2rem; }
   .step-btn { font: inherit; font-size: 0.8rem; min-height: 32px; padding: 0 0.7rem; border: 1px solid var(--line); border-radius: var(--r-sm); background: none; color: var(--text); cursor: pointer; white-space: nowrap; transition: background-color var(--dur-1) var(--ease-out), color var(--dur-1) var(--ease-out), transform var(--dur-1) var(--ease-out); }
   .step-btn:hover { color: var(--ink); background: var(--wash); }
   .step-btn:active { transform: scale(0.97); }
   .draws { font-family: var(--font-serif); font-size: 0.9rem; color: var(--ink); line-height: 1.6; padding-top: 0.25rem; }
-  .tok { margin-right: 0.45rem; }
+  /* inline-block: a sampled token such as “小说” never breaks across two lines */
+  .tok { display: inline-block; margin-right: 0.45rem; }
   .tok.mid { color: var(--soft); }
   .tok.odd { color: var(--soft); border-bottom: 1px dashed var(--fig-soft); }
   .hint { font-family: var(--font-ui); font-size: 0.78rem; color: var(--soft); }
