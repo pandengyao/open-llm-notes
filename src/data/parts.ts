@@ -72,7 +72,7 @@ export const parts: Part[] = [
       { to: 'kv-cache', type: 'pairs_with', why: '省下来的是推理时 KV cache 的显存' }] },
   { id: 'gqa', name: 'GQA', full: 'Grouped-Query Attention', map: 'model', slot: 'attention',
     question: 'gpt-oss-120b 的 64 个 query 头只配 8 组 K、V，KV cache 只有每头一组的 1/8。共用会丢掉什么？', relations: [
-      { to: 'mqa', type: 'evolves_from', why: 'GQA 的一个极端：所有头共用一组 K、V。GQA 页讲了为什么多数模型没选它' },
+      { to: 'mqa', type: 'evolves_from', why: 'GQA 的一个极端：所有头共用一组 K、V；为什么多数模型没选它，见 GQA 一节' },
       { to: 'mla', type: 'alternative', why: '同样为了省 KV cache，GQA 让头共用 KV，MLA 把 KV 压成一个小向量' },
       { to: 'kv-cache', type: 'pairs_with', why: '省下来的是推理时 KV cache 的显存' }] },
   { id: 'mla', name: 'MLA', full: 'Multi-head Latent Attention', map: 'model', slot: 'attention',
@@ -105,7 +105,7 @@ export const parts: Part[] = [
     question: 'Nemotron 3 Ultra 的 60 个处理前文的块里，48 个是 Mamba-2，不存 K、V。它靠什么记住前文？', relations: [
       { to: 'gated-deltanet', type: 'alternative', why: '同样只存固定大小的状态，更新规则不同' }] },
   { id: 'swiglu', name: 'SwiGLU', full: 'Swish-Gated Linear Unit', map: 'model', slot: 'ffn',
-    question: 'SwiGLU 多一个矩阵，论文为了参数量不变把中间层缩到 2/3。参数一样多，它凭什么更好？', relations: [
+    question: 'SwiGLU 多一个矩阵，论文为了参数量不变把中间层缩到 2/3。参数一样多，它为什么更好？', relations: [
       { to: 'moe', type: 'pairs_with', why: 'MoE 管用哪几个 FFN，SwiGLU 管每个 FFN 内部怎么算，两者独立' }] },
   { id: 'moe', name: 'MoE', full: 'Mixture of Experts', map: 'model', slot: 'ffn',
     question: 'DeepSeek-V3 有 671B 参数，每个 token 只用 37B。没用到的那 634B 有什么用，为什么不干脆做一个 37B 的稠密模型？', relations: [
@@ -113,7 +113,7 @@ export const parts: Part[] = [
       { to: 'moe-routing', type: 'pairs_with', recommended: true, why: '路由器怎么挑专家、怎么不让 token 全挤到少数几个专家上' },
       { to: 'expert-parallel', type: 'pairs_with', recommended: true, why: '专家分在不同的卡上，token 要跨卡发送' }] },
   { id: 'moe-routing', name: 'MoE 路由', full: 'Router & Load Balancing', map: 'model', slot: 'ffn',
-    question: '路由器给每个 token 挑得分最高的几个专家。训练时如果不管，常会只剩少数几个专家在干活。DeepSeek-V3 为什么主要靠给每个专家调一个偏置，而不是加大辅助损失？', relations: [
+    question: '路由器给每个 token 挑得分最高的几个专家。训练时如果不加约束，负载常会集中到少数几个专家上。DeepSeek-V3 为什么主要靠给每个专家调一个偏置，而不是加大辅助损失？', relations: [
       { to: 'moe', type: 'needs', why: '先知道专家和稀疏激活是什么' },
       { to: 'expert-parallel', type: 'pairs_with', why: '专家忙闲不均，在多卡上就成了有的卡排队、有的卡空着' }] },
   { id: 'ngram-embedding', name: 'N-gram 查表', full: 'Engram / N-gram Embedding', map: 'model', slot: 'ffn',
@@ -128,7 +128,7 @@ export const parts: Part[] = [
       { to: 'residual', type: 'needs', why: '归一化放在残差分支上，主干本身不归一化' },
       { to: 'qk-norm', type: 'pairs_with', why: '同样的归一化，用在 q、k 上' }] },
   { id: 'hyper-connections', name: '残差流加宽', full: 'Hyper-Connections / mHC', map: 'model', slot: 'norm',
-    question: 'DeepSeek 在 27B 模型上让 4 条残差流随便混合，信号穿过几十层后放大了约 3000 倍；mHC 只要求混合矩阵里的数都不小于 0、每行每列加起来等于 1，为什么就够了？', relations: [
+    question: 'DeepSeek 在 27B 模型上让 4 条残差流不加约束地混合，信号穿过几十层后放大了约 3000 倍；mHC 只要求混合矩阵里的数都不小于 0、每行每列加起来等于 1，为什么就够了？', relations: [
       { to: 'residual', type: 'evolves_from', why: '普通残差是 1 条残差流，这里拓宽成 n 条，每层仍然只读写 1 条的宽度' }] },
   { id: 'qk-norm', name: 'QK-Norm', full: 'Query-Key Normalization', map: 'model', slot: 'norm',
     question: '已经除以 √d 了，Qwen3 为什么还要给 q、k 各做一次 RMSNorm？', relations: [
@@ -140,7 +140,7 @@ export const parts: Part[] = [
   { id: 'sampling', name: '采样', full: 'Temperature / Top-k / Top-p / Min-p', map: 'model', slot: 'output',
     question: 'Qwen3 的模型卡提醒：思考模式下用贪心解码，可能陷入无尽重复。每次都选概率最高的 token，为什么不一定得到更好的回答？', relations: [] },
   { id: 'mtp', name: 'MTP', full: 'Multi-Token Prediction', map: 'model', slot: 'output',
-    question: 'DeepSeek-V3 推理时可以把 MTP 模块整个扔掉，主模型照常工作。那训练时多猜一个 token 图什么？', relations: [
+    question: 'DeepSeek-V3 推理时可以把 MTP 模块整个去掉，主模型照常工作。那训练时多预测一个 token 有什么用？', relations: [
       { to: 'speculative-decoding', type: 'pairs_with', why: 'MTP 头在推理时可以拿来起草 token' }] },
   { id: 'vit', name: 'ViT', full: 'Vision Transformer', map: 'model', slot: 'embed',
     question: '图片怎么变成一串 token，和文字一起送进模型？', relations: [
@@ -175,24 +175,24 @@ export const parts: Part[] = [
       { to: 'sampling', type: 'needs', why: '温度、top-p 先作用在两个分布上，再套接受规则' }] },
   { id: 'continuous-batching', name: '连续批处理', full: 'Continuous Batching', map: 'serving', slot: 'schedule',
     question: '一批请求里，有的只回 10 个字，有的要回 2000 个，先答完的位置要陪着空等吗？', relations: [
-      { to: 'paged-attention', type: 'pairs_with', why: '每一步都可能换人，显存要能按需分配' }] },
+      { to: 'paged-attention', type: 'pairs_with', why: '每一步都可能替换请求，显存要能按需分配' }] },
   { id: 'chunked-prefill', name: '分块预填充', full: 'Chunked Prefill', map: 'serving', slot: 'schedule',
     question: '一个 10 万 token 的长输入进来，同一批里正在一个字一个字输出的其他请求会卡住。把长输入切成小块，改变了什么？', relations: [
-      { to: 'continuous-batching', type: 'needs', why: '每一步都可以换人，才谈得上把预填充切开塞进去' },
+      { to: 'continuous-batching', type: 'needs', why: '每一步都可以替换请求，才能把预填充切开放进去' },
       { to: 'pd-disaggregation', type: 'alternative', recommended: true, why: '另一条路：预填充和生成干脆放到不同的卡上', reverseWhy: '如果两阶段继续共用同一批卡，可以把长提示切块，穿插到解码之间。' }] },
   { id: 'pd-disaggregation', name: 'PD 分离', full: 'Prefill–Decode Disaggregation', map: 'serving', slot: 'schedule',
     question: '把“读输入”和“逐词生成”放到两批不同的 GPU 上，为什么可能更快？中间要把 KV cache 搬过去，代价是什么？', relations: [
       { to: 'kv-cache', type: 'needs', recommended: true, why: '两边之间传的就是 KV cache', reverseWhy: '把读提示词和逐词生成拆到两批卡上，预填充算出的 KV cache 必须交给解码侧。' },
       { to: 'expert-parallel', type: 'pairs_with', why: 'DeepSeek-V3 预填充和解码两边的专家并行分法不同' }] },
   { id: 'expert-parallel', name: '专家并行', full: 'Expert Parallelism', map: 'serving', slot: 'schedule',
-    question: 'DeepSeek-V3 解码时把专家摊到 320 张卡上，每张卡一个；共享专家也当路由专家，每个 token 要去 9 张卡。它怎么过去，结果又怎么回来？', relations: [
+    question: 'DeepSeek-V3 解码时把专家摊到 320 张卡上，每张卡一个；共享专家也当路由专家，每个 token 要去 9 张卡。token 如何发过去，结果又如何收回来？', relations: [
       { to: 'moe', type: 'needs', why: '先知道路由器怎么给 token 选专家' }] },
   { id: 'quantization', name: '量化基础', full: 'Quantization', map: 'both', slot: 'precision',
     question: '权重从 16 位压到 4 位，每一组数只能落在十几个格点上。格点怎么定、数怎么取，这一层的输出才能尽量不变？', relations: [
       { to: 'gptq', type: 'pairs_with', why: '同样 4 位，不同的取整办法，效果差很多' },
       { to: 'qat', type: 'alternative', why: '不在训练后量化，而是让模型在训练时就适应量化' }] },
   { id: 'gptq', name: 'GPTQ', full: 'GPT Quantization', map: 'both', slot: 'precision',
-    question: 'OPT-175B 量化到 3 位：每个权重各自取最近的格点，困惑度从 8.34 涨到约 7300；GPTQ 用同样的格点只涨到 8.68。它没换格点，凭什么？', relations: [
+    question: 'OPT-175B 量化到 3 位：每个权重各自取最近的格点，困惑度从 8.34 涨到约 7300；GPTQ 用同样的格点只涨到 8.68。它没换格点，靠的是什么？', relations: [
       { to: 'quantization', type: 'needs', why: '先知道格点、刻度和四舍五入的误差从哪来' },
       { to: 'awq', type: 'alternative', why: '另一种训练后量化：不补偿误差，而是先放大重要通道' }] },
   { id: 'awq', name: 'AWQ', full: 'Activation-aware Weight Quantization', map: 'both', slot: 'precision',

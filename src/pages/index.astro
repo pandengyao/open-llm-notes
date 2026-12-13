@@ -23,7 +23,7 @@ const systems = sections.find((s) => s.id === 'systems')!;
 const asked = [
   { q: '注意力分数为什么要除以 √d？', id: 'attention-scaling' },
   { q: 'KV cache 只缓存 K 和 V，为什么不缓存 Q？', id: 'kv-cache' },
-  { q: '把训练好的 Qwen3-0.6B 的 8 组 K、V 两两合并成 4 组、不再训练，模型会坏到什么程度？为什么不能直接取平均、不补训练？', id: 'gqa' },
+  { q: '把训练好的 Qwen3-0.6B 的 8 组 K、V 两两合并成 4 组、不再训练，模型质量会下降多少？为什么不能直接取平均、不补训练？', id: 'gqa' },
   { q: 'DeepSeek-V3 读 128K 只缓存 8.6 GiB。换成 128 个头、每头 K、V 各 128 维的普通多头注意力，要 488 GiB（BF16、一条序列、只算 KV）。MLA 存的是什么？', id: 'mla' },
   { q: '同一对 q、k，放在第 5、2 位和放在第 9、6 位，转完以后点积为什么一样？', id: 'rope' },
   { q: '论文的一组注意力测试（前向 + 反向）里，FlashAttention 多算了 13%，用时却不到原来的五分之一。时间省在哪？', id: 'flash-attention' },

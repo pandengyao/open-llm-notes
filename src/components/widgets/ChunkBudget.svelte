@@ -109,7 +109,7 @@
       <p class="state">
         {delta}
         {#if c === P}
-          不切：{P.toLocaleString('en-US')} 个预填充 token 一次塞进一步，这一步要 {f1(whole.st)} 个 t0。{D} 个正在生成的请求得等到这一步结束，才拿到下一个词。
+          不切：{P.toLocaleString('en-US')} 个预填充 token 一次放进一步，这一步要 {f1(whole.st)} 个 t0。{D} 个正在生成的请求得等到这一步结束，才拿到下一个词。
         {:else if (D + c) / NSTAR <= 1}
           每步 {D} + {c} = {D + c} 个 token，还没到 {NSTAR} 的拐点，一步仍是 1 个 t0，别人完全不受影响。代价在另一边：预填充要分 {cur.steps} 步，长 prompt 的首 token 是不切时的 {(cur.total / whole.total).toFixed(1)} 倍。
         {:else if c === 512}

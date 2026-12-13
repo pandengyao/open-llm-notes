@@ -120,6 +120,19 @@
   .cell.peak { box-shadow: inset 0 0 0 1.5px var(--fig-ink); }
   .cv { font-size: 0.66rem; color: var(--ink); transition: color var(--dur-2) var(--ease-out); }
   .cv.light { color: var(--surface); }
+  /* Narrow figures: with the label columns at full width the eight word columns would get 8 px each.
+     The rightmost column repeats what the outlined peak cell already shows, so it goes, and the head and
+     opening-share columns shrink to their numbers. Every two-character word sits between one-character
+     words, so a header slightly wider than its column still clears its neighbours. */
+  @container (max-width: 30rem) {
+    .hrow { grid-template-columns: 1.8rem 2.3rem repeat(8, minmax(0, 1fr)); }
+    .hm { display: none; }
+    .hn { font-size: 0.66rem; }
+    .hs { font-size: 0.66rem; padding-right: 0.3rem; }
+    /* two characters per line, so the header breaks as “开头 / 拿走” */
+    .hhead .hs { font-size: 0.62rem; justify-self: end; box-sizing: content-box; width: 2.2em; }
+    .ht { font-size: 0.8rem; }
+  }
 
   .readout { max-width: 44rem; margin: 1.25rem auto 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 2.5rem; row-gap: 0.6rem; align-items: start; }
   .stat { display: flex; flex-direction: column; }

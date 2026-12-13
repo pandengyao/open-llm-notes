@@ -3,7 +3,7 @@
 // Every entry carries a configUrl; when editing, check against the original file.
 // Which attention each layer uses is derived from config.json by scripts/fetch_layer_patterns.py and stored in layer-patterns.json.
 // Components (parts) use the ids from src/data/parts.ts. The model–component relation is written only once, here;
-// the “哪些模型用了它” (which models use it) list on component pages is generated in reverse at build time.
+// the “采用的模型” (models that use it) list on component pages is generated in reverse at build time.
 
 export interface Model {
   id: string;
@@ -17,7 +17,7 @@ export interface Model {
   blocksNote?: string;      // note shown below the parameter cells and layer strip when there are blocks beyond the layer count that don't process prior context
   cardLabel?: Record<string, string>; // used when the model-page card title differs from the component name (e.g. Mamba-2 borrows the Gated DeltaNet card)
   // Components the model does not use: it uses a similar mechanism and borrows the component page for comparison (Mamba-2 → Gated DeltaNet, DFly2 draft → MTP).
-  // Components listed here do not count as “used”: the component page's “哪些模型用了它” list omits this model. Do not repeat them in parts / extras.
+  // Components listed here do not count as “used”: the component page's “采用的模型” list omits this model. Do not repeat them in parts / extras.
   related?: string[];
   family: 'deepseek' | 'qwen' | 'kimi' | 'zhipu' | 'thinkingmachines' | 'openai' | 'google' | 'mistral' | 'nvidia' | 'minimax' | 'xiaomi' | 'stepfun' | 'tencent' | 'baidu' | 'amazon';
   // Group by how this model handles prior context, used by the overview page and the sidebar; derivable from layer-patterns, but written out here for easy checking
@@ -586,7 +586,7 @@ export const familyName: Record<Model['family'], string> = {
 // High enough score but little used, so left out: Tencent Hy4 (AA 35, #3 among open-weight models, 9,740 downloads).
 // Next candidates (not yet on the site): Ling-3.2-flash (AA 33), Inkling 2 Small (AA 31, 217,692 downloads).
 
-// Where this model departs from the generic drawing of a given component. Used by model-page cards, the home-page architecture diagram's hover text and the component page's “哪些模型用了它” list.
+// Where this model departs from the generic drawing of a given component. Used by model-page cards, the home-page architecture diagram's hover text and the component page's “采用的模型” list.
 // Hand-written partNotes come first; otherwise a sentence is assembled from config numbers. If none can be assembled, return undefined and the caller shows the component's generic question.
 export function partNote(m: Model, partId: string, layers: string[] = []): string | undefined {
   const n = m.partNotes?.[partId];

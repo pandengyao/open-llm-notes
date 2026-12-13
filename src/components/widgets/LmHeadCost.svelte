@@ -62,7 +62,7 @@
       <div class="stat">
         <span class="v">{m.tie ? '共用' : '各一张'}</span>
         <span class="k">输入表和输出层</span>
-        <span class="k2">config 的 tie_word_embeddings 是 {m.tie ? 'true' : 'false'}</span>
+        <span class="k2">config 的 tie_<wbr>word_<wbr>embeddings 是 {m.tie ? 'true' : 'false'}</span>
       </div>
       <div class="stat">
         <span class="v num">{pct(headShare)}<small>%</small></span>
@@ -94,6 +94,13 @@
   .sw.emb { background: color-mix(in srgb, var(--fig-ink) 40%, var(--surface)); }
   .sw.head { background: var(--fig-ink); }
   .sw.shared { box-shadow: inset 0 0 0 1.5px var(--fig-soft); background-image: repeating-linear-gradient(135deg, transparent 0 3px, color-mix(in srgb, var(--fig-soft) 35%, transparent) 3px 4px); }
+  /* Narrow figures: the fixed label column would leave the bars almost no width, so each label moves
+     above its bar and the legend no longer indents to the bar column. */
+  @container (max-width: 34rem) {
+    .row { grid-template-columns: minmax(0, 1fr) 4rem; column-gap: 0.6rem; row-gap: 0.25rem; min-height: 0; margin-top: 0.5rem; }
+    .rl { grid-column: 1 / -1; }
+    .legend { margin-left: 0; gap: 0.3rem 1rem; }
+  }
 
   .readout { max-width: 44rem; margin: 1.1rem auto 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 1.5rem; row-gap: 0.6rem; align-items: start; }
   .stat { display: flex; flex-direction: column; }

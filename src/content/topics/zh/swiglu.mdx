@@ -1,6 +1,6 @@
 ---
 title: SwiGLU：FFN 里多了一路乘法
-question: SwiGLU 多一个矩阵，论文为了参数量不变把中间层缩到 2/3。参数一样多，它凭什么更好？
+question: SwiGLU 多一个矩阵，论文为了参数量不变把中间层缩到 2/3。参数一样多，它为什么更好？
 takeaway: FFN 对每个 token 单独做“升维、非线性、降维”。普通 FFN 的非线性是一个固定的激活函数（ReLU、GELU）；SwiGLU 把输入投影成两路，一路过 Swish 当门，和另一路逐元素相乘，再投回去。它比两矩阵的 FFN 多一块矩阵；Shazeer 2020 做对比时把中间维度缩到 2/3，让参数和矩阵乘加次数对齐，实际模型的中间维度各自选。在这组 T5 对比里，带门的几种变体困惑度都比 ReLU、GELU 低，而只把 ReLU 换成 GELU 或 Swish 收益很小，说明“两路相乘”这个结构带来了大部分收益；这不能证明收益只来自这一点。至于为什么更好，论文明确说不作解释。
 ---
 import SwigluFit from '../../../components/widgets/SwigluFit.svelte';
@@ -9,7 +9,7 @@ import PartLink from '../../../components/common/PartLink.astro';
 
 每层 Transformer 有两个子层：注意力让 token 之间交换信息，之后的 FFN（feed-forward network，前馈网络）对每个 token 单独算一遍，token 之间不交换任何东西。Transformer 原文的 FFN 是两个矩阵夹一个 ReLU：先把 $d$ 维的向量升到 $d_\text{ff}$ 维，过激活函数，再降回 $d$ 维。
 
-现在的大多数模型把这里换成了 SwiGLU。Qwen3-0.6B 就是：隐藏维度 1024，中间维度 3072，激活写的是 silu（config.json 的 hidden_size、intermediate_size、hidden_act）。这一页讲它改了什么、参数怎么对齐，以及论文的证据能说明到哪一步。
+现在的大多数模型把这里换成了 SwiGLU。Qwen3-0.6B 就是：隐藏维度 1024，中间维度 3072，激活写的是 silu（config.json 的 hidden_size、intermediate_size、hidden_act）。这一页讲它的结构、参数如何对齐，以及论文的证据能支持到什么程度。
 
 <Predict
   client:visible={{ rootMargin: "400px" }}
@@ -19,7 +19,7 @@ import PartLink from '../../../components/common/PartLink.astro';
   explain="1.944（arXiv 2002.05202 表 1）。同一张表里 ReLU 的四次重复训练标准差是 0.005，SwiGLU 是 0.010，差距 0.053 比波动大得多。训满 524,288 步时是 1.677 比 1.636。只换激活函数（GELU 1.983、Swish 1.994）几乎没变；所有带门的写法（GLU、Bilinear、GEGLU、SwiGLU、ReGLU）都比 ReLU 好。"
 />
 
-## 亲手把它弄坏
+## 要解决的问题
 
 普通 FFN 的每个中间单元只做一件事：算一个分数 $w_j \cdot x$，过 ReLU 决定“开多大”，再把一个固定的输出方向 $a_j$ 按这个大小加进结果。分数是 $x$ 的线性函数，ReLU 只是把负的部分截掉，所以每个单元在输入空间里画出的是一块折面，整个 FFN 是很多块折面拼起来的。
 
@@ -37,11 +37,11 @@ $$
 
 就精确等于乘积。任何 ReLU 网络都是分段线性的，只能用越来越多的平面去贴一个曲面。
 
-再切到“取较大的一个”。$\max(x_1, x_2) = x_2 + \mathrm{ReLU}(x_1 - x_2)$，正好是 ReLU 的本行，2 个单元误差就是 0；SwiGLU 是光滑的，只能把折痕磨圆去贴，误差停在 0.6% 左右。
+再切到“取较大的一个”。$\max(x_1, x_2) = x_2 + \mathrm{ReLU}(x_1 - x_2)$，正好是 ReLU 擅长表示的分段线性函数，2 个单元误差就是 0；SwiGLU 是光滑的，只能用圆滑的曲面去近似折痕，误差停在 0.6% 左右。
 
 这个实验说明的是：两种结构擅长的形状不同，带门的 FFN 用很少的单元就能表示输入之间的乘法关系。它**不能**说明语言模型里 SwiGLU 为什么更好，那要看下面论文的实测。
 
-## 它改了哪一处
+## 工作原理
 
 Shazeer 2020（arXiv 2002.05202，式 2、式 6）的写法，都不带偏置：
 
@@ -57,13 +57,13 @@ $x$ 是一个 token 的 $d$ 维向量；$W$、$V$ 都是 $d \times d_\text{ff}$�
 
 改动只有一处：第一个矩阵变成两个，一路过 Swish，和另一路逐元素相乘。$\mathrm{Swish}(xW)$ 相当于给每个中间单元一个由输入决定的放大倍数，乘在 $xV$ 这一路上。
 
-### 2/3 从哪来
+### 2/3 的来历
 
 ReLU FFN 有两块矩阵，参数 $2 d\, d_\text{ff}$；SwiGLU 有三块，参数 $3 d\, d_\text{ff}'$。令两者相等，$d_\text{ff}' = \tfrac{2}{3} d_\text{ff}$。论文的 T5-Base 里 $d = 768$，ReLU 版 $d_\text{ff} = 3072$，带门的版本缩到 2048，参数和运算量都和原来一样（§2、§3.1）。每个矩阵的乘加次数等于它的参数个数，所以参数对齐了，每个 token 的矩阵乘加次数也就对齐了；激活函数和逐元素相乘的开销、实际运行时间不在这个对齐里。
 
 2/3 是做对比实验时的对齐办法，不是 SwiGLU 的一部分。后来的模型按自己的预算定中间维度：Qwen3-0.6B 是隐藏维度的 3 倍（1024 → 3072），换成参数一样多的 ReLU FFN 相当于 4608，是隐藏维度的 4.5 倍（脚本 `scripts/swiglu/ffn_params.py`）。
 
-## 为什么是这个形式
+## 设计取舍
 
 论文的表 1 把几种写法放在一起，参数和计算都对齐（T5-Base 结构，C4 上做片段填空预训练，留出集上的困惑度对数，越低越好）：
 
@@ -78,7 +78,7 @@ ReLU FFN 有两块矩阵，参数 $2 d\, d_\text{ff}$；SwiGLU 有三块，参�
 | GEGLU | $\mathrm{GELU}(xW) \odot xV$ | **1.942** (0.004) | **1.633** |
 | SwiGLU | $\mathrm{Swish}(xW) \odot xV$ | 1.944 (0.010) | 1.636 |
 
-从表里能读出两点。第一，只换激活函数（前三行）收益很小，训满以后 GELU、Swish 甚至略差。第二，加入两路相乘以后收益明显：完全不加激活的 Bilinear 也比 ReLU 好，GEGLU 和 SwiGLU 几乎一样。不过门里用什么函数也不是毫无影响：短训练时 GLU（门用 sigmoid）是 1.982，GEGLU 是 1.942，差距比只换激活还大。所以在这组 T5 实验里，乘法结构带来了大部分收益，Swish 本身不是主要来源；这组实验不能确定收益的唯一原因。这也是为什么 Gemma 4 31B 用 GeGLU（门用 GELU，config 的 hidden_activation），和 SwiGLU 算同一类。
+从表里能读出两点。第一，只换激活函数（前三行）收益很小，训满以后 GELU、Swish 甚至略差。第二，加入两路相乘以后收益明显：完全不加激活的 Bilinear 也比 ReLU 好，GEGLU 和 SwiGLU 几乎一样。不过门里用什么函数也不是毫无影响：短训练时 GLU（门用 sigmoid）是 1.982，GEGLU 是 1.942，差距比只换激活还大。所以在这组 T5 实验里，乘法结构带来了大部分收益，Swish 本身不是主要来源；这组实验不能确定收益的唯一原因。因此 Gemma 4 31B 用的 GeGLU（门用 GELU，config 的 hidden_activation）和 SwiGLU 算同一类。
 
 下游任务上也大致如此，但噪声大：GLUE 平均分 ReLU 83.80、SwiGLU 84.36，同一设置下多次微调的标准差约 0.24（表 2，标准差取自 Raffel 等 2019）；SuperGLUE 72.76 比 74.56（表 3）。论文自己的话是“结果有噪声，新的 GLU 变体在大多数任务上最好”。
 
@@ -91,13 +91,13 @@ Geva 等 2021（arXiv 2012.14913）把 ReLU FFN 的每个中间单元看成一�
 
 </details>
 
-## 用在哪些模型里
+## 主流模型中的应用
 
 Qwen3、DeepSeek-V3 的 FFN 都是 SwiGLU（config 的 hidden_act 是 silu）；在 <PartLink id="moe" label="MoE" /> 模型里，它通常是每个专家内部的结构。专家也可以用别的激活：Nemotron 3 Ultra 的专家用 relu2（平方 ReLU，config 的写法），没有门。所以 MoE 和 SwiGLU 是两个独立的选择，一个管“用哪几个 FFN”，一个管“每个 FFN 内部怎么算”。
 
-有些模型在 SwiGLU 上再加限制。gpt-oss-120b 的 config 有 swiglu_limit = 7.0，DeepSeek-V4.1-Flash 有 swiglu_limit = 10；V4.1 的推理代码把门那一路的输入从上方截在 10，另一路两边都截，防止两路相乘时数值过大（inference/model.py 的 Expert 部分）。
+有些模型在 SwiGLU 上再加限制。gpt-oss-120b 的 config 有 swiglu_limit = 7.0，DeepSeek-V4.1-Flash 有 swiglu_limit = 10；V4.1 的推理代码把门那一路的输入上限截断在 10，另一路上下两侧都截断，防止两路相乘时数值过大（inference/model.py 的 Expert 部分）。
 
-## 换一个情境想想
+## 思考题
 
 <Predict
   client:visible={{ rootMargin: "400px" }}

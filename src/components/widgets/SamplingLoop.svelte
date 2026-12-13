@@ -24,14 +24,14 @@
   let note = $derived.by(() => {
     if (run === 'greedy') {
       return laps.length
-        ? `贪心：每一步都选第一名。转进“我读了两遍，感觉非常有趣，”以后就出不来了，${cur.n} 个 token 里有 ${cur.hits} 个在重复前文。`
+        ? `贪心：每一步都选第一名。陷入“我读了两遍，感觉非常有趣，”的循环以后就出不来了，${cur.n} 个 token 里有 ${cur.hits} 个在重复前文。`
         : `贪心：第一段故事讲完，又从“有一天”开始一字不差地讲了一遍，${cur.n} 个 token 里有 ${cur.hits} 个在重复前文。`;
     }
     const r = cur.rep4;
     const head = `采样（温度 0.7、top-p 0.8、top-k 20）`;
-    if (r > 0.6) return `${head}也会转圈：这一次 ${cur.n} 个 token 里有 ${cur.hits} 个在重复前文。采样降低了转圈的机会，但不能保证避免。`;
-    if (r > 0.3) return `${head}：这一次 ${cur.n} 个 token 里有 ${cur.hits} 个在重复前文，重复的片段不少，但没有锁死在同一圈里。`;
-    return `${head}：这一次 ${cur.n} 个 token 里只有 ${cur.hits} 个在重复前文。每一步按概率抽，偶尔抽到第二、三名，就离开了上一圈的轨道。`;
+    if (r > 0.6) return `${head}也会陷入循环：这一次 ${cur.n} 个 token 里有 ${cur.hits} 个在重复前文。采样降低了陷入循环的可能，但不能保证避免。`;
+    if (r > 0.3) return `${head}：这一次 ${cur.n} 个 token 里有 ${cur.hits} 个在重复前文，重复的片段不少，但没有锁死在同一段循环里。`;
+    return `${head}：这一次 ${cur.n} 个 token 里只有 ${cur.hits} 个在重复前文。每一步按概率抽，偶尔抽到第二、三名，就跳出了原来的循环。`;
   });
 </script>
 
@@ -51,7 +51,7 @@
         <p class="text" in:fade={t(2)}><span class="prompt">{row.prompt}</span>{#each cur.toks as [w, rep]}<span class:rep={rep}>{show(w as string)}</span>{/each}</p>
       {/key}
       <div class="laps" class:off={!lapsOn}>
-        <p class="lt">同一圈第几次出现<br />模型给它的平均概率<span class="lsrc">“书店”的贪心结果</span></p>
+        <p class="lt">同一段循环第几次出现<br />模型给它的平均概率<span class="lsrc">“书店”的贪心结果</span></p>
         <div class="lap-list">
           <div aria-hidden={!lapsOn}>
             {#each Array(10) as _, k}
@@ -75,14 +75,14 @@
       </div>
       <div class="stat">
         <span class="v num">{laps.length && run === 'greedy' ? `${pct(laps[0])}% → ${pct(laps[laps.length - 1])}%` : '—'}</span>
-        <span class="k">循环第 1 圈 → 第 {laps.length || 10} 圈的平均概率</span>
-        <span class="k2">{lapsOn ? '只对“书店”的贪心结果算：每转一圈，模型对这一圈更有把握' : lapsOff}</span>
+        <span class="k">循环第 1 次 → 第 {laps.length || 10} 次出现时的平均概率</span>
+        <span class="k2">{lapsOn ? '只对“书店”的贪心结果算：每重复一次，模型对这段循环更有把握' : lapsOff}</span>
       </div>
       {#key pi + run}<p class="state" in:fade={t(2)}>{note}</p>{/key}
     </div>
   </div>
   <figcaption class="caption">
-    Qwen3-0.6B-Base 实测（float32），每次生成 160 个 token，不提前停。采样用 Qwen3 模型卡给非思考模式的推荐设置：温度 0.7、top-p 0.8、top-k 20，随机种子 0、1、2。红底是在重复前文的 token，读数是红底 token 占全部 160 个的比例。“平均概率”是模型给这一圈里每个 token 的概率取平均，做法同 Holtzman 等 2019（arXiv 1904.09751）图 4。只跑了两个开头、各三次采样，不能代表转圈的频率。↵ 是换行。
+    Qwen3-0.6B-Base 实测（float32），每次生成 160 个 token，不提前停。采样用 Qwen3 模型卡给非思考模式的推荐设置：温度 0.7、top-p 0.8、top-k 20，随机种子 0、1、2。红底是在重复前文的 token，读数是红底 token 占全部 160 个的比例。“平均概率”是模型给这段循环里每个 token 的概率取平均，做法同 Holtzman 等 2019（arXiv 1904.09751）图 4。只跑了两个开头、各三次采样，不能代表陷入循环的频率。↵ 是换行。
   </figcaption>
 </figure>
 

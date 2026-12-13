@@ -90,9 +90,9 @@
       </div>
       <p class="state">
         {#if bottleneck === 'pre'}
-          预填充侧是瓶颈：{a} 张卡一秒只能接 {f1(cur.cp)} 个请求，{d} 张解码卡本来能接 {f1(cur.cd)} 个，有 {f1(cur.cd - cur.g)} rps 的能力闲着。{a < best ? '再拨一张卡给预填充试试。' : ''}
+          预填充侧是瓶颈：{a} 张卡一秒只能接 {f1(cur.cp)} 个请求，{d} 张解码卡本来能接 {f1(cur.cd)} 个，有 {f1(cur.cd - cur.g)} rps 的能力闲置。{a < best ? '再拨一张卡给预填充试试。' : ''}
         {:else if bottleneck === 'dec'}
-          解码侧是瓶颈：{d} 张卡一秒只能接 {f1(cur.cd)} 个请求，{a} 张预填充卡本来能接 {f1(cur.cp)} 个，有 {f1(cur.cp - cur.g)} rps 的能力闲着。{a > best ? '把一张卡还给解码试试。' : ''}
+          解码侧是瓶颈：{d} 张卡一秒只能接 {f1(cur.cd)} 个请求，{a} 张预填充卡本来能接 {f1(cur.cp)} 个，有 {f1(cur.cp - cur.g)} rps 的能力闲置。{a > best ? '把一张卡还给解码试试。' : ''}
         {:else}
           两侧正好一样。
         {/if}

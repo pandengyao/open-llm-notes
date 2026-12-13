@@ -41,7 +41,7 @@
         <input id="dsa-k" type="range" min="0" max={ks.length - 1} step="1" bind:value={ki} aria-valuetext="挑 {K} 个"
           onpointerdown={() => (dragging = true)} onpointerup={() => (dragging = false)} onkeydown={() => (dragging = true)} onkeyup={() => (dragging = false)} onblur={() => (dragging = false)} onpointercancel={() => (dragging = false)} onlostpointercapture={() => (dragging = false)} />
         <div class="ticks" aria-hidden="true">
-          {#each ks as v, i}<span class:on={i === ki} style="left: {(i / (ks.length - 1)) * 100}%">{v}{v === 2048 ? '（V3.2）' : v === 4096 ? '（全看）' : ''}</span>{/each}
+          {#each ks as v, i}<span class:on={i === ki} style="left: {(i / (ks.length - 1)) * 100}%">{v}{#if v === 2048}<span class="note">（V3.2）</span>{:else if v === 4096}<span class="note">（全看）</span>{/if}</span>{/each}
         </div>
       </div>
       <output class="num" for="dsa-k">{K}</output>
@@ -79,7 +79,7 @@
       </div>
       <p class="state" class:bad={cost > 1}>
         {#if K === N}
-          k 等于前文长度：全部 token 都选中，主注意力一点没少，还白白多了一遍索引器打分，计算是不挑时的 {Math.round(cost * 100)}%。前文比 k 短时，DSA 只有开销。
+          k 等于前文长度：全部 token 都选中，主注意力一点没少，还多了一遍索引器打分，计算是不做选择时的 {Math.round(cost * 100)}%。前文比 k 短时，DSA 只有开销。
         {:else if K <= 512}
           只挑 {K} 个：计算降到不挑时的 {Math.round(cost * 100)}%，其中索引器占 {Math.round(idxShare * 100)}%，这部分不随 k 下降。挑得太少，远处相关的 {spanTotal} 个 token 只挑中 {inSpans} 个，打分稍有误差就会漏掉要找的内容。
         {:else}
@@ -104,6 +104,14 @@
   .ticks { position: absolute; left: 9px; right: 9px; top: 34px; height: 1rem; }
   .ticks span { position: absolute; transform: translateX(-50%); font-size: 0.7rem; color: var(--soft); white-space: nowrap; font-variant-numeric: tabular-nums; }
   .ticks span.on { color: var(--ink); }
+  .ticks .note { position: static; transform: none; font-size: inherit; color: inherit; }
+  /* Narrow figures: 2048 and 4096 sit about 60 px apart and both carry a note, so each note moves onto a
+     second line under its number. */
+  @container (max-width: 34rem) {
+    .track-wrap { padding-bottom: 2.3rem; }
+    .ticks span:not(.note) { text-align: center; }
+    .ticks .note { display: block; }
+  }
 
   .map { display: block; width: 100%; max-width: 44rem; margin: 1rem auto 0; height: auto; }
   .ax { font-family: var(--font-ui); font-size: 9px; fill: var(--fig-text); }

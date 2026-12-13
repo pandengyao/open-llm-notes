@@ -43,11 +43,11 @@
 
     <div class="chart" role="img" aria-label="每个 token：重算 {us(tRe)} 微秒；{rows.map((r) => `${r.label}搬回 ${us(r.t)} 微秒`).join('，')}">
       <span class="name">重新预填充<small>H100，峰值的 50%</small></span>
-      <div class="track"><div class="bar re" style="width: {w(tRe)}%"></div></div>
+      <div class="track"><div class="bar re" style="width: {w(tRe)}%"></div><span class="re-mark" style="left: {w(tRe)}%"></span></div>
       <span class="val num">{us(tRe)} µs</span>
       {#each rows as r}
         <span class="name">{r.from}<small>{r.sub}</small></span>
-        <div class="track"><div class="bar ld" class:bad={r.t > tRe} style="width: {w(r.t)}%"></div></div>
+        <div class="track"><div class="bar ld" class:bad={r.t > tRe} style="width: {w(r.t)}%"></div><span class="re-mark" style="left: {w(tRe)}%"></span></div>
         <span class="val num" class:bad={r.t > tRe}>{us(r.t)} µs</span>
       {/each}
       <span class="name"></span>
@@ -71,7 +71,7 @@
       </div>
       <p class="state">
         {#if slower.length}
-          {m.label} 每个 token 的运算很少，KV 却不小：从 SSD 搬回来反而比重算慢 {(slower[0].t / tRe).toFixed(1)} 倍，从内存搬也只快一倍左右。小模型放到慢存储里的缓存，不如扔掉重算。
+          {m.label} 每个 token 的运算很少，KV 却不小：从 SSD 搬回来反而比重算慢 {(slower[0].t / tRe).toFixed(1)} 倍，从内存搬也只快一倍左右。小模型放到慢存储里的缓存，不如丢弃后重算。
         {:else if m.id === 'q32'}
           换成 32B：KV 只多了一倍多，每个 token 的运算却多了约 40 倍。临界带宽降到约 2 GB/s，三层存储搬回来都比重算快。
         {:else}
@@ -102,6 +102,18 @@
   .tick { position: absolute; top: 0.3rem; transform: translateX(-50%); font-size: 0.68rem; color: var(--faint); white-space: nowrap; }
   /* A dashed line at the end of the recompute bar runs through every row: a transfer bar that extends past it is slower than recomputing */
   .re-line { position: absolute; bottom: 100%; height: 9.6rem; border-left: 1.5px dashed var(--fig-soft); transition: left var(--dur-3) var(--ease-move); }
+  /* The same reference drawn on each bar, for the narrow layout where the rows have no fixed height */
+  .re-mark { display: none; position: absolute; top: -0.25rem; bottom: -0.25rem; border-left: 1.5px dashed var(--fig-soft); transition: left var(--dur-3) var(--ease-move); }
+  /* Narrow figures: the fixed name column would leave the bars almost no width, so each name moves above
+     its bar. The rows then vary in height, so the long dashed line gives way to a mark on every bar. */
+  @container (max-width: 34rem) {
+    .chart { grid-template-columns: minmax(0, 1fr) 4.5rem; column-gap: 0.6rem; row-gap: 0.25rem; }
+    .name { grid-column: 1 / -1; flex-direction: row; flex-wrap: wrap; align-items: baseline; column-gap: 0.5rem; text-align: left; margin-top: 0.5rem; }
+    .name:first-child { margin-top: 0; }
+    .name:empty { display: none; }
+    .re-line { display: none; }
+    .re-mark { display: block; }
+  }
 
   .readout { max-width: 46rem; margin: 1.2rem auto 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 2.5rem; row-gap: 0.6rem; align-items: start; }
   .stat { display: flex; flex-direction: column; }

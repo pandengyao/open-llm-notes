@@ -166,8 +166,6 @@
   .reset { align-self: start; justify-self: end; grid-column: 3; grid-row: 1; transition: opacity var(--dur-1) var(--ease-out); }
   .reset.off { opacity: 0; pointer-events: none; }
   @container (max-width: 34rem) {
-    .slider { grid-template-columns: minmax(0, 1fr) 3.2rem; gap: 0.15rem 0.5rem; }
-    .slider .lab { grid-column: 1 / -1; }
     .board { grid-template-columns: minmax(0, 1fr); gap: 0.75rem; }
     .circle { max-width: 12rem; margin-inline: auto; }
     .row { grid-template-columns: 3rem minmax(0, 1fr) minmax(0, 1fr); gap: 0.55rem; }

@@ -108,7 +108,7 @@
         {:else if pick === 'comp'}
           只压缩、不挑：缓存是三行里最小的，可每一步要和全部 {n0(comp.attend)} 条算注意力，是 CSA 的 {r0(tot(comp) / tot(csa))} 倍。压缩只把条目数除以 4，计算仍随前文线性增长。
         {:else}
-          CSA 先压缩再挑：索引器只给 {n0(csa.scored)} 条打分，主注意力只算挑中的 1024 条和窗口里的 128 个 token。计算是 DSA 的 {r0(stepRatio)}%，缓存是 {r0(cacheRatio)}%；打分占这一步的 {r0(idxShare)}%{idxShare >= 50 ? '，前文这么长时大头是打分' : '，前文更长时打分会成为大头'}。
+          CSA 先压缩再挑：索引器只给 {n0(csa.scored)} 条打分，主注意力只算挑中的 1024 条和窗口里的 128 个 token。计算是 DSA 的 {r0(stepRatio)}%，缓存是 {r0(cacheRatio)}%；打分占这一步的 {r0(idxShare)}%{idxShare >= 50 ? '，前文这么长时主要开销是打分' : '，前文更长时打分会成为主要开销'}。
         {/if}
       </p>
     </div>

@@ -438,6 +438,23 @@ details[open]:not([data-want='closed']):not(.group):not(.seg) > summary::before,
   figure.figure .v { font-size: clamp(1.2rem, 5.5cqi, 1.85rem); white-space: normal; overflow-wrap: anywhere; }
   figure.figure .v small { font-size: 0.75rem; }
 }
+/* Figure sliders on narrow figures. Every widget lays out `.slider` as one row: label | track | value.
+   Below 34rem the fixed label and value columns leave the track too narrow to drag and pile its tick
+   labels onto each other, so the label and value share the first row and the track (the range input,
+   or the wrapper that holds it and its ticks) takes the full width of the second. Selectors start with
+   figure.figure so they outrank the widgets' scoped `.slider` rules. Full width also for sliders that
+   sit in a flex row next to other controls, where the grid would otherwise shrink to its content. */
+@container (max-width: 34rem) {
+  figure.figure .slider { width: 100%; grid-template-columns: minmax(0, 1fr) auto; column-gap: 0.75rem; row-gap: 0.2rem; }
+  figure.figure .slider > label { grid-column: 1; grid-row: 1; min-width: 0; white-space: normal; }
+  figure.figure .slider > output { grid-column: 2; grid-row: 1; }
+  figure.figure .slider > :is(input[type='range'], :has(> input[type='range'])) { grid-column: 1 / -1; grid-row: 2; min-width: 0; }
+  /* With no columns beside the track, centered end ticks would hang half outside it. Every widget insets
+     .ticks by the 9px thumb radius, so these align the first tick to the track's left edge and the last
+     to its right edge. */
+  figure.figure .slider .ticks > span:first-child { transform: translateX(-9px); }
+  figure.figure .slider .ticks > span:last-child { transform: translateX(calc(-100% + 9px)); }
+}
 .figure .caption {
   margin: 0;
   padding: 0.85rem var(--figure-pad);

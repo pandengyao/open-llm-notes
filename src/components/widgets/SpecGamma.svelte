@@ -67,7 +67,7 @@
       <div class="stat">
         <span class="v num">{speeds[g - 1].toFixed(2)} 倍</span>
         <span class="k">估算的加速比</span>
-        <span class="k2">平均每轮白猜 {wasted.toFixed(1)} 个草稿；这个 α 下 γ = {best} 最好</span>
+        <span class="k2">平均每轮浪费 {wasted.toFixed(1)} 个草稿；这个 α 下 γ = {best} 最好</span>
       </div>
       <p class="state">
         {#if g < best}
@@ -75,7 +75,7 @@
         {:else if g === best}
           这是这个 α 下最好的 γ。再往上，第 {g + 1} 个草稿要前面 {g} 个全被收下才有用，概率只有 {(alpha ** g * 100).toFixed(0)}%，草稿的时间开始白花。
         {:else}
-          猜多了：第 {g} 个草稿要前面 {g - 1} 个都被收下才用得上，概率只有 {(alpha ** (g - 1) * 100).toFixed(0)}%，大部分时候是白猜，加速比开始往下走。
+          猜多了：第 {g} 个草稿要前面 {g - 1} 个都被收下才用得上，概率只有 {(alpha ** (g - 1) * 100).toFixed(0)}%，大部分时候是浪费，加速比开始往下走。
         {/if}
       </p>
     </div>

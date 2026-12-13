@@ -93,7 +93,7 @@ export const learningPaths: Path[] = [
       { topic: 'attention-scaling', experiment: 'attention-scaling', question: '实际送进 softmax 的分数是什么？' },
       { topic: 'flash-attention', label: '在线 softmax', experiment: 'flash-softmax', question: '当前块最大值升高时，之前的累积量怎样换基准？' },
       { topic: 'flash-attention', label: '显存读写与分块', anchor: 'experiment-flash-io', experiment: 'flash-io', question: '省掉中间矩阵后，K、V 为什么仍会重复读？' },
-      { topic: 'flash-attention', label: 'GPU kernel 的执行分工', anchor: '四代各自在解决什么', question: '切 Q 与切 K/V 的并行分工，对 warp 通信有什么影响？' },
+      { topic: 'flash-attention', label: 'GPU kernel 的执行分工', anchor: '四代版本各自解决的瓶颈', question: '切 Q 与切 K/V 的并行分工，对 warp 通信有什么影响？' },
     ],
     task: { question: '把 Q 块做得更大，就总能让内核更快吗？', answer: '每个 Q 块需要的 K/V 重读次数可能减少，但片上空间、寄存器和线程并行度也会变化。先用 I/O 模型判断方向，再在目标 GPU 上测实际配置。' },
   },
@@ -121,9 +121,9 @@ export const learningPaths: Path[] = [
     outcome: '能画出跨实例前缀命中的查找与搬运过程，并列出复用所需的兼容条件。',
     steps: [
       { topic: 'kv-cache', experiment: 'kv-memory', question: '一条请求有哪些可以留给以后用的数据？' },
-      { topic: 'radix-attention', label: '前缀缓存的复用条件', anchor: '为什么能复用', question: '什么情况下两条请求的前缀能用同一份缓存？' },
-      { topic: 'radix-attention', label: 'RadixAttention 的索引与实验', anchor: '亲手把它弄坏', question: '匹配最长前缀后，怎样管理共享块和淘汰？' },
-      { topic: 'hicache', label: 'HiCache 的分层策略与实验', anchor: '亲手把它弄坏', question: '缓存从本卡落到主机或远端，怎么判断值不值得搬？' },
+      { topic: 'radix-attention', label: '前缀缓存的复用条件', anchor: '前缀复用的条件', question: '什么情况下两条请求的前缀能用同一份缓存？' },
+      { topic: 'radix-attention', label: 'RadixAttention 的索引与实验', anchor: '要解决的问题', question: '匹配最长前缀后，怎样管理共享块和淘汰？' },
+      { topic: 'hicache', label: 'HiCache 的分层策略与实验', anchor: '要解决的问题', question: '缓存从本卡落到主机或远端，怎么判断值不值得搬？' },
       { reading: transport, question: '已经找到数据后，哪一层负责搬运字节？' },
       { reading: storage, question: '哪一层负责对象的位置、保留和跨实例访问？' },
     ],
@@ -151,7 +151,7 @@ export const systemConnections = {
     title: '从显存访问到 GPU kernel', path: 'attention-kernel',
     steps: [
       { topic: 'flash-attention', experiment: 'flash-io', note: '分块在片上累积结果，避免把完整分数矩阵写入 HBM。' },
-      { topic: 'flash-attention', anchor: '四代各自在解决什么', label: '内核的并行与片上存储', note: '共享内存、寄存器、warp 分工和同步开销会决定哪种分块更快。' },
+      { topic: 'flash-attention', anchor: '四代版本各自解决的瓶颈', label: '内核的并行与片上存储', note: '共享内存、寄存器、warp 分工和同步开销会决定哪种分块更快。' },
     ],
   },
   'pd-disaggregation': {

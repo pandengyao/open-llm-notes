@@ -23,13 +23,13 @@ const incoming: Candidate[] = parts.filter((source) => !covers.includes(source.i
   })));
 
 function direction(relation: Candidate) {
-  if (relation.type === 'needs' && !relation.incoming) return '先补概念';
-  if (relation.type === 'alternative') return '对照做法';
-  if (relation.type === 'evolves_from') return relation.incoming ? '看后续变体' : '看原有做法';
+  if (relation.type === 'needs' && !relation.incoming) return '前置知识';
+  if (relation.type === 'alternative') return '替代方案';
+  if (relation.type === 'evolves_from') return relation.incoming ? '后续改进' : '原有做法';
   const target = partById[relation.to];
-  if (part.map === 'model' && target.map === 'serving') return '看工程实现';
-  if (part.map === 'serving' && target.map === 'model') return '回到模型原理';
-  return relation.type === 'needs' ? '用到这一节' : '一起理解';
+  if (part.map === 'model' && target.map === 'serving') return '工程实现';
+  if (part.map === 'serving' && target.map === 'model') return '模型原理';
+  return relation.type === 'needs' ? '进阶内容' : '相关概念';
 }
 
 const related = [...outgoing, ...incoming].filter((relation, i, all) => all.findIndex((other) => other.to === relation.to) === i).sort((a, b) =>
@@ -40,7 +40,7 @@ const rest = related.slice(4);
 ---
 {related.length > 0 && (
   <section class="related" aria-labelledby="related-title">
-    <h2 id="related-title">接着看</h2>
+    <h2 id="related-title">延伸阅读</h2>
     {related.every((relation) => !ready.has(relation.to)) && (
       <p>下一组链接提供简短回答。也可以在 <a href={`${base}models/`}>热门模型</a> 对照真实配置。</p>
     )}
@@ -60,7 +60,7 @@ const rest = related.slice(4);
           ))}
         </ul>
       );
-      return i === 0 ? list : <details><summary>更多技术关联（{group.length}）</summary>{list}</details>;
+      return i === 0 ? list : <details><summary>更多相关内容（{group.length}）</summary>{list}</details>;
     })}
   </section>
 )}

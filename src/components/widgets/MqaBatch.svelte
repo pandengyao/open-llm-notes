@@ -152,4 +152,12 @@
   .k { font-size: 0.78rem; color: var(--soft); margin-top: 0.3rem; }
   .k2 { font-size: 0.72rem; color: var(--soft); margin-top: 0.1rem; line-height: 1.5; min-height: calc(1.5em * 2); }
   .state { grid-column: 1 / -1; min-height: calc(1.7em * 3); margin: 0; font-family: var(--font-serif); font-size: 1rem; line-height: 1.7; color: var(--text); }
+  /* Narrow figures: the fixed label and value columns would leave the bars no width, so each row label
+     moves above its bar. The slider's narrow layout is the shared rule in global.css. */
+  @container (max-width: 34rem) {
+    .axis-row, .row { grid-template-columns: minmax(0, 1fr) 4.6rem; column-gap: 0.6rem; row-gap: 0.25rem; }
+    .axis-row > span:first-child { display: none; }
+    .rl { grid-column: 1 / -1; flex-direction: row; align-items: baseline; gap: 0.5rem; }
+    .row { min-height: 0; margin-top: 0.5rem; }
+  }
 </style>

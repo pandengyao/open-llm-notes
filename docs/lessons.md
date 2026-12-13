@@ -18,6 +18,7 @@ Judgments learned while reviewing and revising pages that apply beyond a single 
 
 ## Revising
 
+- **Read a template's fixed text as a Chinese reader would before it spreads.** Stock section headings were translated from an English template once and then copied onto 40 pages, so one unidiomatic phrase became the site's most visible text; a template's fixed strings need the same scrutiny as a page title.
 - **Check the rendered result, not just the type check.** A clean `astro check` only means the types are right. After a layout change, load the page and confirm the structure really changed (caption outside the frame, table title above the table); that is much closer to “it's fixed” than a passing check.
 - **Explain each concept thoroughly on one page only.** Other pages link to it with one sentence instead of re-explaining; re-explanations drift away from the original sooner or later.
 - **Merge pages for reading, keep components as data.** A merged article covers several components; each keeps its id, data, essence and section anchor, and every link goes through `pathOf()` to `<article>/#<id>`, so model pages, cards and search never have to know which components were merged.
@@ -43,7 +44,12 @@ Judgments learned while reviewing and revising pages that apply beyond a single 
 - **Render every locale before calling a figure done.** English labels are longer: on the home diagram four of them overlapped or ran out of the frame and had to be shortened to measured widths; a check in Chinese alone would have passed.
 - **Render a control once and move it with CSS order if needed.** Two copies of a picker or live region shown by breakpoint duplicate focus targets and announcements; one element in DOM order, placed visually with `order`, keeps focus and reading order intact.
 - **Check a title's first phrase against the phone line.** Headings use `keep-all`, so a run of Chinese breaks only at punctuation or spaces; if the run before “：” is longer than a 375 px line (about 10 characters for the h1), the next line starts with the colon. Shorten the phrase rather than patching break points.
+- **Measure a new title on the real page, not on a copy of its text.** The site's Chinese–Latin spacing changes where a heading may break, so a title that wraps cleanly as plain text can still split “KV / cache” or “IO / 感知” on the page.
 - **Keep pinned first columns short.** On phones a table's first column stays put while the rest scrolls; a long row label there leaves no room for the numbers, so define long names in the sentence above and use short labels in the table.
+- **Lay out shared controls with one shared rule.** Thirty sliders in 29 widgets each had their own three-column grid and only five had a narrow layout; one container-query rule in `global.css`, keyed on the common markup, fixed all of them at once. When a new widget gets a slider, use the same markup (`.slider` > label, track, output) instead of a new narrow rule.
+- **Use only the spacing tokens `global.css` defines.** The scale skips 5, 7 and 9–11; `var(--space-5)` is undefined, and an undefined `var()` drops the whole declaration, so `margin: 0 auto var(--space-5)` also lost its centering and FlashIo's chart sat flush against the list above it.
+- **A mark meant to span several rows should not have a fixed height.** HiCacheBreakEven's reference line was 9.6 rem tall to match its desktop rows and stopped short once the narrow layout made rows taller; draw such a reference per row, or position it against the container that holds all the rows.
+- **Zero page overflow does not mean a widget works on phones.** A figure clips its own content, so fixed label and value columns can squeeze a chart or slider to nothing with no page scroll at all (MqaBatch's bars had zero width at 375 px since publication); look at each widget at 375 px and measure its parts, not just the page.
 
 ## Review
 

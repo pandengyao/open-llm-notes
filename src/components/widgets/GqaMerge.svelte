@@ -13,9 +13,9 @@
     { id: 'groups', label: '合成几组', cond: '相邻的 KV 组取平均（或复制），全部 28 层；8 × 1024 个 token，不补训练', rows: [
       { id: 'g16', label: '复制成 16 组（MHA 的形状）', ppl: 16.59, note: '一点也不变：组内的 K、V 本来就一样，复制一份等于什么都没改。' },
       base,
-      { id: 'g4', label: '两两取平均：4 组', ppl: 302024, note: '比闭着眼乱猜（约 15 万）还差一倍。两组原来的 K、V 表示被平均改掉了，是可能的原因；这个实验没有单独验证。' },
-      { id: 'g2', label: '取平均：2 组', ppl: 4349827, note: '再合并一半，坏得更彻底。' },
-      { id: 'g1', label: '取平均：1 组（MQA 的形状）', ppl: 7575216, note: '所有头共用一组。困惑度 757 万，比闭着眼均匀乱猜还差 50 倍：模型给真正下一个词的概率比乱猜还低。这是没训练就改成 MQA 形状的代价，不是 MQA 本身的代价：训练好的 MQA 只比 MHA 差一点。' },
+      { id: 'g4', label: '两两取平均：4 组', ppl: 302024, note: '比均匀随机猜测（约 15 万）还差一倍。两组原来的 K、V 表示被平均改掉了，是可能的原因；这个实验没有单独验证。' },
+      { id: 'g2', label: '取平均：2 组', ppl: 4349827, note: '再合并一半，退化得更彻底。' },
+      { id: 'g1', label: '取平均：1 组（MQA 的形状）', ppl: 7575216, note: '所有头共用一组。困惑度 757 万，比均匀随机猜测还差 50 倍：模型给真正下一个词的概率比随机猜测还低。这是没训练就改成 MQA 形状的代价，不是 MQA 本身的代价：训练好的 MQA 只比 MHA 差一点。' },
     ] },
     { id: 'ways', label: '怎么合并', cond: '8 组合成 4 组，全部 28 层；两种合并办法对比', rows: [
       base,
@@ -32,7 +32,7 @@
     { id: 'kv', label: '只合并 K 或 V', cond: '相邻组取平均，全部 28 层；只改 K 投影或只改 V 投影', rows: [
       base,
       { id: 'k', label: '只合并 K（V 不动）', ppl: 1975, note: '只动 key：每个头还是用自己的 q，但拿来比的 key 被混在一起，这一层的打分先乱了。' },
-      { id: 'v', label: '只合并 V（K 不动）', ppl: 642, note: '只动 value：在一层里输入不变时，这一层的打分不受影响，交出去的内容被混在一起。但这里 28 层全改了，变化会传给后面每一层的打分。比只合并 K 好一些，但也坏了。' },
+      { id: 'v', label: '只合并 V（K 不动）', ppl: 642, note: '只动 value：在一层里输入不变时，这一层的打分不受影响，交出去的内容被混在一起。但这里 28 层全改了，变化会传给后面每一层的打分。比只合并 K 好一些，但同样明显退化。' },
     ] },
   ];
   const ROWS = Math.max(...sets.map((x) => x.rows.length));
@@ -105,7 +105,7 @@
         {/each}
         </div>{/key}
       </div>
-      <div class="foot-row" aria-hidden="true"><span></span><span class="axis"><span class="guess-l" style="left: {lx(GUESS)}%">闭着眼乱猜 15 万</span></span><span></span></div>
+      <div class="foot-row" aria-hidden="true"><span></span><span class="axis"><span class="guess-l" style="left: {lx(GUESS)}%">均匀随机猜测 15 万</span></span><span></span></div>
       {#if !revealed}
         <div class="cover" out:fade={t(1)}><button type="button" class="chip-btn reveal" onclick={reveal}>看实测结果</button><span class="cover-hint">先在上面猜一猜</span></div>
       {/if}
@@ -125,7 +125,7 @@
     </div>
   </div>
   <figcaption class="caption">
-    Qwen3-0.6B-Base 实测：WikiText-2 测试集前 8 × 1024 个 token，float32，合并后不再训练。柱子是对数刻度，从原模型的 16.59 画起，每一格是 10 倍；虚线是闭着眼从 151,936 个词里均匀乱猜的困惑度。点任意一行，下面写它的数字和说明。脚本在仓库的 scripts/gqa/ 下。
+    Qwen3-0.6B-Base 实测：WikiText-2 测试集前 8 × 1024 个 token，float32，合并后不再训练。柱子是对数刻度，从原模型的 16.59 画起，每一格是 10 倍；虚线是从 151,936 个词里均匀随机猜测的困惑度。点任意一行，下面写它的数字和说明。脚本在仓库的 scripts/gqa/ 下。
   </figcaption>
 </figure>
 

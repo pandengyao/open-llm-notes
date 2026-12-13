@@ -105,7 +105,7 @@ const wrapClass = (text: string) => (/[\s：、，；（）—]/.test(text) ? 'p
       <p class="lead" set:html={rich(question)} />
       {firstExperiment && <a class="experiment-jump" href={`#${experimentAnchor(firstExperiment)}`}>直接做实验 <span aria-hidden="true">↓</span></a>}
       {pre.length > 0 && (
-        <p class="pre">先看：{pre.map((p: any, i: number) => (<>{i > 0 && '、'}<a href={`${base}${p.id.replace(/^zh\//, '')}/`}>{p.data.title}</a></>))}</p>
+        <p class="pre">前置知识：{pre.map((p: any, i: number) => (<>{i > 0 && '、'}<a href={`${base}${p.id.replace(/^zh\//, '')}/`}>{p.data.title}</a></>))}</p>
       )}
     </header>
 
@@ -159,7 +159,7 @@ const wrapClass = (text: string) => (/[\s：、，；（）—]/.test(text) ? 'p
 
     {usedBy.length > 0 && (
       <section class="used">
-        <h2 class="label">哪些模型用了它</h2>
+        <h2 class="label">采用的模型</h2>
         <ul>
           {usedBy.filter((m) => usedNote(m)).map((m) => (
             <li><a href={`${base}models/${m.id}/`}><strong>{m.name}</strong><span>{usedNote(m)}</span></a></li>
@@ -174,7 +174,7 @@ const wrapClass = (text: string) => (/[\s：、，；（）—]/.test(text) ? 'p
     <RelatedTopics part={part} ready={readyIds} covers={covers} />
     {d && <TopicEvidence ids={article ? [partId, ...covers] : [partId]} />}
     {d && paths.length > 0 && <nav class="path-links" aria-label="相关学习路径">
-      <span>放回知识脉络</span>
+      <span>所属学习路径</span>
       {paths.map((path) => <a href={`${base}paths/${path.id}/`}>{path.title}</a>)}
     </nav>}
     {entry && editUrl && (

@@ -61,7 +61,7 @@
       </div>
       <p class="state">
         {#if mode === 'fcfs'}
-          A、B 交替执行，缓存只放得下一份文档：每来一条，上一份文档刚被淘汰，一次也没命中。树和淘汰规则都没问题，坏在顺序上。
+          A、B 交替执行，缓存只放得下一份文档：每来一条，上一份文档刚被淘汰，一次也没命中。树和淘汰规则都没问题，问题出在顺序上。
         {:else}
           同一队请求，先把问 A 的 4 条做完再做 B：每份文档只算一次，后面 3 条都命中。这就是 SGLang 的排序规则，按树的深度优先顺序走。
         {/if}
@@ -69,7 +69,7 @@
     </div>
   </div>
   <figcaption class="caption">
-    示意数据：文档 3000 个 token、问题 50 个、缓存空间 4000 个 token 都是编的，一次只跑一条请求。真实调度按批次进行，规则相同：每次从队列里挑命中前缀最长的请求（SGLang 论文 §3 与附录算法 1）。计算见 <code>scripts/radix-attention/schedule_demo.py</code>。
+    示意数据：文档 3000 个 token、问题 50 个、缓存空间 4000 个 token 都是示意值，一次只跑一条请求。真实调度按批次进行，规则相同：每次从队列里挑命中前缀最长的请求（SGLang 论文 §3 与附录算法 1）。计算见 <code>scripts/radix-attention/schedule_demo.py</code>。
   </figcaption>
 </figure>
 

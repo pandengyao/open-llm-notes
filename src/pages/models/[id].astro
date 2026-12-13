@@ -76,7 +76,7 @@ const overLen = kvm ? kvm.maxLen < 131072 : false;
       <p class="lead">{m.highlight}</p>
       <nav class="model-next" aria-label="进一步比较">
         <a href={`${base}compare/?a=${m.id}&b=${m.id === 'deepseek-v3' ? 'qwen3-0.6b' : 'deepseek-v3'}`}>用同一组条件对比模型</a>
-        {systemTopics.map((part) => <a href={base + pathOf(part, `${part}-connection`)}>追踪 {partById[part].name} 的工程影响</a>)}
+        {systemTopics.map((part) => <a href={base + pathOf(part, `${part}-connection`)}>{partById[part].name} 对推理系统的影响</a>)}
       </nav>
     </header>
 
@@ -87,7 +87,7 @@ const overLen = kvm ? kvm.maxLen < 131072 : false;
           <span class="kv-k">{overLen ? "128K 的 KV cache 公式外推" : "128K 上下文的 KV cache 估算"}</span>
           <strong class="num">{kvFmt!.v} {kvFmt!.unit}</strong>
           <span class="kv-s">每层都用 MHA 时 {(mha128.total / GiB).toFixed(0)} GiB</span>
-          {saves.length > 0 && <span class="kv-s">省法：{saves.join('、')}</span>}
+          {saves.length > 0 && <span class="kv-s">节省方式：{saves.join('、')}</span>}
           <a href={`${base}kv-cache/?kv=${m.id}#kv-calc`}>在 KV cache 页的计算器里看 →</a>
         </p>
       )}

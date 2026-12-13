@@ -12,6 +12,7 @@ export interface Article {
 }
 
 export const articles: Article[] = [
+  { id: 'kv-sharing', short: 'MQA · GQA · MLA', parts: ['mqa', 'gqa', 'mla'] },
   { id: 'sparse-compressed', short: 'DSA · CSA · HCA', parts: ['dsa', 'csa', 'hca'] },
   // No-break spaces keep “Gated DeltaNet” whole and each “·” with the name before it, so a two-line
   // sidebar entry breaks only between names.

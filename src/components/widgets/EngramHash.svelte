@@ -86,12 +86,12 @@
     <div class="readout">
       <div class="stat">
         <span class="v num" class:bad={full.length > 0}>{full.length}<small>个</small></span>
-        <span class="k">和“{g.text}”在每个头都撞上</span>
+        <span class="k">和“{g.text}”在每个头都冲突</span>
         <span class="k2">{full.length ? full.map((x) => x.text).join('、') + '：取回的向量完全一样，查表分不开' : '对每个别的 2-gram，都至少有一个头把两者分开'}</span>
       </div>
       <div class="stat">
         <span class="v num" class:bad={pairs > 0}>{pairs}<small>对</small></span>
-        <span class="k">整段话里在每个头都撞上的 2-gram</span>
+        <span class="k">整段话里在每个头都冲突的 2-gram</span>
         <span class="k2">一共 {grams.length} 个不同的 2-gram；随机哈希的期望约 {fmtE(expect(k))} 对</span>
       </div>
       {#key `${k}-${sel}`}<p class="state" in:fade={t(2)}>
@@ -106,7 +106,7 @@
     </div>
   </div>
   <figcaption class="caption">
-    示意：句子按 Engram 论文图 7 的切法分成 16 个 token；token ID、乘数和每个头的行数（11、13、17、19）都是为了看得见撞车挑的小数字。哈希写法照 DeepSeek-V4.1-Flash 的 inference/engram.py：token ID 乘奇数后异或，再对每个头的质数取余。V4.1 每个头的表有 1600 万行以上，每个 token 查 2、3、4 三种长度，各 8 个头。脚本：scripts/ngram-embedding/engram_numbers.py。
+    示意：句子按 Engram 论文图 7 的切法分成 16 个 token；token ID、乘数和每个头的行数（11、13、17、19）都是为了看得到哈希冲突而选的小数字。哈希写法照 DeepSeek-V4.1-Flash 的 inference/engram.py：token ID 乘奇数后异或，再对每个头的质数取余。V4.1 每个头的表有 1600 万行以上，每个 token 查 2、3、4 三种长度，各 8 个头。脚本：scripts/ngram-embedding/engram_numbers.py。
   </figcaption>
 </figure>
 

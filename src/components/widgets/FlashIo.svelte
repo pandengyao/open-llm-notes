@@ -105,7 +105,7 @@
   .controls { display: flex; align-items: center; justify-content: center; gap: 0.4rem; margin-bottom: 1.3rem; flex-wrap: wrap; }
   .grp-label { font-size: 0.88rem; color: var(--soft); margin-right: 0.2rem; }
 
-  .kernel-flow { list-style: none; max-width: 44rem; margin: 0 auto var(--space-5); padding: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) minmax(0, 1fr); gap: var(--space-2); }
+  .kernel-flow { list-style: none; max-width: 44rem; margin: 0 auto var(--space-4); padding: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) minmax(0, 1fr); gap: var(--space-2); }
   .kernel-flow li { display: grid; align-content: start; gap: 0.2rem; border-top: 1px solid var(--line); padding-top: var(--space-2); font-size: 0.78rem; line-height: 1.5; color: var(--soft); }
   .kernel-flow strong { font-weight: 650; color: var(--ink); }
   @container (max-width: 30rem) {
@@ -131,6 +131,15 @@
   .sw-std { background: color-mix(in srgb, var(--fig-ink) 30%, var(--surface)); }
   .sw-kv { background: color-mix(in srgb, var(--fig-ink) 62%, var(--surface)); }
   .sw-qo { background: var(--fig-ink); }
+  /* Narrow figures: the fixed name column would leave the bars almost no width, so each name moves
+     above its bar, the bars and the axis take the remaining width, and the legend starts at the same left edge. */
+  @container (max-width: 34rem) {
+    .chart { grid-template-columns: minmax(0, 1fr) 4.6rem; column-gap: 0.6rem; }
+    .name { grid-column: 1 / -1; height: auto; line-height: 1.4; text-align: left; margin-top: 0.5rem; }
+    .name:first-child { margin-top: 0; }
+    .name:empty { display: none; }
+    .legend { justify-content: flex-start; gap: 0.3rem 1rem; }
+  }
 
   .readout { max-width: 46rem; margin: 1.2rem auto 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 2.5rem; row-gap: 0.6rem; align-items: start; }
   .stat { display: flex; flex-direction: column; }

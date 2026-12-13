@@ -91,13 +91,13 @@
       <div class="stat">
         <span class="v num">{mlaOverMha.toFixed(mlaOverMha < 10 ? 1 : 0)}<small>倍</small></span>
         <span class="k">吸收后的乘加 / MHA</span>
-        <span class="k2">{T < 1024 ? '前文短时，大头是吸收多出的两次矩阵乘' : 'MLA 在 576 维上打分、512 维上取回，MHA 每头只有 128 维'}</span>
+        <span class="k2">{T < 1024 ? '前文短时，主要开销是吸收多出的两次矩阵乘' : 'MLA 在 576 维上打分、512 维上取回，MHA 每头只有 128 维'}</span>
       </div>
       <p class="state">
         {#if pick === 'mha'}
           每个头各存一份 K、V：前文 {lenLabel(T)} 个 token 时缓存 {fb(cache(rows[0], T))}，是 MLA 的 {Math.round(ratioCache)} 倍。算得最少，但生成每一步都要把这么多字节从显存读一遍。
         {:else if pick === 'naive'}
-          只存 576 个数，缓存和 MLA 一样小；可每生成一步都要把前文 {lenLabel(T)} 个 token 的压缩向量重新乘回 128 个头的 K、V，乘加是 MLA 的 {naiveOverMla < 1.05 ? '差不多' : `${naiveOverMla.toFixed(0)} 倍`}。省下的显存被重复计算吃掉了。
+          只存 576 个数，缓存和 MLA 一样小；可每生成一步都要把前文 {lenLabel(T)} 个 token 的压缩向量重新乘回 128 个头的 K、V，乘加是 MLA 的 {naiveOverMla < 1.05 ? '差不多' : `${naiveOverMla.toFixed(0)} 倍`}。省下显存的代价是大量重复计算。
         {:else}
           缓存还是 576 个数，计算不再随“展开”增长：q 先乘进展开 K 的矩阵，直接和 512 维的压缩向量打分；取回的加权和再乘展开 V 的矩阵。乘加次数是 MHA 的 {mlaOverMha.toFixed(1)} 倍，读的缓存却少到 1/{Math.round(ratioCache)}。
         {/if}

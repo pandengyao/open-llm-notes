@@ -22,7 +22,7 @@ export const questionGroups: QuestionGroup[] = [
     items: [
       { topic: 'rope', question: '同一对 q、k，放在第 5、2 位和放在第 9、6 位，转完以后点积为什么一样？', answer: '两组位置差都是 3，旋转前的 q、k 也相同。把 q 和 k 同时多转同一个角度不会改变内积，所以 RoPE 里的位置影响取决于两者转过的角度差。', featured: true },
       { topic: 'tokenizer', question: '为什么模型不按字切，也不按词切？', answer: '按字切经常让序列变长，按词切又很难覆盖新词、错字和代码。字节级 BPE 从字节开始合并常见片段，常见组合可以少用几个 token，罕见组合还能拆开表示。' },
-      { topic: 'embedding', question: '一个 token ID怎么变成向量？', answer: '用 ID 去查 Embedding 矩阵的一行。这个矩阵和模型其他参数一起训练，所以训练语料中的用法会影响向量；ID 的大小本身没有语义。' },
+      { topic: 'embedding', question: '一个 token ID 怎么变成向量？', answer: '用 ID 去查 Embedding 矩阵的一行。这个矩阵和模型其他参数一起训练，所以训练语料中的用法会影响向量；ID 的大小本身没有语义。' },
       { topic: 'mrope', question: '图片和视频的位置怎么放进 RoPE？', answer: 'M-RoPE 为每个位置分配时间、高度、宽度三种索引，把旋转维度分给这些轴。以 Qwen2-VL 为例，文字的三个索引相同；静态图像的时间索引固定，视频的时间索引随时间步递增。图像和视频的空间索引按块所在的行列取值。' },
       { topic: 'lm-head', question: '最后一层的向量怎么给整个词表打分？', answer: '输出投影把当前向量映射到词表大小，得到每个候选 token 的分数。输入 Embedding 和输出投影的矩阵形状可以对应，有些模型会共用同一套权重。' },
       { topic: 'sampling', question: '把温度调高，模型为什么更容易选到低分词？', answer: '采样时先用分数除以温度，再过 softmax。温度升高会压小分数之间的差距，通常会给原本概率较低的 token 留出更多机会；最终候选还受 top-p 等筛选影响。' },

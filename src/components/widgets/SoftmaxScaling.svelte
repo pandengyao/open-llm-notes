@@ -191,7 +191,7 @@
       {#if state === 'collapse'}
         几乎全部注意力都给了“{words[top]}”，softmax 已经饱和：分数变一点，权重几乎不动。
       {:else if state === 'flat'}
-        权重在 {pct(minP)}% 到 {pct(maxP)}% 之间，几乎一样平均，开局分不出哪个词更重要；softmax 没有饱和，模型可以把 q、k 学大。
+        权重在 {pct(minP)}% 到 {pct(maxP)}% 之间，几乎一样平均，初始化时分不出哪个词更重要；softmax 没有饱和，模型可以把 q、k 学大。
       {:else if state === 'dull'}
         权重开始集中到“{words[top]}”上，分数变一点，权重已经不太跟着动了。
       {:else if mode === 'none' && !atEnd && !random}
