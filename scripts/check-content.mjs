@@ -133,7 +133,9 @@ for (const [id, page] of pages) {
     const headings = [...page.prose.matchAll(/^## +(.+)$/gm)].map((m) => headingKey(m[1].replace(/<[^>]+>|\*\*/g, '')));
     const essences = tagsOf(page.prose, 'PartEssence').map((text) => attributesOf(text, 'PartEssence').get('id')?.value);
     for (const partId of article.parts) {
-      if (!headings.some((h) => h.startsWith(partId) && !/[a-z0-9]/.test(h.charAt(partId.length)))) {
+      // Same rule as src/lib/rehype-part-anchors.mjs: the heading starts with the component id or its name.
+      const keys = [partId, headingKey(partById.get(partId)?.name ?? partId)];
+      if (!headings.some((h) => keys.some((k) => h.startsWith(k) && !/[a-z0-9]/.test(h.charAt(k.length))))) {
         errors.push(`${rel(page.file)}: no “## ${partById.get(partId)?.name ?? partId}…” heading, so the #${partId} anchor would not exist`);
       }
       if (!essences.includes(partId)) errors.push(`${rel(page.file)}: no <PartEssence id="${partId}" /> for the ${partId} section`);

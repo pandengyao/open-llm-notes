@@ -16,7 +16,7 @@
 
 ## 已有内容
 
-- **模型结构 32 页**
+- **模型结构 23 页，覆盖 32 个组件**
   - 输入：分词、Embedding、ViT
   - 位置编码：RoPE、YaRN、M-RoPE、NoPE
   - 注意力：Attention、缩放点积、门控与 Attention Sink、MHA、MQA、GQA、MLA、SWA、DSA、CSA、HCA、Gated DeltaNet、KDA、Mamba-2

@@ -9,6 +9,7 @@
 // 2026-12-12: added the family sentence for the merged article sparse-compressed (DSA, CSA, HCA; see articles.ts), linear-attention (Mamba-2, Gated DeltaNet, KDA) and kv-sharing (MQA, GQA, MLA); all pending review.
 //   Merged articles show their own sentence at the top and each component's sentence, unchanged, at the start of its section.
 // 2026-12-13: wording only, no change in meaning: linear-attention 逐步加料 → 的逐步扩展, mtp 扔掉 → 去掉, quantization 该盯 → 应该关注, moe-routing 路由塌缩 → 路由坍缩 (one word for “collapse” site-wide); pending review.
+// 2026-12-13: added the family sentence for the merged article position-encoding (RoPE, YaRN, M-RoPE, NoPE); pending review.
 
 export interface Essence {
   text: string;
@@ -36,6 +37,7 @@ export const essence: Record<string, Essence> = {
   hca: { text: 'HCA 是给远处做粗得多的摘要但全部都看：每 128 个 token 按学到的权重合成一条，不重叠、不挑选，前文的每一段都以一条摘要参与每一步的注意力；近处和还没攒满 128 个的那一块由同一层的滑动窗口原样看。' },
   'kv-sharing': { text: 'MQA、GQA、MLA 都是为了让生成时要存、要读的 KV cache 变小。MQA 和 GQA 让几个 query 头共用一组 K、V：每个头保留自己的 q，缓存和 KV 的组数成正比，MQA 是只有一组的极端，代价是同组的头只能在同一套 key、value 里挑。MLA 不让头共用，每层只存一个低维的压缩向量，各头的 K、V 都由它线性展开；生成时把展开矩阵并进 q 的投影和输出投影，直接和压缩向量算，位置信息另走一小段所有头共用、不经过压缩的 key。' },
   'sparse-compressed': { text: 'DSA、CSA、HCA 用两种办法减少每一步参与注意力的远处条目。挑选：一个比主注意力便宜得多的索引器给候选打分，每个查询词只和分最高的 k 条做注意力；它省计算、不省缓存，因为下一个词可能挑别的。压缩：相邻的 token 按学到的权重合成一条，以后的查询词共用，缓存和要看的条目一起变少，合成时丢掉的细节取不回来。DSA 只挑，HCA 只压（每 128 个 token 一条），CSA 先压（每 4 个一条）再挑。' },
+  'position-encoding': { text: '注意力的打分只看 q、k 的内积，本身不知道词的先后，位置要另外放进去。RoPE 按位置索引旋转 q、k，位置只通过两个词的索引差进入分数；YaRN 改每对维度的转速和分数的尺度，让训练里转不满一圈的维度在更长的序列上也不转出训练时的角度范围；M-RoPE 给每个 token 时间、行、列三个位置索引，把旋转维度分给三个轴；NoPE 在部分层不转 q、k，这些层的先后只能来自因果遮罩加起始标记这类锚点，或者前面各层写进隐藏状态的位置信息。' },
   'linear-attention': { text: 'Mamba-2、Gated DeltaNet、KDA 不按 token 存 K、V，把前文压进每个头一个固定大小的状态矩阵 S，每来一个词更新一次，读的时候用 q 乘 S。三者是同一个更新式的逐步扩展：Mamba-2 每一步给整个 S 乘一个随当前词变的衰减（门），新内容直接累加；Gated DeltaNet 在门之外加 delta 规则，先用当前 key 读出 S 的预测，只写入预测错的部分，同一个 key 再写就是改写；KDA 把门从每个头一个数换成每个 key 维度一个数。状态大小和上下文长度无关；一个 key 维度为 d 的头只有 d 个两两正交的方向，要精确存的彼此独立的键值对多于 d 时必然互相覆盖。' },
   'gated-deltanet': { text: 'Gated DeltaNet 把前文压进每个头一个固定大小的“键→值”矩阵 S：每来一个词，先用门 α 让整个 S 按比例衰减，再用当前 key 读出 S 的预测，只沿这个 key 写入预测错的部分（delta 规则）。这两步合起来，正好是从衰减后的状态 αS 出发，对当前这对键值的平方误差 ½‖S k − v‖² 以学习率 β 走一步梯度下降。key 经 L2 归一化为单位向量，新 key 和旧 key 不正交时，这次写入漏进旧记录的部分正比于两个 key 的内积，也就是余弦（门的整体衰减另算）。', source: 'Yang、Kautz、Hatamizadeh 2024，arXiv 2412.06464，§3.1 式 10' },
   kda: { text: 'KDA 和 Gated DeltaNet 是同一种状态矩阵、同一条 delta 规则，只把门从每个头一个数换成每个 key 维度一个数：每一维有自己的衰减速度，一个头里就有几种不同的保留尺度。只看门的衰减、不计 delta 改写时，每一维有自己的保留因子，query 和 key 决定怎样组合这些因子（分量有正有负时，组合后的权重不一定随距离单调下降）；完整的 KDA 里，实际读到什么还取决于内容匹配和 delta 改写对各维的混合。所有分量相等时它就退回 Gated DeltaNet。', source: 'Kimi Team 2025，Kimi Linear 技术报告，arXiv 2510.26692，§3 式 1' },

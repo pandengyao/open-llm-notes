@@ -12,6 +12,9 @@ export interface Article {
 }
 
 export const articles: Article[] = [
+  // No-break spaces keep each “·” with the name before it, and a no-break hyphen keeps “M-RoPE” whole, so the
+  // sidebar entry breaks only between names.
+  { id: 'position-encoding', short: 'RoPE\u00a0· YaRN\u00a0· M\u2011RoPE\u00a0· NoPE', parts: ['rope', 'yarn', 'mrope', 'nope'] },
   { id: 'kv-sharing', short: 'MQA · GQA · MLA', parts: ['mqa', 'gqa', 'mla'] },
   { id: 'sparse-compressed', short: 'DSA · CSA · HCA', parts: ['dsa', 'csa', 'hca'] },
   // No-break spaces keep “Gated DeltaNet” whole and each “·” with the name before it, so a two-line

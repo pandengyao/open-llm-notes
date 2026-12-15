@@ -7,9 +7,9 @@ export type Family = {
   icon: string;          // lucide icon name
   question: string;      // the question the whole family answers
   items: string[];       // component ids; this order is the display order
-  // subsections within the row: id is stable (the sidebar saves its collapsed state under it); start is the subsection's first component.
-  // component ids, not indices, so inserting components earlier in the list later won't shift the subsections
-  sub?: { id: string; label: string; short?: string; start: string }[];
+  // subsections within the row, titled on the section pages (the sidebar lists the row's items without them); start is the subsection's
+  // first component: component ids, not indices, so inserting components earlier in the list later won't shift the subsections
+  sub?: { id: string; label: string; start: string }[];
 };
 
 // Model structure: the parts a token passes through, in order, from input to output
@@ -21,12 +21,12 @@ export const structureFamilies: Family[] = [
   { id: 'attention', title: '注意力', icon: 'Grid3x3', question: '每个词怎么从前文里取信息，又怎么让这一步更省',
     // 6 columns in two rows: row 1 is “基础 + KV 共享与压缩” (basics + KV sharing and compression), row 2 is “局部与稀疏注意力 + 线性注意力” (local and sparse attention + linear attention)
     items: ['attention', 'attention-scaling', 'attention-sink', 'mha', 'mqa', 'gqa', 'mla', 'swa', 'dsa', 'csa', 'hca', 'mamba', 'gated-deltanet', 'kda'],
-    // Subsection labels: before the colon is the technical name (the sidebar shows only this half); after it is a plain-language phrase (catalog subsection titles show the full text)
+    // Subsection labels: before the colon is the technical name, after it a plain-language phrase
     sub: [
       { id: 'basics', label: '基础', start: 'attention' },
-      { id: 'kv-sharing', label: 'KV 共享与压缩：少存 K、V', short: 'KV 压缩', start: 'mqa' },
-      { id: 'sparse', label: '局部、稀疏与压缩注意力：让参与计算的条目变少', short: '稀疏注意力', start: 'swa' },
-      { id: 'linear', label: '线性注意力与状态空间：用固定大小的状态代替 KV cache', short: '线性注意力', start: 'mamba' },
+      { id: 'kv-sharing', label: 'KV 共享与压缩：少存 K、V', start: 'mqa' },
+      { id: 'sparse', label: '局部、稀疏与压缩注意力：让参与计算的条目变少', start: 'swa' },
+      { id: 'linear', label: '线性注意力与状态空间：用固定大小的状态代替 KV cache', start: 'mamba' },
     ] },
   { id: 'ffn', title: 'FFN', icon: 'Boxes', question: '每个位置上的加工：哪些要现算，哪些可以直接查表',
     items: ['swiglu', 'moe', 'moe-routing', 'ngram-embedding'] },
@@ -58,11 +58,11 @@ export const systemsFamilies: Family[] = [
 // Split a family into subsections by sub. Each start must be a component of this family, in the same order as items; otherwise the build fails
 // Items may be pages that cover several components (merged articles, see articles.ts): a subsection starts at the item that covers its start component
 export function segmentsOf<T extends { id: string; parts?: string[] }>(familyId: string, items: T[], sub?: Family['sub']) {
-  if (!sub?.length) return [{ id: 'all', label: '', short: undefined, items }];
+  if (!sub?.length) return [{ id: 'all', label: '', items }];
   const idx = sub.map((x) => items.findIndex((it) => it.id === x.start || !!it.parts?.includes(x.start)));
   idx.forEach((v, i) => { if (v < 0 || (i > 0 && v <= idx[i - 1])) throw new Error(`catalog: subsection ${sub[i].id} of ${familyId} has an invalid start`); });
   if (idx[0] !== 0) throw new Error(`catalog: the first subsection of ${familyId} must start at its first component`);
-  return sub.map((x, i) => ({ id: x.id, label: x.label, short: x.short, items: items.slice(idx[i], idx[i + 1] ?? items.length) }));
+  return sub.map((x, i) => ({ id: x.id, label: x.label, items: items.slice(idx[i], idx[i + 1] ?? items.length) }));
 }
 
 // Post-training: after pretraining, keep tuning the model with instructions, preferences and rewards
