@@ -185,7 +185,27 @@ function compressFig(ratio: 4 | 128) {
   return s;
 }
 
+// Aligned, unitless pairs: a preference comparison and two categorical distributions.
+function pairedBars(a: number[], b: number[]) {
+  return line(24, 112, 216, 112, { stroke: C.line }) + a.map((v, i) => {
+    const x = 36 + 60 * i;
+    return box(x, 112 - v, 18, v, { fill: C.soft }) + box(x + 20, 112 - b[i], 18, b[i], { fill: 'var(--brand)' })
+      + text(x + 19, 130, String.fromCharCode(65 + i), { fill: C.ink });
+  }).join('');
+}
+
 const figs: Record<string, () => string> = {
+  sft: () => range(5).map((i) => {
+    const x = 20 + 42 * i;
+    return box(x, 27, 30, 26, { fill: C.fill }) + text(x + 15, 45, ['P₁','P₂','A₁','A₂','EOS'][i], { size: 12 })
+      + (i > 1 ? arrow(x + 15, 57, x - 27, 89, { stroke: 'var(--brand)' })
+        + box(x - 42, 94, 30, 22, { stroke: 'var(--brand)' }) + text(x - 27, 110, ['A₁','A₂','EOS'][i - 2], { size: 12 }) : '');
+  }).join(''),
+  dpo: () => pairedBars([64,32,64], [48,16,96]),
+  grpo: () => line(24, 75, 216, 75, { stroke: C.soft }) + [-48, -24, 24, 48].map((h, i) =>
+    box(38 + i * 44, Math.min(75, 75 - h), 30, Math.abs(h), { fill: h > 0 ? 'var(--brand)' : C.soft })
+  ).join(''),
+  distillation: () => pairedBars([80,40,20], [80,20,40]),
   // ── Input ─────────────────────────────
   tokenizer: () => {
     // How the Qwen3 tokenizer actually splits “大语言模型拆开讲”: 6 pieces, one token each.

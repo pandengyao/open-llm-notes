@@ -1,19 +1,21 @@
 ---
-title: MoE：参数很多，每个 token 只用一小部分
-question: DeepSeek-V3 有 671B 参数，每个 token 只用 37B。没用到的那 634B 有什么用，为什么不干脆做一个 37B 的稠密模型？
-takeaway: MoE（Mixture of Experts，混合专家）把一层 FFN 换成很多个独立的小 FFN（专家），每个 token 由路由器挑几个来算，按分数加权。专家一般就是一个普通的 FFN，DeepSeek-V3、Mixtral 用 SwiGLU，也有模型用别的激活。固定专家大小和每个 token 选几个时，专家部分的计算随“选几个”增长，不随专家总数同比增长，所以参数可以做得比计算量大很多倍；同样的训练算力下，参数多的稀疏模型效果更好。代价是低延迟部署通常要让全部专家常驻显存（卸载则要搬运、等待），路由器要对所有专家打分，多卡时还要跨卡发送 token、处理负载不均。DeepSeekMoE 在这之上把专家切得更细、并留出每个 token 都用的共享专家。
+title: 混合专家模型：稀疏激活与参数容量
+question: DeepSeek-V3 每个 token 只激活部分参数。未被选中的专家为什么仍会占用存储？
+takeaway: 稀疏路由降低单个 token 的专家计算量，但部署仍需容纳整个专家集合，吞吐还受负载与通信限制。
 ---
+import TraceFigure from '../../../components/common/TraceFigure.astro';
 import MoeSparse from '../../../components/widgets/MoeSparse.svelte';
 import Predict from '../../../components/common/Predict.svelte';
 import PartLink from '../../../components/common/PartLink.astro';
 
-每层 Transformer 在注意力之后有一个 FFN：对每个 token 单独做一次“升维、非线性、降维”（<PartLink id="swiglu" label="SwiGLU 那一页" />）。稠密模型里，每个 token 都要用到这层 FFN 的全部参数，参数翻倍，每个 token 的计算也翻倍。
+每层 Transformer 在注意力之后有一个 FFN：对每个 token 单独做一次“升维、非线性、降维”（<PartLink id="swiglu" label="SwiGLU 那一页" />）。稠密模型里，每个 token 都要用到这层 FFN 的全部参数，固定隐藏宽度、中间宽度翻倍，该 FFN 线性投影的乘加次数也翻倍。
 
-MoE 把这一层换成很多个独立的 FFN，叫专家（expert），再加一个很小的路由器（router），给每个 token 挑几个专家来算。DeepSeek-V3 每层有 256 个路由专家，每个 token 用其中 8 个，外加 1 个每个 token 都用的共享专家。这一页讲为什么要这样拆，拆完以后计算量和参数量各是多少。路由器具体怎么挑、怎么不让 token 全挤到少数专家上，在 <PartLink id="moe-routing" label="MoE 路由" /> 那一页。
+混合专家模型（Mixture of Experts，MoE）把一个稠密 FFN 换成多个独立的专家（expert），由<PartLink id="moe-routing" label="路由器" />（router）为每个 token 选择其中一部分。DeepSeek-V3 的每个 MoE 层有 256 个路由专家，每个 token 选 8 个，另有 1 个共享专家始终参与计算。总参数量和每个 token 激活的参数量因此可以相差很大。
 
 <Predict
   client:visible={{ rootMargin: "400px" }}
-  prompt="DeepSeek-V3 每层有 256 个路由专家，每个 token 选 8 个。如果专家增加到 512 个，仍然每个 token 选 8 个，每个 token 的计算量大约会怎样？"
+  anchor="p-p1dad81t"
+  prompt="DeepSeek-V3 每个 MoE 层有 256 个路由专家，每个 token 选 8 个。如果专家增加到 512 个，仍然每个 token 选 8 个，每个 token 的计算量大约会怎样？"
   options={["翻倍：专家多了一倍", "几乎不变：仍然只算 8 个专家，只有路由器多打一倍的分", "减半：每个专家分到的 token 少了"]}
   answer={1}
   explain="几乎不变。专家部分的计算只看每个 token 用了几个专家、每个专家多大。路由器要给每个专家打一个分，这部分随专家总数增长：V3 一层的路由器是 7168 × 256 的矩阵，每个 token 约 184 万次乘加；512 个专家时约 367 万，和 9 个专家的约 4 亿次乘加比很小。总参数却会从约 671B 涨到约 1.3T（本站按 config.json 算，脚本 scripts/moe/moe_params.py）。"
@@ -47,6 +49,18 @@ $u_t$ 是第 $t$ 个 token 进 FFN 前的向量，$\mathrm{FFN}^{(s)}$ 是共享
 
 所以准确地说：**在专家大小和每个 token 选几个都固定时，专家部分的计算主要随“选几个”增长，不随专家总数同比增长**。真正跑起来的成本还包括几样东西：路由器对全部专家打分，随专家总数增长；共享专家每个 token 都要算；多卡部署时 token 要发到专家所在的卡、再发回来，最忙的卡决定这一层什么时候算完（<PartLink id="expert-parallel" label="专家并行" />）。
 
+<h3 id="worked-example">从逐 token 路由到专家负载</h3>
+
+设有四个路由专家，每个 token 选择两个，忽略共享专家和容量限制。图 1 前三行给出入选后重新归一化的权重。对 A，两个专家分别返回 $(2,1)$ 和 $(-2,5)$，则混合输出为
+
+$$
+0.75(2,1)+0.25(-2,5)=(1,2).
+$$
+
+<TraceFigure locale="zh" id="moe" caption="图 1　每行恰选两个专家。专家 2 接到三个 token，其他专家各接到一个。" />
+
+三个 token 共触发 $3\times2=6$ 次专家调用，覆盖全部四个专家。平均每位专家处理 $1.5$ 个 token，最忙的却处理了 $3$ 个。实际部署中，增加专家数并保持每个 token 的入选数不变，既不保证负载均匀，也不保证通信时间不变。
+
 ### 未激活参数的作用
 
 同样的训练算力，参数多的稀疏模型学得更好。Switch Transformer 每个 token 只用 1 个专家，每个样本的计算量和 T5-Base 相同；64 个专家的 Switch-Base 达到 T5-Base 的困惑度，只用了 T5-Base 约 1/7 的训练时间（§3.2、图 5，32 个 TPUv3 核）。Engram 论文在所有模型都训 262B 个 token、每个 token 都用 3.8B 参数的条件下比过：稠密 4.1B 的 MMLU 是 48.6，总参数 26.7B 的 MoE 是 57.4（Cheng 等 2026，arXiv 2601.07372，表 1）。
@@ -71,6 +85,8 @@ $u_t$ 是第 $t$ 个 token 进 FFN 前的向量，$\mathrm{FFN}^{(s)}$ 是共享
 ### 为什么留出共享专家
 
 很多 token 都需要的通用知识，如果没有固定的去处，就会在好几个路由专家里各学一遍。DeepSeekMoE 留出 $K_s$ 个专家，每个 token 都经过它们，不经路由器，同时少选 $K_s$ 个路由专家，计算量不变（§3.2）。论文在 2B 规模的消融（每个 token 用 1 个共享 + 7 个路由，总参数 2.0B、训练 100B 个 token）：
+
+<p class="table-caption"><span class="cap-num">表 1</span>专家粒度与共享专家的消融结果</p>
 
 | 实验（DeepSeekMoE 论文） | 结果 |
 |---|---|

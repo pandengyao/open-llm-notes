@@ -11,5 +11,5 @@ export function rich(s: string): string {
 // Page titles: browsers may break a line after the hyphen in names like “Mamba-2” or “QK-Norm”, leaving
 // “Mamba-” at the end of a line; keep each hyphenated Latin name on one line.
 export function richTitle(s: string): string {
-  return sqrt(esc(s).replace(/[A-Za-z0-9.]+(?:-[A-Za-z0-9.]+)+/g, '<span class="nobr">$&</span>'));
+  return sqrt(esc(s).replace(/Q、K|token ID|KV cache|[A-Za-z0-9.]+(?:-[A-Za-z0-9.]+)+/g, '<span class="nobr">$&</span>'));
 }

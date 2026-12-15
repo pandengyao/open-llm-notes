@@ -41,3 +41,13 @@ This is the pilot of the attention-variant merge (plan: `.planning/attention-mer
 
 - 2026-12-12 First draft of the merged article; infrastructure for merged articles (`articles.ts`, `pathOf()`, anchors, redirects, sidebar by article, content and link checks); old DSA, CSA and HCA pages removed.
 - 2026-12-12 User approved release; checks rerun before the commit (type check 0 errors, tests 10/10, content checks, 90 pages built, 0 broken references). Item 5 (length) and the open items below carry over to the next revision.
+
+## 2026-12-15 · Reader edition
+
+**Question.** Do selection and compression commute?
+
+**Answer.** The highest single score lies in the first block, whereas the highest mean lies in the second. This is an ordering counterexample, not a reproduction of a learned index.
+
+**Where.** [**DSA、CSA 与 HCA：稀疏选择与分块压缩**](https://pandengyao.github.io/open-llm-notes/sparse-compressed/#worked-example), **先选位置与先压缩的差异**. See the [edition ledger](reader-edition.md) for title history and shared browser checks.
+
+**Status: Resolved.** The revised essence remains pending human review.

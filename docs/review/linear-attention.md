@@ -39,3 +39,13 @@ Second article of the attention-variant merge (plan: `.planning/attention-merge.
 
 - 2026-12-12 First draft of the merged article; catalog reordered; old Mamba-2, Gated DeltaNet and KDA pages removed; page titles keep hyphenated names whole.
 - 2026-12-12 User approved release; checks rerun before the commit (type check 0 errors, tests 10/10, content checks, 91 pages built, 0 broken references). Item 5 (length) and the open items below carry over to the next revision.
+
+## 2026-12-15 · Reader edition
+
+**Question.** Can updating a new key change what an old key reads?
+
+**Answer.** After decay, a partial error correction moves the new-key read toward its target and leaks into a non-orthogonal old key.
+
+**Where.** [**线性注意力与状态空间：衰减、写入和纠错**](https://pandengyao.github.io/open-llm-notes/linear-attention/#worked-example), **一次带衰减的纠错写入**. See the [edition ledger](reader-edition.md) for title history and shared browser checks.
+
+**Status: Resolved.** The revised essence remains pending human review.

@@ -1,108 +1,111 @@
 ---
-// Home page: keeps the structure of the first version (first launched 2026-11-28). It opens straight onto the architecture-diagram card, with the title and lead inside the card;
-// below that come the “大家最常卡住的问题” (most common sticking points) questions, then two catalog walls: model structure and engineering.
-// The Q&A gallery, learning paths and experiment entries added later still live on their own pages, reachable from the top bar and search; the home page does not list them again.
 import Base from '../layouts/Base.astro';
 import ModelDiagram from '../components/home/ModelDiagram.svelte';
-import Catalog from '../components/home/Catalog.astro';
-import Icon from '../components/common/Icon.astro';
-import { getCollection } from 'astro:content';
-import { parts, partById } from '../data/parts';
+import { parts } from '../data/parts';
 import { models } from '../data/models';
 import { sections } from '../data/nav';
-import { pathOf, writtenParts } from '../data/articles';
-import { rich } from '../lib/rich';
+import { writtenParts, pathOf } from '../data/articles';
+import { articleTitles } from '../lib/titles';
+import { richTitle } from '../lib/rich';
 
 const base = import.meta.env.BASE_URL;
-const topics = await getCollection('topics', (e: any) => e.id.startsWith('zh/'));
-const ready = [...writtenParts(topics.map((e: any) => e.id.replace(/^zh\//, '')))];
-const structure = sections.find((s) => s.id === 'structure')!;
-const systems = sections.find((s) => s.id === 'systems')!;
-
-// Questions readers get stuck on most (from research on Zhihu, Bilibili and YouTube)
-const asked = [
-  { q: '注意力分数为什么要除以 √d？', id: 'attention-scaling' },
-  { q: 'KV cache 只缓存 K 和 V，为什么不缓存 Q？', id: 'kv-cache' },
-  { q: '把训练好的 Qwen3-0.6B 的 8 组 K、V 两两合并成 4 组、不再训练，模型质量会下降多少？为什么不能直接取平均、不补训练？', id: 'gqa' },
-  { q: 'DeepSeek-V3 读 128K 只缓存 8.6 GiB。换成 128 个头、每头 K、V 各 128 维的普通多头注意力，要 488 GiB（BF16、一条序列、只算 KV）。MLA 存的是什么？', id: 'mla' },
-  { q: '同一对 q、k，放在第 5、2 位和放在第 9、6 位，转完以后点积为什么一样？', id: 'rope' },
-  { q: '论文的一组注意力测试（前向 + 反向）里，FlashAttention 多算了 13%，用时却不到原来的五分之一。时间省在哪？', id: 'flash-attention' },
-  { q: '开了投机解码，小模型猜错的词会混进输出吗？', id: 'speculative-decoding' },
-  { q: '为什么模型不按字切，也不按词切？', id: 'tokenizer' },
+const titles = await articleTitles();
+const ready = [...writtenParts(titles.keys())];
+const volumes = sections.filter((s) => s.id !== 'models');
+const questions = [
+  ['attention-scaling', '平移和缩放分数，哪一种会改变注意力权重？'],
+  ['gqa', '两个查询头共享 K、V，为什么还能读出不同的结果？'],
+  ['flash-attention', '分块计算时，后一块出现更大的分数怎么办？'],
+  ['grpo', '一组回答全部正确，策略还能从奖励中学到什么？'],
 ];
-// Component cards: one per component in catalog order, even when several are explained in one merged article
-const toGroups = (sec: typeof structure) => sec.groups.map((g) => ({ ...g, items: (g.parts ?? g.items.map((i) => i.id)).map((id) => ({ id })) }));
 ---
-<Base>
+<Base title="开源大模型笔记">
   <main class="home">
-    <section class="figure-wrap" id="transformer" aria-labelledby="site-title">
-      <ModelDiagram client:load parts={parts} models={models} base={base} ready={ready} />
+    <header class="masthead">
+      <h1>开源大模型笔记</h1>
+      <p>从一个 token 的计算路径出发，理解模型结构、推理瓶颈与训练目标。</p>
+      <nav aria-label="阅读入口">
+        <a href="#contents">文章目录 <span>{titles.size}</span></a>
+        <a href={`${base}models/`}>模型档案 <span>{models.length}</span></a>
+        <a href={`${base}paths/`}>学习路径</a>
+        <a href={`${base}compare/`}>模型对比</a>
+      </nav>
+    </header>
+    <section id="transformer" aria-labelledby="site-title">
+      <ModelDiagram client:load locale="zh" parts={parts} models={models} base={base} ready={ready} />
     </section>
-
-    <section class="asked" id="question-atlas" aria-labelledby="asked-title">
-      <div class="sec-head">
-        <h2 id="asked-title">大家最常卡住的问题</h2>
-        <p>从这几个问题开始。</p>
-        <a class="more" href={`${base}questions/`}>全部问题<Icon name="ArrowRight" size={14} /></a>
-      </div>
-      <ol class="q-list">
-        {asked.map((a) => {
-          const ok = ready.includes(a.id);
-          return (
-            <li>
-              <a href={base + pathOf(a.id)} class:list={{ soon: !ok }}>
-                <span class="q-text" set:html={rich(a.q)} />
-                <span class="q-part">
-                  <span set:html={rich(partById[a.id].name)} />
-                  {ok ? <span class="q-go">读这一页<Icon name="ArrowRight" size={13} /></span> : <span class="q-soon">看简短回答<Icon name="ArrowRight" size={13} /></span>}
-                </span>
-              </a>
-            </li>
-          );
-        })}
-      </ol>
+    <section id="question-atlas" class="questions" aria-labelledby="asked-title">
+      <header><h2 id="asked-title">从问题入手</h2><a href={`${base}questions/`}>全部问题 →</a></header>
+      <ul>{questions.map(([id, q]) => <li><a href={base + pathOf(id)}>{q}</a></li>)}</ul>
     </section>
-
-    {[structure, systems].map((sec) => (
-      <section class="wall" id={`wall-${sec.id}`} aria-labelledby={`wall-${sec.id}-title`}>
-        <div class="sec-head">
-          <h2 id={`wall-${sec.id}-title`}>{sec.label}</h2>
-          <p>{sec.tagline}</p>
-          <a class="more" href={`${base}${sec.href}`}>{sec.label}总览<Icon name="ArrowRight" size={14} /></a>
-        </div>
-        <Catalog groups={toGroups(sec)} ready={ready} />
-      </section>
-    ))}
+    <div id="contents">
+      {volumes.map((sec, index) => (
+        <section class="volume" id={`wall-${sec.id}`} aria-labelledby={`wall-${sec.id}-title`}>
+          <header>
+            <h2 id={`wall-${sec.id}-title`}><span>0{index + 1}</span>{sec.label}</h2>
+            <p>{sec.tagline}</p>
+            <a href={base + sec.href}>{sec.label}总览 →</a>
+          </header>
+          <div>
+            {sec.groups.map((group) => (
+              <section class="group" id={group.id}>
+                <h3 id={`fam-${group.id}`}>{group.title}</h3>
+                <ul>{group.items.map((item) => (
+                  <li>
+                    {item.parts?.map((part) => <span id={`part-${part}`}></span>)}
+                    <a id={`part-${item.id}`} href={base + item.href} set:html={richTitle(titles.get(item.id) ?? item.label)} />
+                  </li>
+                ))}</ul>
+              </section>
+            ))}
+          </div>
+        </section>
+      ))}
+    </div>
   </main>
 </Base>
 <style>
-  .home { max-width: 82rem; margin: 0 auto; padding: 0 clamp(1.5rem, 2.6vw, 2.5rem) 6rem; }
-
-  .figure-wrap { margin-top: 2.5rem; }
-
-  .sec-head { display: flex; align-items: baseline; gap: 1rem; margin-bottom: 1.5rem; }
-  .sec-head h2 { font-size: 1.45rem; margin: 0; font-weight: 650; }
-  .sec-head p { margin: 0; font-size: 0.92rem; color: var(--soft); }
-  .more { margin-left: auto; display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.86rem; color: var(--brand); font-weight: 550; white-space: nowrap; }
-  .more:hover { text-decoration: underline; text-underline-offset: 0.2em; }
-
-  .asked { margin-top: 5rem; }
-  .q-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, 1fr); column-gap: 2.75rem; }
-  .q-list a { display: flex; flex-direction: column; gap: 0.55rem; height: 100%; padding: 1.05rem 0 1.1rem; border-top: 1px solid var(--line); }
-  .q-list a:hover .q-text { color: var(--brand); }
-  .q-text { font-family: var(--font-serif); font-size: 1.08rem; color: var(--ink); line-height: 1.7; transition: color var(--dur-1) var(--ease-out); text-wrap: pretty; max-width: 34em; }
-  .q-part { margin-top: auto; display: flex; align-items: center; justify-content: space-between; gap: 1rem; font-size: 0.8rem; color: var(--soft); }
-  .q-go { display: inline-flex; align-items: center; gap: 0.3rem; color: var(--brand); font-weight: 550; }
-  .q-soon { display: inline-flex; align-items: center; gap: 0.3rem; color: var(--soft); }
-
-  .wall { margin-top: 5rem; }
-
-  @media (max-width: 48rem) {
-    .home { padding: 0 var(--gutter) 5rem; }
-    .figure-wrap { margin-top: 1.5rem; }
-    .q-list { grid-template-columns: minmax(0, 1fr); }
-    .sec-head { flex-wrap: wrap; gap: 0.35rem 1rem; }
-    .sec-head p { flex-basis: 100%; order: 3; }
-    .asked, .wall { margin-top: 3.5rem; }
+  .home { max-width: var(--max-home); margin: auto; padding: 0 var(--gutter) 6rem; }
+  .masthead { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: .95rem 2rem; align-items: baseline; padding: clamp(2rem,4vw,4.5rem) 0 clamp(1.8rem,3.2vw,3rem); }
+  h1, h2 { font-family: var(--font-serif); margin: 0; font-weight: 700; line-height: 1.34; letter-spacing: 0; }
+  h1 { font-size: clamp(2.2rem,4vw,3.6rem); }
+  p { max-width: 72ch; line-height: 1.85; margin: 0; text-wrap: pretty; }
+  .masthead p { font-size: var(--t-body); grid-column: 1; }
+  .masthead nav { display: flex; flex-wrap: wrap; gap: .4rem clamp(.9rem,1.9vw,1.8rem); grid-column: 2; grid-row: 2; }
+  header a { color: var(--brand); font-weight: 600; font-size: var(--t-ui); padding-block: .5rem; }
+  header a:hover { text-decoration: underline; text-underline-offset: .35em; }
+  nav span, h2 span { font-family: var(--font-code); font-weight: 500; color: var(--soft); }
+  h2 { font-size: clamp(1.4rem,2.1vw,1.8rem); }
+  h2 span { display: block; font-size: .88rem; margin-bottom: .6rem; color: var(--brand); }
+  .volume, .questions { display: grid; grid-template-columns: minmax(13rem,1fr) minmax(0,2.8fr); gap: 6%; margin-top: 4rem; padding-top: 1.6rem; border-top: 1px solid var(--ink); }
+  .volume header { position: sticky; top: calc(var(--header) + 1.75rem); align-self: start; }
+  header p { margin: .85rem 0; color: var(--soft); }
+  .masthead p { margin: 0; color: var(--text); }
+  ul { list-style: none; padding: 0; margin: 0; }
+  .questions > ul { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); column-gap: 2rem; }
+  .questions h2 { margin-bottom: .85rem; }
+  .questions li a { font-family: var(--font-serif); font-size: var(--t-body); line-height: 1.8; }
+  li a { display: block; padding: .8rem 0; color: var(--ink); text-wrap: pretty; }
+  li a:hover, li a:focus-visible { color: var(--brand); text-decoration: underline; text-underline-offset: .3em; }
+  .group { display: grid; grid-template-columns: minmax(8rem, 1fr) minmax(0,3fr); gap: 1rem; }
+  .group + .group { border-top: 1px solid var(--rule); padding-top: 1rem; margin-top: 1rem; }
+  h3 { margin: 0; padding: .85rem 0; font-size: .92rem; color: var(--soft); }
+  li + li { border-top: 1px solid var(--hair); }
+  @media (min-width: 42.01rem) {
+    .questions li:nth-child(2) { border-top: 0; }
+  }
+  @media (max-width: 67rem) {
+    .masthead { display: block; }
+    .masthead p { margin: .75rem 0; }
+    .masthead nav { gap: .25rem 1rem; }
+    .volume, .questions { grid-template-columns: minmax(0,1fr); gap: 1.25rem; }
+    .volume header { position: static; }
+  }
+  @media (max-width: 42rem) {
+    .questions > ul, .group { display: block; }
+    .masthead nav { justify-content: space-between; gap: .1rem .35rem; }
+    .masthead nav a { font-size: .84rem; }
+    .volume, .questions { margin-top: 2.5rem; }
+    h3 { padding-block: .25rem; color: var(--brand); }
   }
 </style>

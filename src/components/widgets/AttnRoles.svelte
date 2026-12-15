@@ -5,6 +5,7 @@
   // All data is illustrative: d = 2, q = (2, 0), every k has length 2; v is a scalar. Score = q·k / √d.
   // Words come from the locale resources; the page passes the locale.
   import type { Locale } from '../../i18n';
+  import { experimentReset } from '../../lib/experiment-reset';
   import { attnRolesText } from '../../i18n/widgets/AttnRoles';
   import Rich from '../common/Rich.svelte';
   interface Props {
@@ -40,13 +41,15 @@
   const pct = (x: number) => (x * 100).toFixed(1);
   const f1 = (x: number) => x.toFixed(1);
   const dir = (a: number) => ({ x: 90 + 62 * Math.cos(rad(a)), y: 90 - 62 * Math.sin(rad(a)) });
-  const lab = (a: number) => ({ x: 90 + 80 * Math.cos(rad(a)), y: 90 - 80 * Math.sin(rad(a)) });
-  const degLabel = (a: number) => { let t = ((a + 180) % 360 + 360) % 360 - 180; return `${Math.round(t)}°`; };
+  // The movable label has its own outer orbit. Even coincident directions
+  // must leave two distinct labels, without moving the vectors themselves.
+  const lab = (a: number, radius: number) => ({ x: 90 + radius * Math.cos(rad(a)), y: 90 - radius * Math.sin(rad(a)) });
+  const degLabel = (a: number) => `${Math.round(a)}°`;
   function reset() { deg = kDeg0[J]; vJ = vVal0[J]; last = ''; }
   let changed = $derived(deg !== kDeg0[J] || vJ !== vVal0[J]);
 </script>
 
-<figure class="figure roles" class:dragging>
+<figure use:experimentReset={reset} class="figure roles" class:dragging>
   <div class="figure-body">
     <div class="controls">
       <div class="slider">
@@ -66,7 +69,7 @@
     </div>
 
     <div class="board">
-      <svg viewBox="0 0 190 190" class="circle" role="img" aria-label={s.aria(degLabel(deg))}>
+      <svg viewBox="-44 -44 268 268" class="circle" role="img" aria-label={s.aria(degLabel(deg))}>
         <defs>
           <marker id="ar-head-q" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L8 4 L0 8 z" class="mq" /></marker>
           <marker id="ar-head-k" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 L8 4 L0 8 z" class="mk" /></marker>
@@ -76,7 +79,7 @@
         <text x="157" y="94" class="qtxt">q</text>
         {#each words as _, i}
           {@const p = dir(kdeg[i])}
-          {@const l = lab(kdeg[i])}
+          {@const l = lab(kdeg[i], i === J ? 114 : 80)}
           <line x1="90" y1="90" x2={p.x} y2={p.y} class="kline" class:ctl={i === J} style="--op: {i === J ? 1 : 0.55}" marker-end="url(#ar-head-k)" />
           <text x={l.x} y={l.y + 4} class="ktxt" class:ctl={i === J} text-anchor="middle">{words[i]}</text>
         {/each}
@@ -110,7 +113,7 @@
         <span class="k"><Rich parts={s.stats.output.k} /></span>
         <span class="k2">{s.stats.output.k2(f1(out0))}</span>
       </div>
-      <p class="state">
+      <p class="state" aria-live="polite" aria-atomic="true">
         {#if !changed}
           <Rich parts={s.states.start} />
         {:else if last === 'k'}
@@ -137,7 +140,7 @@
   .slider output { font-size: 1.05rem; font-weight: 650; color: var(--ink); text-align: right; }
   figure :global(i) { font-family: 'KaTeX_Math', serif; font-size: 1.08em; }
 
-  .board { display: grid; grid-template-columns: 11.5rem 1fr; gap: 1.5rem; align-items: center; max-width: 44rem; margin: 1.25rem auto 0; }
+  .board { display: grid; grid-template-columns: 15rem minmax(0, 1fr); gap: 1rem; align-items: center; max-width: 44rem; margin: 1.25rem auto 0; }
   .circle { width: 100%; height: auto; display: block; overflow: visible; }
   .ring { fill: none; stroke: var(--fig-line); stroke-width: 1; stroke-dasharray: 2 3; }
   .qline { stroke: var(--c-query); stroke-width: 2.2; }
@@ -146,7 +149,7 @@
   .qtxt { fill: var(--c-query); font-family: 'KaTeX_Math', serif; font-style: italic; font-size: 15px; }
   .kline { stroke: var(--c-key); stroke-width: 1.6; opacity: var(--op); transition: opacity var(--dur-2) var(--ease-out); }
   .kline.ctl { stroke-width: 2.4; }
-  .ktxt { font-family: var(--font-serif); font-size: 11.5px; fill: var(--fig-soft); }
+  .ktxt { font-family: var(--font-serif); font-size: 14px; fill: var(--fig-text); }
   .ktxt.ctl { fill: var(--c-key-ink); }
 
   .table { display: flex; flex-direction: column; gap: 0.35rem; }
@@ -174,9 +177,12 @@
   .state { grid-column: 1 / -1; min-height: calc(1.7em * 3); margin: 0; font-family: var(--font-serif); font-size: 1rem; line-height: 1.7; color: var(--text); }
   .reset { align-self: start; justify-self: end; grid-column: 3; grid-row: 1; transition: opacity var(--dur-1) var(--ease-out); }
   .reset.off { opacity: 0; pointer-events: none; }
-  @container (max-width: 34rem) {
+  /* The standalone widget gallery does not supply a header reset. */
+  :global([data-experiment]) .reset { display: none; }
+  :global([data-experiment]) .readout { grid-template-columns: repeat(2, minmax(0,1fr)); }
+  @container (max-width: 39rem) {
     .board { grid-template-columns: minmax(0, 1fr); gap: 0.75rem; }
-    .circle { max-width: 12rem; margin-inline: auto; }
+    .circle { max-width: 15rem; margin-inline: auto; }
     .row { grid-template-columns: 3rem minmax(0, 1fr) minmax(0, 1fr); gap: 0.55rem; }
     .pc { min-width: 2.35rem; }
   }

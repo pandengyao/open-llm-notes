@@ -25,7 +25,8 @@ const canonical = new URL(`${base}${articleOf[partId].id}/`, Astro.site ?? 'http
     <link rel="canonical" href={canonical} />
     <meta http-equiv="refresh" content={`0; url=${target}`} />
     <script is:inline define:vars={{ target }}>location.replace(target);</script>
-    <style>
+    <!-- This route shares a bundle with every topic. Keep fallback styles out of that bundle. -->
+    <style is:inline>
       body { margin: 0; padding: 3rem 1.5rem; font: 1rem/1.7 system-ui, sans-serif; color: #1f2a24; background: #f7f5ef; }
       main { max-width: 34rem; margin: 0 auto; }
       a { color: #1f5f4a; }

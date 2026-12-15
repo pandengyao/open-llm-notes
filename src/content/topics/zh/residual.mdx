@@ -1,14 +1,15 @@
 ---
-title: 残差连接：每层只写一个改动量
-question: ResNet 论文里，不加残差的 56 层网络连训练误差都比 20 层高。层数多了，为什么反而训不好？
-takeaway: 层数多了训不好，不只是梯度消失：ResNet 论文里带 BatchNorm、梯度大小正常的普通深网络照样退化，作者推测是普通网络很难把多出来的层学成“什么都不做”。残差把每层改成 x + F(x)，子层只学“在当前表示上加多少”，什么都不学时信号原样传下去，反向时也多了一条不经过任何子层的直通路径。在 Transformer 里，这条主干叫残差流：词向量一进来就在上面，每个注意力、FFN 子层从它读、把结果加回去，最后一层的输出就是主干上累加的结果。代价是主干的宽度被固定成隐藏维度，主干本身也不归一化，数值会随层数变大。
+title: 残差连接：恒等路径与梯度传播
+question: 给子层输出加回输入，为什么能改变深层网络的梯度传播，却不能保证梯度始终稳定？
+takeaway: 残差连接在局部雅可比中保留恒等项；其他分支的导数仍可能与它相消，或在多层累积时放大。
 ---
+import TraceFigure from '../../../components/common/TraceFigure.astro';
 import ResidualDepth from '../../../components/widgets/ResidualDepth.svelte';
 import ResidualAblate from '../../../components/widgets/ResidualAblate.svelte';
 import Predict from '../../../components/common/Predict.svelte';
 import PartLink from '../../../components/common/PartLink.astro';
 
-一个 Transformer 有几十层，每层两个子层：<PartLink id="attention" label="注意力" />和 FFN。最直接的堆法是让每个子层的输出直接当下一个子层的输入，一层把向量整个换成另一个。实际的模型不这么堆：每个子层算出来的东西都加回到输入上，$x \leftarrow x + F(x)$。这一页讲为什么要多这一个加号，以及它让整个模型变成了什么样子。
+在串行的 Transformer 块中，<PartLink id="attention" label="注意力" />和 FFN 先后更新同一份表示。若一个子层输出接近零，直接用它替换输入就会丢掉原信息。残差连接改为 $x\leftarrow x+F(x)$，让子层只需写入变化量。这个加法在反向传播时又意味着什么？
 
 <Predict
   client:visible={{ rootMargin: "400px" }}
@@ -47,6 +48,18 @@ x_L = x_0 + \sum_{l=0}^{L-1} F_l(x_l)
 $$
 
 最后一层的输出就是词向量 $x_0$ 加上每个子层写进来的改动量。反向时，$\partial x_L / \partial x_0$ 里总有一项单位矩阵 $I$，来自那条一次都不经过子层的路径。这条路径保证梯度能直接传回去，但不保证每层收到的梯度一样大：总梯度是 $I$ 加上经过各个子层的那些项，它们可能互相加强，也可能互相抵消。
+
+<h3 id="worked-example">恒等路径与梯度相消</h3>
+
+对二维列向量 $x$，令 $y=x+F(x)$。在某一点设分支雅可比 $J_F=\operatorname{diag}(-1,1/2)$，标量损失对 $y$ 的梯度为 $g=(2,-3)^\top$。反向传播要把两条路径相加：
+
+$$
+\nabla_x L=g+J_F^\top g=(2,-3)^\top+(-2,-1.5)^\top=(0,-4.5)^\top.
+$$
+
+<TraceFigure locale="zh" id="residual" caption="图 1　恒等路径原样传回上游梯度，分支梯度与它相加后可以抵消，也可以放大。" />
+
+图 1 的两个方向分别出现相消与放大。真实网络的雅可比通常不是对角矩阵，而且随输入和层变化。恒等路径提供直接通道，但不能为总梯度范数给出严格的正下界。
 
 ### Transformer 里的残差流
 

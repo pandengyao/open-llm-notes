@@ -1,6 +1,8 @@
 ---
 import { partById, parts, type Part, type Relation } from '../../data/parts';
-import { pathOf } from '../../data/articles';
+import { articleTitles } from '../../lib/titles';
+const titles = await articleTitles();
+import { pageOf, pathOf } from '../../data/articles';
 import { rich } from '../../lib/rich';
 
 // covers: on a merged article, every component it explains. Relations between them are left out (they are on the same page);
@@ -52,7 +54,7 @@ const rest = related.slice(4);
             <li><a href={base + pathOf(relation.to)} id={`part-${relation.to}`}>
               <span class="direction">{direction(relation)}</span>
               <span class="relation-text">
-                <strong set:html={rich(partById[relation.to].name)} />
+                <strong set:html={rich(titles.get(pageOf(relation.to)) ?? partById[relation.to].name)} />
                 {!ready.has(relation.to) && <span class="draft">简短回答</span>}
                 <span class="relation-reason" set:html={rich(relation.why)} />
               </span>

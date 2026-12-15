@@ -9,6 +9,10 @@ const paper = (title: string, id: string, claim: string): SourceNote => ({
 });
 
 export const topicEvidence: Record<string, SourceNote[]> = {
+  sft: [{ type: '官方实现', claim: '仅监督回答是一种配置；损失针对哪些 token 取决于数据格式、模板和掩码。', link: { title: 'Hugging Face TRL · SFTTrainer', url: 'https://huggingface.co/docs/trl/sft_trainer' } }],
+  dpo: [paper('Rafailov 等，2023 · DPO §3–4', '2305.18290', '带 KL 约束的奖励目标与成对偏好损失之间的关系。')],
+  grpo: [paper('Shao 等，2024 · DeepSeekMath §4.1', '2402.03300', '组内奖励、代理目标与 KL 估计。本文算例取结果监督和总体标准差。')],
+  distillation: [paper('Hinton 等，2015 · Distilling the Knowledge in a Neural Network §2', '1503.02531', '温度补偿的高温推导；逐 token 应用要求教师与学生的候选事件对齐。')],
   attention: [
     paper('Attention Is All You Need §3.2', '1706.03762', '缩放点积公式、多头投影以及通常使用的因果掩码。'),
     { type: '本站复算', claim: '投影对照取自 Qwen3-0.6B-Base 的同一输入和选定层。完整注意力还包含分头、归一化和位置旋转。', link: { title: '导出脚本', url: 'https://github.com/pandengyao/open-llm-notes/blob/d88d69e/scripts/attention/attn_export.py' } },
@@ -16,6 +20,7 @@ export const topicEvidence: Record<string, SourceNote[]> = {
   ],
   'attention-scaling': [
     paper('Attention Is All You Need §3.2.1', '1706.03762', '点积典型尺度随维度增大的推导依赖零均值、单位方差和独立假设。'),
+    paper('Yang 等，2022 · μP 定义 4.1', '2203.03466', '以头维度而非其平方根为分母，是该参数化的一部分。'),
     { type: '教学示意', claim: '示例 A/B/C 固定分数形状。随机组按给定分布生成向量。敏感度是 softmax 雅可比的对角量，界线 10% 仅用于本实验。' },
   ],
   gqa: [

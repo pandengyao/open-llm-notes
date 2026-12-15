@@ -1,7 +1,7 @@
 // UI strings. Components never hard-code text; they read it from here so every locale stays in sync.
 export default {
   siteTitle: 'Open LLM Notes',
-  siteTagline: '开源大模型笔记，目标是把每个知识点讲透',
+  siteTagline: '开源大模型笔记：从 Transformer 结构到推理系统和后训练，以张量图解、手算示例和开源模型配置解释设计取舍。',
   predictPrompt: '先猜一猜',
   reset: '再猜一次',
   nav: {
@@ -37,6 +37,7 @@ export default {
     tableRegion: '对照表',
     tableHint: (columns: number) => `左右滑动查看全部 ${columns} 列`,
     figureHint: '左右滑动查看完整图',
+    formulaHint: '左右滑动查看完整公式',
     presetHint: '左右滑动查看更多',
     // Old URL of a component now explained inside a merged article (src/data/articles.ts)
     movedTitle: (name: string) => `${name} 的讲解已并入新文章`,

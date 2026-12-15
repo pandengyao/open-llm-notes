@@ -1,6 +1,7 @@
 ---
 import { partById } from '../../data/parts';
-import { pathOf } from '../../data/articles';
+import { pathOf, pageOf } from '../../data/articles';
+import { articleTitles } from '../../lib/titles';
 import { experimentAnchor } from '../../data/experiments';
 import type { AtlasQuestion } from '../../data/questions';
 import { rich } from '../../lib/rich';
@@ -8,6 +9,7 @@ import { rich } from '../../lib/rich';
 interface Props { items: AtlasQuestion[]; compact?: boolean }
 const { items, compact = false } = Astro.props;
 const base = import.meta.env.BASE_URL;
+const titles = await articleTitles();
 ---
 <ul class:list={['questions', { compact }]}>
   {items.map((item) => {
@@ -24,7 +26,7 @@ const base = import.meta.env.BASE_URL;
             <p set:html={rich(item.answer)} />
             {item.context && <p class="context" set:html={rich(item.context)} />}
             <div class="answer-links">
-              <a href={href} aria-label={`读完整讲解：${topic.name}`}>读完整讲解</a>
+              <a href={href}>{titles.get(pageOf(topic.id)) ?? topic.name} →</a>
               {item.experiment && <a href={base + pathOf(topic.id, experimentAnchor(item.experiment))} aria-label={`做实验：${topic.name}`}>做实验</a>}
             </div>
           </div>

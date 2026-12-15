@@ -1,8 +1,9 @@
 ---
-title: BPE 分词：从字节到 token ID
+title: 字节级 BPE：合并优先级与 token ID
 question: Qwen3 为什么把“我喜欢吃苹果。Tokenization is unbelievably useful.”切成 11 个 token？
-takeaway: 分词把文本切成片段、映射成 token ID，每个 ID 是嵌入矩阵的一行。字节级 BPE 从 256 个字节出发，按“当前最常见的相邻对”学出一张有先后顺序的规则表；切新文本时只按表里的先后重放，而且只在预切分划出的块内合并。
+takeaway: 编码时按已学到的合并优先级处理每个预切分词，不再统计新文本的频次；最终符号对应的 token ID 才是模型的输入。
 ---
+import TraceFigure from '../../../components/common/TraceFigure.astro';
 import TkFigure from '../../../components/common/TkFigure.astro';
 import TokenizerWorkbench from '../../../components/widgets/tokenizer/TokenizerWorkbench.svelte';
 
@@ -172,6 +173,14 @@ token 不是字，也不是字母。这个差别在空格、数字、生僻字�
 **压缩率差在中文上最明显。** 同样一段中文，Qwen3 里常见的字大多一个 token；Llama-2 的 32k 词表里中文很少，没学到的字直接退到字节，一个汉字就是 3 个 token。同样 32K 的上下文窗口，能装下的中文原文可以差几倍。词表从 3 万加到 10 万以上，原因之一就在这里。
 
 所以“多少 token”不是绝对量：同一段文字换一个模型就换一个数。看到论文里的 token 数、价格表里的单价，先确认是哪个分词器算的。
+
+<h3 id="worked-example">重叠符号对的优先级</h3>
+
+设一个预切分词是 `abc`，单字节符号 `a`、`b`、`c` 的 token ID 分别为 $1,2,3$，词表另含 `ab`（$8$）和 `bc`（$6$），没有 `abc`。两种规则表只交换合并优先级。
+
+<TraceFigure locale="zh" id="tokenizer" caption="图 10　同一预切分词的两种规则表。先合并的符号对会占用中间的 b。" />
+
+甲先合并 `ab`，剩下 `ab` 与 `c`，原来的 `b` 已不能再和 `c` 配对。乙先合并 `bc`，得到另一组 ID。图 10 中甲先选了 ID **更大**的符号：这里优先级由规则表决定，不能靠比较 ID 推断。真实分词器包含更多规则，还要先确定预切分边界；这个例子只隔离重叠冲突。
 
 ## 交互：输入任意文本
 

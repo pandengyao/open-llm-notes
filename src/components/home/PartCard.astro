@@ -4,6 +4,7 @@
 // Now that all 47 components have full write-ups, the small green “有完整讲解” (full write-up) dot after the name is no longer shown (removed at the user's request on 2026-11-27).
 import Thumb from './Thumb.astro';
 import { partById } from '../../data/parts';
+import { titleForPart } from '../../lib/titles';
 import { pathOf } from '../../data/articles';
 import { rich } from '../../lib/rich';
 
@@ -12,45 +13,35 @@ interface Props { id: string; ready: boolean; note?: string; full?: boolean; var
 const { id, ready, note, full = true, variant, generic = false, label, long = false, small = false, layout = 'card' } = Astro.props;
 const base = import.meta.env.BASE_URL;
 const p = partById[id];
+const title = ready ? await titleForPart(id) : undefined;
 // When borrowing another component's card (label), the subtitle reads “最接近的组件” (closest component) so readers know which page they will open
 const sub = label ? (label.startsWith(p.name) ? '是否使用，config 没写明' : `最接近的组件：${p.name}`) : full && p.full && p.full !== p.name ? p.full : '';
 ---
-<a class:list={['card', { soon: !ready, 'index-card': layout === 'index' }]} href={base + pathOf(id)} id={`part-${id}`}>
+<a class:list={['card', { soon: !ready, 'index-card': layout === 'index' }]} href={base + pathOf(id)} title={title} id={`part-${id}`}>
   <span class="thumb"><Thumb id={id} variant={variant} scale={small ? 1.2 : 1} /></span>
   <span class="body">
     <span class="name"><span set:html={rich(label ?? p.name)} /></span>
     {sub && <span class="full" title={sub}>{sub}</span>}
     {generic && <span class="generic">通用问题</span>}
     <span class:list={['q', { muted: generic, long }]} title={(note ?? p.question).replace(/<[^>]+>/g, '')} set:html={rich(note ?? p.question)} />
-    {ready ? <span class="go">读这一页 <span class="arr" aria-hidden="true">→</span></span> : <span class="availability">简短回答</span>}
+    {ready ? <span class="go">{title ?? p.name} <span class="arr" aria-hidden="true">→</span></span> : <span class="availability">简短回答</span>}
   </span>
 </a>
 <style>
-  /* First-version card: a 1px ring outline instead of border; on hover the ring darkens and a shadow fades in on a pseudo-element (dur-2).
-     The large blurred shadow itself never animates, and there is no lift or scale: with dozens of cards in the catalog, only one composited layer changes on hover */
-  .card {
-    position: relative;
-    display: flex; flex-direction: column; height: 100%; min-width: 0;
-    border-radius: var(--r-md); background: var(--surface);
-    box-shadow: 0 0 0 1px var(--line);
-    transition: box-shadow var(--dur-1) var(--ease-out);
-  }
-  .card::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: var(--shadow); opacity: 0; pointer-events: none; transition: opacity var(--dur-2) var(--ease-out); }
-  .card:hover, .card:focus-visible { box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink) 28%, var(--line)); }
-  .card:hover::after, .card:focus-visible::after { opacity: 1; }
-  .thumb { display: block; padding: 0; border-radius: var(--r-md) var(--r-md) 0 0; overflow: hidden; }
+  .card { position: relative; display: flex; flex-direction: column; height: 100%; min-width: 0; }
+  .card:is(:hover, :focus-visible) .name { color: var(--brand); }
+  .thumb { display: block; background: var(--diagram-bg); }
   .thumb :global(.aux) { display: none; }
   .arr { display: inline-block; transition: transform var(--dur-1) var(--ease-out); }
   .card:hover .arr { transform: translateX(2px); }
-  .body { display: flex; flex-direction: column; gap: 0.1rem; padding: 0.35rem 0.95rem 0.95rem; flex: 1; }
+  .body { display: flex; flex-direction: column; gap: 0.1rem; padding: .75rem .25rem 1.25rem; flex: 1; }
   .name { display: flex; align-items: center; gap: 0.45rem; font-weight: 650; color: var(--ink); font-size: 0.95rem; line-height: 1.4; overflow-wrap: anywhere; }
   .generic { margin-top: 0.35rem; align-self: flex-start; font-size: 0.68rem; color: var(--text); padding: 0 0.4rem; border-radius: 4px; background: var(--wash); }
   .q.muted { color: var(--soft); }
-  .go { margin-top: auto; padding-top: 0.55rem; font-size: 0.76rem; font-weight: 600; color: var(--brand); }
+  .go { margin-top: auto; padding-top: 0.55rem; font-size: 0.84rem; font-weight: 550; line-height: 1.6; color: var(--brand); text-wrap: pretty; overflow-wrap: anywhere; }
   .availability { margin-top: auto; padding-top: 0.55rem; font-size: 0.76rem; font-weight: 600; color: var(--soft); }
-  .full { font-size: 0.7rem; letter-spacing: -0.01em; color: var(--soft); line-height: 1.45; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  /* In narrow cards balance splits even short questions in two; pretty only avoids an orphaned character on the last line. Questions show at most 5 lines; the full text goes in title */
-  .q { margin-top: 0.3rem; font-size: 0.82rem; color: var(--text); line-height: 1.6; text-wrap: pretty; display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; }
+  .full { font-size: 0.7rem; letter-spacing: -0.01em; color: var(--soft); line-height: 1.45; overflow-wrap: anywhere; }
+  .q { margin-top: 0.3rem; font-size: 0.82rem; color: var(--text); line-height: 1.6; text-wrap: pretty; overflow-wrap: anywhere; }
   .q.long { -webkit-line-clamp: 8; }
   /* Arriving from a parameter cell: the outer ring flashes ink-green, holds briefly, then fades back to the normal border instead of staying prominent */
   .index-card {

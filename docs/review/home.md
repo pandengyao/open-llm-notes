@@ -33,3 +33,13 @@ Status: Approved for release by the user on 2026-12-12 (“提交发布吧”). 
 
 - 2026-12-12 First record: vertical flow on phones, larger desktop text, picker above the diagram and rendered once, text in locale resources, English labels fitted.
 - 2026-12-12 User confirmed release (“提交发布吧”); committed and pushed to `main` for the Pages deploy. Open items unchanged.
+
+## 2026-12-15 · Reader edition
+
+**Question.** How can the home page offer the full library without another dense wall of illustrated cards?
+
+**Answer.** Keep the model diagram as the main visual, provide four questions as entry points and list complete article titles under three numbered sections. Links are derived from navigation data and MDX. The mobile model picker and the title index were exercised at 375 and 1440 px.
+
+**Where.** `src/pages/index.astro`, `ModelDiagram.svelte` and `src/i18n/model-diagram.ts`.
+
+**Status: Resolved.** See the [edition ledger](reader-edition.md).

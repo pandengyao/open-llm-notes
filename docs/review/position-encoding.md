@@ -43,3 +43,13 @@ Fourth merged article, written with the pattern of `kv-sharing`, `sparse-compres
 - 2026-12-13 First draft of the merged article; old RoPE, YaRN, M-RoPE and NoPE pages removed; anchor rule extended to component names; README page counts corrected (they still said 32 architecture pages after the earlier merges; now 23 pages covering 32 components).
 - 2026-12-13 Sidebar flattened at the user's request (“不要加多级目录，都展开来放在“注意力”下面”): every group lists its items directly, with no collapsible subgroups (`Sidebar.astro`, `catalog.ts`); the catalog pages keep their subsection labels.
 - 2026-12-15 Approved for release (“可以提交发布”). Rechecked before publishing: type check 0 errors, tests 12/12, 93 pages built, 0 broken references; at 375 px the page is 375 px wide, the four widgets 292 px, and `/rope/`, `/yarn/`, `/mrope/`, `/nope/` redirect to their anchors.
+
+## 2026-12-15 · Reader edition
+
+**Question.** Can common translation and relative motion be distinguished?
+
+**Answer.** Two quarter-turn examples preserve the dot product under common translation. A query-only shift changes its sign-sensitive value, exposing a reversed offset convention.
+
+**Where.** [**位置编码：RoPE 的相对相位与长上下文扩展**](https://pandengyao.github.io/open-llm-notes/position-encoding/#worked-example), **旋转方向与共同平移**. See the [edition ledger](reader-edition.md) for title history and shared browser checks.
+
+**Status: Resolved.** The revised essence remains pending human review.

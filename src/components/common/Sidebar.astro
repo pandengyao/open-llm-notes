@@ -1,14 +1,14 @@
 ---
 // Sidebar: shows the current section's groups. Written pages use normal text; pages still being written use the secondary text color.
 import { sections, type SectionId } from '../../data/nav';
-import { getCollection } from 'astro:content';
+import { articleTitles } from '../../lib/titles';
 import { rich } from '../../lib/rich';
 
 interface Props { section: SectionId; current?: string }
 const { section, current } = Astro.props;
 const base = import.meta.env.BASE_URL;
 const sec = sections.find((s) => s.id === section)!;
-const ready = new Set((await getCollection('topics')).map((e: any) => e.id.replace(/^zh\//, '')));
+const titles = await articleTitles();
 const isModels = section === 'models';
 
 // One level only: each group lists its items directly. The catalog's subsections (catalog.ts `sub`) title the rows on
@@ -32,7 +32,7 @@ const isModels = section === 'models';
         </GroupTitle>
         <ul class="g-body">
           {g.items.map((item) => <li><a href={base + item.href} aria-current={current === item.id ? 'page' : undefined}
-            class:list={{ pending: !isModels && !ready.has(item.id) }} set:html={rich(item.label)} /></li>)}
+            class:list={{ pending: !isModels && !titles.has(item.id) }} set:html={rich(isModels ? item.label : titles.get(item.id) ?? item.label)} /></li>)}
         </ul>
       </Group>
     );
@@ -90,7 +90,7 @@ const isModels = section === 'models';
 <style>
   /* First-version look: group names one size smaller, items hung on a thin vertical line, the current item marked by an ink-green bar on its left plus a faint background.
      Structure and interaction (storage compatibility, keyboard, hover tooltips) follow the later version */
-  .side { font-size: 0.86rem; }
+  .side { font-size: var(--t-ui); }
   .overview { display: block; padding: 0.35rem 0.6rem; border-radius: 6px; font-weight: 650; color: var(--ink); line-height: 1.45; }
   .overview + .group { margin-top: 1rem; }
   /* Groups are separated by more space (1.1rem) than a title is from its items (0.15rem), so each group reads as one block */
@@ -117,13 +117,13 @@ const isModels = section === 'models';
   .g-body { margin: 0.15rem 0 0 0.75rem; border-left: 1px solid var(--line); }
   ul { list-style: none; margin: 0; padding: 0; }
   .group a {
-    position: relative; display: block; margin-left: -1px; padding: 0.24rem 0.6rem 0.24rem 0.85rem;
+    position: relative; display: block; margin-left: -1px; padding: 0.43rem 0.25rem 0.43rem 0.8rem; overflow-wrap: anywhere;
     border-left: 1px solid transparent; color: var(--text); line-height: 1.45; text-wrap: pretty;
   }
   .group a:hover { color: var(--ink); border-left-color: var(--soft); }
   .group a.pending { color: var(--soft); }
   .overview[aria-current='page'] { background: var(--brand-wash); color: var(--brand); }
-  .group a[aria-current='page'] { color: var(--brand); font-weight: 600; border-left-color: var(--brand); background: var(--brand-wash); border-radius: 0 6px 6px 0; }
+  .group a[aria-current='page'] { color: var(--brand); font-weight: 600; border-left-color: var(--brand); background: var(--brand-wash); border-left-width: 2px; }
   @media (max-width: 64rem) {
     .overview, .group a { padding-block: .6rem; }
     .g-title { min-height: 2.75rem; }

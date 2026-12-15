@@ -4,16 +4,18 @@
 import type { Locale } from './index';
 
 const zh = {
-  title: '大模型为什么长成现在这样',
-  lede: '从 GPT-2 到 DeepSeek、Qwen、Kimi，大模型的骨架没怎么变，变的是里面的组件：位置编码换成了 RoPE，注意力为了少占显存有了 GQA、MLA 和线性注意力，FFN 换成了每次只用一小部分专家的 MoE。下面是一个词生成出来要经过的每一块：悬停看它回答的问题，点进去就是那一页；也可以换成一个真实模型，看它在每一块上怎么选。',
-  ledeTouch: '从 GPT-2 到 DeepSeek、Qwen、Kimi，大模型的骨架没怎么变，变的是里面的组件：位置编码换成了 RoPE，注意力为了少占显存有了 GQA、MLA 和线性注意力，FFN 换成了每次只用一小部分专家的 MoE。下面从上到下是一个词生成出来要经过的每一块，点一块就进入那一页；也可以先换成一个真实模型，看它在每一块上怎么选。',
+  title: '一个 token 的生成路径',
+  lede: '选择模型，对照注意力、前馈网络与层数。悬停查看原理，点击组件阅读全文。',
+  ledeTouch: '切换模型，比较每一层的结构。点按组件阅读全文。',
+  exampleTokens: ['我', '昨天', '买', '了一', '本'],
+  exampleCandidates: ['小说', '杂志', '漫画', '笔记本'],
   stages: ['输入', 'Transformer 层', '输出'],
   stagesLabel: '跳到图中的阶段',
   panHint: '图比屏幕宽：左右拖动，或点上面的阶段',
   canvasLabel: '大语言模型的结构图',
   flowLabel: '大语言模型的结构，从输入到输出',
   general: '通用结构',
-  pickLabel: '换成一个真实模型',
+  pickLabel: '模型配置',
   tokenize: '分词',
   qwenSplit: 'Qwen3 的切法',
   notPerModel: '（不随模型变）',
@@ -63,7 +65,7 @@ const zh = {
   headSub: 'd → 词表分数',
   lastOnly: '只取最后一个词“本”',
   nextWord: '下一个词',
-  probNote: 'softmax 后的示意概率',
+  probNote: 'Softmax 后的示意概率',
   inModel: (name: string) => `在 ${name} 里：`,
   read: '点击阅读',
   showing: (name: string) => `现在显示的是 ${name}`,
@@ -76,7 +78,7 @@ const zh = {
   vsSame: (prev: string) => `和${/^[A-Za-z0-9]/.test(prev) ? ` ${prev} ` : prev}比，图上的标签没有变。`,
   modelShown: '图中显示该模型的注意力、FFN 和位置编码配置。',
   backToGeneral: (prev: string) => `已从 ${prev} 切回通用结构。`,
-  generalShown: '这是大多数模型共有的结构。',
+  generalShown: '输入经过多层残差更新，输出层给出下一 token 的分数。概率为教学示意。',
   stripTitle: (name: string) => `${name} 每一层的注意力`,
   stripSource: '数据来自 config.json',
   stripAria: (n: number, list: string) => `${n} 层：${list}`,
@@ -95,7 +97,9 @@ const zh = {
 export type ModelDiagramText = typeof zh;
 
 const en: ModelDiagramText = {
-  title: 'Why large language models look the way they do',
+  title: 'How a token is generated',
+  exampleTokens: zh.exampleTokens,
+  exampleCandidates: zh.exampleCandidates,
   lede: 'From GPT-2 to DeepSeek, Qwen and Kimi, the skeleton of a large language model has barely changed; the components inside it have. Positions moved to RoPE, attention gained GQA, MLA and linear attention to save memory, and the FFN became a MoE that runs only a few experts per token. Below is every block a token passes through: hover to see the question it answers, click to open its page, or switch to a real model to see what it chose for each block.',
   ledeTouch: 'From GPT-2 to DeepSeek, Qwen and Kimi, the skeleton of a large language model has barely changed; the components inside it have. Positions moved to RoPE, attention gained GQA, MLA and linear attention to save memory, and the FFN became a MoE that runs only a few experts per token. Below, top to bottom, is every block a token passes through; tap a block to open its page, or first switch to a real model to see what it chose.',
   stages: ['Input', 'Transformer layers', 'Output'],

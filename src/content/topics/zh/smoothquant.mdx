@@ -1,8 +1,9 @@
 ---
-title: SmoothQuant：把激活的难度挪一部分给权重
-question: 权重好量化，激活不好量化：大模型的激活里有几个通道比其他大几十倍。把激活也压到 8 位，SmoothQuant 把难度挪到了哪？
-takeaway: 要让矩阵乘本身用上 INT8，权重和激活都得量化（W8A8）。权重很平，好量化；激活里少数几个通道总是比其余大几十到上百倍，整个张量共用一个步长时，其余通道只分到几个格点。SmoothQuant 给每个输入通道一个缩放 s，激活除以 s、权重乘以 s，计算不变，离群通道的幅度就有一部分搬到了权重上；s 由迁移强度 α 控制，α = 0.5 时每个通道的激活最大值和权重最大值相等。它离线做一次、不用训练，缩放能并进前面的算子；代价是 α 要调，而且只解决“通道之间不平”，同一通道里的极端值它无法处理。
+title: SmoothQuant：激活离群值与通道尺度迁移
+question: 激活和权重沿同一通道反向缩放，为什么浮点输出不变，量化误差却会变化？
+takeaway: SmoothQuant 在量化前把部分动态范围从激活转给权重；尺度要同时兼顾两侧，不能只追求更小的激活峰值。
 ---
+import TraceFigure from '../../../components/common/TraceFigure.astro';
 import SmoothShift from '../../../components/widgets/SmoothShift.svelte';
 import Predict from '../../../components/common/Predict.svelte';
 import PartLink from '../../../components/common/PartLink.astro';
@@ -53,6 +54,14 @@ $$
 
 在交互图里把 α 拖过一遍：α 很小时激活还是不平，红的在左边；α 很大时激活平了，红的移到右边的权重上；中间一段两边的误差都较小。这一层输出误差最小在 α = 0.5 到 0.55，从不平滑的 38.8% 降到 10.2%。
 
+<h3 id="worked-example">激活与权重的反向缩放</h3>
+
+取 $x=(12,1,-3)$，$w=(0.75,3,2)^\top$。浮点结果为 $9+3-6=6$。为放大量化现象，两侧各自用最大绝对值除以 $3$ 作为步长，取最近整数再还原。直接量化时步长分别为 $4,1$，得到 $(12,0,-4)$ 和 $(1,3,2)^\top$，点积为 $4$。
+
+<TraceFigure locale="zh" id="smoothquant" caption="图 1　前三列是各输入通道对点积的贡献。等价变换改变了两侧格点，不改变浮点目标。" />
+
+第一通道取缩放系数 $4$，其余不动。激活变为 $(3,1,-3)$，权重变为 $(3,3,2)^\top$，两侧步长都为 $1$，点积恢复到 $6$。图 1 的零误差只对这组数成立；生产 W8A8 要在许多样本和输出通道之间折中，不能保证两侧都落在格点上。
+
 ### 缩放不增加推理开销
 
 $\hat X = X\operatorname{diag}(s)^{-1}$ 不用在运行时算。激活通常来自前一个算子：RMSNorm 有一个逐通道的缩放系数，直接除以 $s$ 就行；`down_proj` 的输入是 SwiGLU 的输出，也可以把 $1/s$ 并进 `up_proj` 的输出行。权重乘 $s$ 后离线存好。论文第 4 节：$s$ 在校准数据上离线算一次（512 句 Pile 的随机句子），之后整个模型就是普通的 W8A8 模型。
@@ -60,6 +69,8 @@ $\hat X = X\operatorname{diag}(s)^{-1}$ 不用在运行时算。激活通常来�
 ## 设计取舍
 
 ### 与其他离群值处理方法的比较
+
+<p class="table-caption"><span class="cap-num">表 1</span>激活离群值的处理策略</p>
 
 | 做法 | 离群值怎么处理 | 代价 |
 |---|---|---|
@@ -72,6 +83,8 @@ $\hat X = X\operatorname{diag}(s)^{-1}$ 不用在运行时算。激活通常来�
 ### 论文实测
 
 OPT-175B（论文表 3；7 项零样本任务的平均准确率越高越好，WikiText 困惑度越低越好）：
+
+<p class="table-caption"><span class="cap-num">表 2</span>OPT-175B 零样本准确率与语言建模困惑度</p>
 
 | 做法 | 7 项平均 | WikiText |
 |---|--:|--:|
@@ -92,6 +105,8 @@ O1 到 O3 是三档粒度（论文表 2），权重都是 per-tensor：O1 激活
 
 本站在 Qwen3-0.6B-Base 上量了整个模型（脚本 `scripts/smoothquant/w8a8_model.py`）：28 层全部线性层的权重 per-tensor INT8、输入激活 per-tensor 动态 INT8，注意力里的两个矩阵乘不量化；$\max|X_j|$ 在 C4 验证集 16 段、每段 512 个 token 上统计；WikiText-2 测试集开头 8 × 1024 个 token 的困惑度。基线是未量化的原检查点（BF16 权重，测量时转成 FP32 做前向）；INT8 都是伪量化模拟，取到格点上以后仍用浮点算，只看精度，不测 INT8 内核的速度。
 
+<p class="table-caption"><span class="cap-num">表 3</span>相同前向精度下的伪量化对照</p>
+
 | 做法 | 困惑度 |
 |---|--:|
 | 未量化 | 16.59 |
@@ -105,6 +120,8 @@ O1 到 O3 是三档粒度（论文表 2），权重都是 per-tensor：O1 激活
 ## 与 AWQ 的区别
 
 AWQ 和 SmoothQuant 用的是同一个等价变换，方向也相同（激活除以 $s$、权重乘以 $s$），但要解决的问题不同：
+
+<p class="table-caption"><span class="cap-num">表 4</span>AWQ 与 SmoothQuant 的量化对象和优化目标</p>
 
 | | AWQ | SmoothQuant |
 |---|---|---|

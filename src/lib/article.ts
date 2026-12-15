@@ -15,11 +15,18 @@ export function enhanceArticle(article: HTMLElement, text: ArticleText = t('zh')
   });
 
   const tables = [...article.querySelectorAll<HTMLTableElement>('table:not(astro-island table, figure table)')];
-  tables.forEach((table) => {
+  tables.forEach((table, index) => {
     const scroll = document.createElement('div');
     scroll.className = 'table-scroll scroll-fade';
     scroll.setAttribute('role', 'region');
-    scroll.setAttribute('aria-label', text.tableRegion);
+    const caption = table.previousElementSibling;
+    if (caption?.classList.contains('table-caption')) {
+      caption.id ||= `table-${index + 1}`;
+      scroll.setAttribute('aria-labelledby', caption.id);
+      table.setAttribute('aria-labelledby', caption.id);
+    } else {
+      scroll.setAttribute('aria-label', text.tableRegion);
+    }
     table.before(scroll);
     scroll.append(table);
     prepareTable(table, scroll, text);
@@ -31,7 +38,15 @@ export function enhanceArticle(article: HTMLElement, text: ArticleText = t('zh')
     if (table.parentElement) alignTableEnd(table, table.parentElement);
   }));
 
-  article.querySelectorAll<HTMLElement>('.katex-display:not(astro-island *)').forEach((element) => trackOverflow(element, { focusable: true }));
+  article.querySelectorAll<HTMLElement>('.katex-display:not(astro-island *), [data-trace] .plot').forEach((element) => {
+    const hint = document.createElement('span');
+    hint.className = 'scroll-hint';
+    hint.setAttribute('aria-hidden', 'true');
+    hint.innerHTML = HINT_ICON;
+    hint.append(element.classList.contains('plot') ? text.figureHint : text.formulaHint);
+    element.after(hint);
+    trackOverflow(element, { focusable: true });
+  });
   article.addEventListener('keydown', (event) => {
     if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
     const key = event.key;

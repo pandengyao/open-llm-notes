@@ -8,7 +8,8 @@
 //   - a merged article (src/data/articles.ts) is malformed: an unknown or doubly covered component,
 //     components not adjacent in one catalog family, no MDX file, a covered component that still has
 //     its own MDX file, or a covered component without its own `## <name>…` heading or <PartEssence>
-//   - a catalog entry has no article and is not a known post-training placeholder
+//   - a catalog entry has no article
+//   - an article has a missing/duplicate title, a dangling example link or an invalid trace
 //   - a <PartLink> target does not exist in parts.ts
 //   - a <TkFigure> id has no figure
 //   - a component used in the prose of an article is not imported in that file
@@ -27,10 +28,6 @@ import { parse as parseYaml } from 'yaml';
 const ROOT = path.resolve(import.meta.dirname, '..');
 const TOPICS = path.join(ROOT, 'src/content/topics/zh');
 
-// Post-training components have parts and catalog entries but no article yet. This exemption only
-// covers the missing article; they still need a parts entry and a catalog row.
-const PENDING = new Set(['sft', 'dpo', 'grpo', 'distillation']);
-
 // Colloquial substitutes for standard terms (see the writing rules in AGENTS.md). Warnings only:
 // “编号” is legitimate when quoting a config field name, so a human judges each hit.
 const TERM_BLACKLIST = [{ pattern: /编号/g, hint: 'use “token ID”, “位置索引” or “序号” instead of “编号”' }];
@@ -45,6 +42,7 @@ const { parts } = await load('src/data/parts.ts');
 const { structureFamilies, systemsFamilies, postTrainingFamilies } = await load('src/data/catalog.ts');
 const { FRONTMATTER, attributesOf, stripBlocks, tagsOf } = await load('src/lib/mdx-tags.ts');
 const { articles } = await load('src/data/articles.ts');
+const { traces } = await load('src/figures/traces.ts');
 
 // A duplicate id would silently shadow the earlier entry in every lookup below.
 const partById = new Map();
@@ -92,13 +90,29 @@ function importedNames(source) {
 
 const files = (await readdir(TOPICS)).filter((f) => f.endsWith('.mdx'));
 const pages = new Map();
+const titleOwners = new Map();
 
 for (const name of files) {
   const file = path.join(TOPICS, name);
   const source = await readFile(file, 'utf8');
   const id = name.replace(/\.mdx$/, '');
   const prose = proseOf(source);
-  pages.set(id, { file, fm: readFrontmatter(source, file), prose, imports: importedNames(source) });
+  const fm = readFrontmatter(source, file);
+  const title = typeof fm.title === 'string' ? fm.title.trim() : '';
+  if (!title) errors.push(`${rel(file)}: missing article title`);
+  else if (titleOwners.has(title)) errors.push(`${rel(file)}: same title as ${titleOwners.get(title)}`);
+  else titleOwners.set(title, rel(file));
+  // Topic.astro links to this target on every complete article.
+  if (tagsOf(prose, 'h3').filter((tag) => attributesOf(tag, 'h3').get('id')?.value === 'worked-example').length !== 1) {
+    errors.push(`${rel(file)}: expected one <h3 id="worked-example"> for the article shortcut`);
+  }
+  for (const tag of tagsOf(prose, 'TraceFigure')) {
+    const attrs = attributesOf(tag, 'TraceFigure');
+    const key = attrs.get('id')?.value;
+    if (!key || !Object.hasOwn(traces, key)) errors.push(`${rel(file)}: unknown calculation trace “${key}”`);
+    if (!attrs.get('caption')?.value?.trim()) errors.push(`${rel(file)}: missing calculation caption`);
+  }
+  pages.set(id, { file, fm, prose, imports: importedNames(source) });
 }
 
 // 0. Merged articles: one page explaining several components (src/data/articles.ts).
@@ -164,7 +178,7 @@ for (const [id, page] of pages) {
 // 2. Catalog and articles must cover each other, and parts.ts and catalog.ts must agree.
 for (const id of catalogIds) {
   if (!partById.has(id)) errors.push(`src/data/catalog.ts: “${id}” has no entry in src/data/parts.ts`);
-  else if (!pages.has(id) && !PENDING.has(id) && !pages.has(coveredBy.get(id))) errors.push(`src/data/catalog.ts: “${id}” has no article and is not a known placeholder`);
+  else if (!pages.has(id) && !pages.has(coveredBy.get(id))) errors.push(`src/data/catalog.ts: “${id}” has no article`);
 }
 for (const id of partById.keys()) {
   if (!catalogIds.includes(id)) errors.push(`src/data/parts.ts: “${id}” has no entry in src/data/catalog.ts`);

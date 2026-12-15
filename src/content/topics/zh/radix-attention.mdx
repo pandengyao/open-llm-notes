@@ -1,8 +1,9 @@
 ---
-title: RadixAttention：开头相同的请求，前缀只算一次
-question: 很多 API 对重复的前缀收更低的价，服务端到底跳过了哪一步？
-takeaway: 模型权重、适配器、位置编码条件和实际前缀输入（含图像这类非文本输入）都相同时，一个 token 的 K、V 只取决于它和它前面的输入，所以两条请求只要开头相同，这段开头的 KV cache 就完全一样（数学上），可以直接拿来用，跳过这段的预填充。SGLang 的 RadixAttention 请求结束后不丢弃缓存，用一棵基数树按 token 序列索引所有留着的 KV cache，新请求来了先在树上找最长的相同前缀；显存不够时先淘汰最久没用的叶子，正在用的节点不删。省下的是预填充的计算和首个 token 的等待，生成阶段照常一个一个算；命中率还取决于排队顺序，SGLang 让命中前缀最长的请求先做。
+title: RadixAttention：基数树索引与前缀复用
+question: 两条请求首尾相同、只在中间差一个 token，为什么分叉之后的 KV cache 不能直接复用？
+takeaway: 只有因果依赖和模型条件一致的公共前缀可以复用；分叉后即使 token ID 再次相同，隐藏状态也可能不同。
 ---
+import TraceFigure from '../../../components/common/TraceFigure.astro';
 import RadixTree from '../../../components/widgets/RadixTree.svelte';
 import RadixSchedule from '../../../components/widgets/RadixSchedule.svelte';
 import Predict from '../../../components/common/Predict.svelte';
@@ -10,7 +11,7 @@ import PartLink from '../../../components/common/PartLink.astro';
 
 一条请求进来，模型先把整段提示过一遍（预填充，prefill），给每个 token 在每一层算出 $k$、$v$，存进 <PartLink id="kv-cache" />，然后才开始一个一个地生成。提示越长，这一步越久，读者等第一个字出来的时间也越长。
 
-很多请求的开头是一样的：同一份系统提示、同一组 few-shot 例子、同一段对话历史。这一页讲 SGLang 怎样发现这些相同的开头，让它们只算一次。
+系统提示、few-shot 示例和多轮对话历史会在不同请求中重复出现。SGLang 如何找出已经计算过、且现在仍能复用的最长前缀？
 
 <Predict
   client:visible={{ rootMargin: "400px" }}
@@ -58,7 +59,17 @@ SGLang 的做法是把所有留下来的 KV cache 放进一棵树。下面依次
 
 树放在 CPU 内存里维护。论文测了没有任何复用机会的情况（ShareGPT 数据，100 条请求）：总共跑了 74.3 秒，维护树用了 0.2 秒，不到 0.3%（§6.3）。所以没有命中时，开启它几乎没有额外开销。
 
+<h3 id="worked-example">公共前缀与相同后缀</h3>
+
+图 1 假定模型、适配器、位置和其他输入条件均一致。若缓存里只有第一条路径，查询第二条路径会在第 $4$ 个 token 失配。压缩边可在公共段 $[3,8,2]$ 之后拆成两支，分别以 $7$ 和 $9$ 开头。
+
+<TraceFigure locale="zh" id="radix-attention" caption="图 1　从左向右匹配 token ID。第 4 个位置分叉，末尾再次相同也不能延长命中前缀。" />
+
+新请求可直接复用 $3/6$ 的位置，不是 $5/6$。尽管两条路径的末尾都是 $[6,4]$，这些位置依赖的历史不同。实际若后端只复用完整的两 token 块，能直接跳过的长度还会向下取整为 $2\lfloor3/2\rfloor=2$；这是额外的物理约束，不是基数树的匹配规则。
+
 ## 设计取舍
+
+<p class="table-caption"><span class="cap-num">表 1</span>前缀索引与复用策略的限制</p>
 
 | 做法 | 问题 |
 |---|---|
@@ -74,6 +85,8 @@ SGLang 的做法是把所有留下来的 KV cache 放进一棵树。下面依次
 SGLang 的调度器每次从等待队列里挑命中前缀最长的请求先做（§3 “cache-aware scheduling”）。论文证明了一个离线情形下的结论（定理 3.1）：一批请求事先都已知、缓存至少放得下最长的一条请求时，按基数树的深度优先顺序执行，每段前缀只算一次，命中率最优；“命中最长的先做”就等价于深度优先。在线时请求不断到来，这个顺序会被打乱，只能近似。代价是公平性：一直有人命中更长的前缀，命中短的请求可能一直排在后面，论文承认会出现饥饿（starvation），留作以后的工作。
 
 论文的实测（Llama-7B、Mixtral-8x7B 等开源模型，主要在 A10G 上，部分在 A100 上）：
+
+<p class="table-caption"><span class="cap-num">表 2</span>SGLang 前缀复用实验的设置与结果</p>
 
 | 实测 | 数字 | 出处 |
 |---|---|---|
@@ -120,7 +133,7 @@ SGLang 的调度器每次从等待队列里挑命中前缀最长的请求先做�
 />
 
 <details class="aside">
-<summary>这一页的数字出自哪里</summary>
+<summary>数据与来源</summary>
 
 都出自 Zheng 等，2023，“SGLang: Efficient Execution of Structured Language Model Programs”，arXiv 2312.07104：基数树、LRU、引用计数、共用显存池、按 token 分页见 §3；树的维护开销 0.2 秒 / 74.3 秒见 §6.3；命中率 50%–99%、调度达到最优的 96%、6.4 倍、Chatbot Arena 的 52.4%、74.1% 和 1.7 倍见 §6.2；定理 3.1 及证明见 §3 和附录 A.3；长输出几乎没有加速见 §6.2 多轮对话一段。两张交互图的长度都是示意，计算见 <code>scripts/radix-attention/radix_demo.py</code> 和 <code>scripts/radix-attention/schedule_demo.py</code>。
 

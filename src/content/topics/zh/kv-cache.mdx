@@ -1,17 +1,18 @@
 ---
-title: KV cache
-question: 生成每个新词都要用到前文的 K、V，那 Q 为什么不用存？
-takeaway: 前面的词看不到后面的词，所以一个词那一行的注意力算完就不会再变。之后每一步只有新词那一行要算，它要用自己的 q 和全部前文的 k、v。前文的 q 只在它们自己那一行用过一次，不用再存；k、v 每一步都要用，存下来就不必重算。KV cache 用显存换计算：每一步要算的从整个三角变成一行，代价是缓存随长度线性增长，每生成一个词都要把用到的缓存从显存里读一遍。
+title: KV cache：因果复用与显存开销
+question: 生成下一个 token 时，为什么只缓存前文的 K、V 而不缓存 Q？一次追加究竟需要多少字节？
+takeaway: 因果掩码使前文的键值在追加时保持不变，缓存免去旧位置的重算，但标准全局注意力每步仍要读取不断增长的历史。
 ---
+import TraceFigure from '../../../components/common/TraceFigure.astro';
 import Experiment from '../../../components/common/Experiment.astro';
 import KvSteps from '../../../components/widgets/KvSteps.svelte';
 import KvCalc from '../../../components/widgets/KvCalc.svelte';
 import Predict from '../../../components/common/Predict.svelte';
 import PartLink from '../../../components/common/PartLink.astro';
 
-大模型一次只生成一个词，接到句子末尾再生成下一个。最直接的做法是每一步把整句从头算一遍。
+常规自回归解码每步追加一个 token。若每次都把序列从头计算一遍，越到后面，重复处理的前缀越长。哪些中间结果可以安全复用？
 
-注意力里，第 $i$ 个词用自己的 $q$ 和第 1 到第 $i$ 个词的 $k$ 打分，经 softmax 变成权重，再按权重把这些词的 $v$ 加起来，得到输出 $o$。前面的词看不到后面的词，所以分数只有下三角。
+注意力里，第 $i$ 个词用自己的 $q$ 和第 1 到第 $i$ 个词的 $k$ 打分，经 Softmax 变成权重，再按权重把这些词的 $v$ 加起来，得到输出 $o$。前面的词看不到后面的词，所以分数只有下三角。
 
 <Predict
   client:visible={{ rootMargin: "400px" }}
@@ -45,6 +46,8 @@ import PartLink from '../../../components/common/PartLink.astro';
 存 $q$ 不仅没用，代价还很大。DeepSeek-V3 每层每个词的 $q$ 有 128 个头 × 192 维 = 24,576 个数，它的 KV cache 每层每个词只有 576 个数，$q$ 的个数是 KV cache 的约 43 倍。
 
 几种别的做法，以及为什么没选：
+
+<p class="table-caption"><span class="cap-num">表 1</span>不同中间结果的缓存与重算代价</p>
 
 | 做法 | 结果 |
 |---|---|
@@ -93,6 +96,14 @@ import PartLink from '../../../components/common/PartLink.astro';
 BF16 检查点约 55.6 GB，扣掉生成文字时用不到的输入表（2.54 GB，每次只查一行）、视觉编码器和 MTP 层，约 51 GB。H100 SXM 每秒能读 3.35 TB（NVIDIA 公布的显存带宽），51 GB ÷ 3.35 TB/s ≈ 15 ms；128K 时再加 8.14 GiB（约 8.7 GB）的缓存，约 18 ms。这是按读一遍的字节数估的示意值，不是实测。
 
 </details>
+
+<h3 id="worked-example">追加一个位置的字节账</h3>
+
+一条序列经过两层全局注意力，每层有两个 KV 头，每头四维，K 和 V 都用每元素两字节的 BF16。长度为 $3$ 时，每层单个 K 张量形状为 $[1,2,3,4]$，占 $48$ 字节；V 同形。两层合计 $192$ 字节。
+
+<TraceFigure locale="zh" id="kv-cache" caption="图 1　按字节计。追加时只多写一行键值，当前查询仍要访问含新位置在内的全部可见行。" />
+
+追加一个位置后，每层分别多写 $16$ 字节的 K 和 $16$ 字节的 V，两层增长 $64$ 字节。图 1 中新查询逻辑上用到 $256$ 字节的键值，而不是只用新增的 $64$ 字节。这里没有把逻辑载荷等同于显存总线流量；实际还受分页、缓存命中、量化和头间复用影响。
 
 ## 思考题
 

@@ -1,13 +1,14 @@
 ---
-title: 分块预填充
-question: 一个 10 万 token 的长输入进来，同一批里正在一个字一个字输出的其他请求会卡住。把长输入切成小块，改变了什么？
-takeaway: 连续批处理让新请求随时补进来，可是新请求要先做预填充，把整个提示词一次送进模型做前向计算。一步里放进几千个预填充 token，这一步就从受读权重限制变成受算力限制，耗时随 token 数增长，同一步里正在逐词生成的请求只能等待。分块预填充把长提示词切成块，分在多步里做：每一步先放进所有正在解码的请求，再用总 token 预算剩下的名额放预填充块，一步的总 token 数有了上限。这样每一步都继续解码，不再等整段长提示词预填充完才恢复生成；按目标负载事先测量来选预算，可以控制混合步的耗时、降低长预填充造成的 TBT 尖峰，但混合步仍可能比纯解码慢，也不是对任意负载的硬时延保证。代价是长提示词自己要分好几步才做完，首个 token 更晚，块越小越明显，块太小还会让显卡的算力用不满。
+title: 分块预填充：token 预算与解码间隔
+question: 长提示词与解码请求共用一次迭代时，怎样分配预算，才能减少生成停顿？
+takeaway: 分块限制单步预填充量，能缓解解码停顿，但可能推迟长请求的首个 token；相同 token 数也不保证相同步时。
 ---
+import TraceFigure from '../../../components/common/TraceFigure.astro';
 import ChunkBudget from '../../../components/widgets/ChunkBudget.svelte';
 import Predict from '../../../components/common/Predict.svelte';
 import PartLink from '../../../components/common/PartLink.astro';
 
-<PartLink id="continuous-batching" />让每一步都能替换请求：做完的请求离开，排队的请求补进来。可是补进来的新请求不能直接开始逐词生成，它要先做**预填充**（prefill）：把整个提示词一次送进模型做前向计算，算出每个 token 的 K、V 存进 <PartLink id="kv-cache" label="KV cache" />，同时得到第一个输出词。
+<PartLink id="continuous-batching" />让每一步都能替换请求：做完的请求离开，排队的请求补进来。可是补进来的新请求不能直接开始逐词生成，它要先做**预填充**（prefill）：处理尚未缓存的提示前缀，算出每个 token 的 K、V 存进 <PartLink id="kv-cache" label="KV cache" />，同时得到第一个输出词。
 
 预填充和逐词生成的一步（解码）不是同一种工作量。Sarathi-Serve 的论文（Agrawal 等 2024，arXiv 2403.02310）测过 Falcon-180B：一个 4096 token 的提示词做一次预填充约 1150 ms，而 32 个请求一起解码的一步约 200 ms（§3.3）。如果长提示词和这些解码请求排在同一步里，会怎样？
 
@@ -39,9 +40,19 @@ Sarathi-Serve 的办法有两部分。分块预填充最早出自同一组作者
 
 论文报告，在满足 TBT 目标的前提下，Mistral-7B 单张 A100 上的服务能力（每秒能接的请求数）是 vLLM 的 2.6 倍，Yi-34B 在两张 A100 上是 3.7 倍（摘要）。严格目标下论文用 512 的 token 预算，宽松目标下用 2048（LLaMA2-70B 的宽松目标用 1536，为了减少流水线气泡；§5.1）。
 
+<h3 id="worked-example">解码负载变化时的分块预算</h3>
+
+设每步预算 $B=8$ 个 token，待预填充长度为 $13$。若每个活跃解码请求占一个名额，且解码优先，记第 $t$ 步解码数为 $D_t$、步前剩余提示长度为 $R_t$，则可处理 $C_t=\min(R_t,B-D_t)$ 个提示 token，前提是 $D_t\le B$ 且缓存足够。
+
+<TraceFigure locale="zh" id="chunked-prefill" caption="图 1　各行总预算为 8 个 token。第三步提示词只剩两个 token，不必填满预算。" />
+
+图 1 依次分配 $5,6,2$ 个预填充名额，剩余长度从 $13$ 降到 $8,2,0$。如果每一步都有 $8$ 个解码请求，长提示就一直得不到处理。生产调度还要考虑公平性和 KV 空间；这里按 token 计数，没有假设不同上下文的计算成本相等。
+
 ## 代价
 
 首先，长提示词自己更晚拿到第一个词。图里块越小，需要的步数越多，就越晚。论文的消融实验（表 4，Yi-34B，两张 A100，token 预算 1024，128 个请求，数据集 openchat_sharegpt4）：
+
+<p class="table-caption"><span class="cap-num">表 1</span>Yi-34B 批调度策略与请求时延</p>
 
 | 做法 | 首 token 等待（P50） | 相邻两个词间隔（P99） |
 |---|--:|--:|

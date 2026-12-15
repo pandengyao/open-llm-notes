@@ -215,3 +215,13 @@ Question from the user (2026-12-11): does running the tokenizer require the real
 - 2026-12-11 Figure data re-sourced from Qwen3-0.6B-Base to Qwen3-0.6B `c1899de`: figure 2 now reads 151,669, figure 8 shows `c1899de` weights; script usage comment corrected. Full rerun against `c1899de` (weights read by byte range, not downloaded) reproduced the file byte for byte.
 - 2026-12-12 Phone round (items 42–49): table 1 stacks, table 2 pins its first column and snaps by column, figure 7 has a narrow drawing, scroll hints for presets, sticky outline in the strip, outline line breaks at 1280 px; two findings from Codex's review fixed.
 - 2026-12-12 User confirmed release (“提交发布吧”); build, tests, link check and a 375 px overflow check rerun before the commit; pushed to `main` for the Pages deploy.
+
+## 2026-12-15 · Reader edition
+
+**Question.** Can token IDs resolve an overlapping pair?
+
+**Answer.** No. Swapping the two rule ranks consumes the middle byte on opposite sides even though the vocabulary stays fixed.
+
+**Where.** [**字节级 BPE：合并优先级与 token ID**](https://pandengyao.github.io/open-llm-notes/tokenizer/#worked-example), **重叠符号对的优先级**. See the [edition ledger](reader-edition.md) for title history and shared browser checks.
+
+**Status: Resolved.** The revised essence remains pending human review.

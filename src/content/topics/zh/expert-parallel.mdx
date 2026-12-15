@@ -1,13 +1,14 @@
 ---
-title: 专家并行
-question: DeepSeek-V3 解码时把专家摊到 320 张卡上，每张卡一个；共享专家也当路由专家，每个 token 要去 9 张卡。token 如何发过去，结果又如何收回来？
-takeaway: MoE 模型的参数大多在专家里，DeepSeek-V3 的 58 个 MoE 层共有约 6540 亿个路由专家参数，一张卡放不下。专家并行把一层的专家整个分到不同的卡上，权重不动，搬的是 token：路由器选好专家后，每个 token 的隐藏向量发到那几个专家所在的卡（分发，dispatch），算完再发回原来的卡，按权重加起来（汇合，combine）。卡越多，每张卡的权重越少，而每个 token 要去的卡数不会超过它选的专家数。代价是每层两次全对全通信，以及最忙的卡决定这一层什么时候算完，所以要限制跨机器的流量、把通信和计算重叠，并复制负载高的专家。
+title: 专家并行：跨设备分发与加权汇合
+question: 每个 token 选两个专家，就一定要跨设备发送两份隐藏向量吗？
+takeaway: 专家并行的通信量取决于路由落点和同设备合并策略；分发后还要把专家结果送回原位置并按权重汇合。
 ---
+import TraceFigure from '../../../components/common/TraceFigure.astro';
 import EpFanout from '../../../components/widgets/EpFanout.svelte';
 import Predict from '../../../components/common/Predict.svelte';
 import PartLink from '../../../components/common/PartLink.astro';
 
-<PartLink id="moe" label="MoE" />把一层 FFN 换成很多个专家，每个 token 只用其中几个。DeepSeek-V3 每层有 256 个路由专家，每个 token 选 8 个，另有 1 个共享专家每个 token 都用（config.json 的 n_routed_experts、num_experts_per_tok、n_shared_experts）。
+<PartLink id="moe" label="MoE" />把一层 FFN 换成很多个专家，每个 token 只用其中几个。DeepSeek-V3 每个 MoE 层有 256 个路由专家，每个 token 选 8 个，另有 1 个共享专家每个 token 都用（config.json 的 n_routed_experts、num_experts_per_tok、n_shared_experts）。
 
 每个 token 只算 8 个专家，可 256 个都得放在显存里，因为下一个 token 可能选别的。V3 的 61 层里有 58 个 MoE 层，每个专家是 3 个 7168 × 2048 的矩阵，约 4400 万参数；58 层 × 256 个专家一共约 6540 亿参数，占全部 6710 亿参数的绝大部分（按 config.json 算，脚本 `scripts/expert-parallel/ep_traffic.py`）。按 FP8 每个参数 1 字节，就是约 654 GB，一张 80 GB 的卡放不下。
 
@@ -43,6 +44,14 @@ import PartLink from '../../../components/common/PartLink.astro';
 
 V3 训练时，分发前把激活量化成 FP8，汇合保留 BF16（§3.3.3）。按这个精度，一个 token 每去一张卡，来回是 7 KiB + 14 KiB = 21 KiB；去 8 张卡，一层约 167 KiB，58 层约 9.5 MiB（本站按 hidden_size 7168 算，不计缩放因子）。每一层的每个 token 都要走一遍，所以通信量和计算量一起随 token 数增长。
 
+<h3 id="worked-example">本地专家与远端专家的分发</h3>
+
+两个 token A、B 都位于设备 $P_0$。A 选择本地专家 $E_1$ 和远端专家 $E_3$，B 选择同在 $P_1$ 的 $E_3,E_4$。若逐专家发送，四次调用中只有三次跨设备；若按目标设备合并，B 只需发送一次。
+
+<TraceFigure locale="zh" id="expert-parallel" caption="图 1　A 有一次本地调用，B 的两次远端调用落在同一设备；能否合并取决于通信实现。" />
+
+设每个隐藏向量有 $4$ 个 BF16 元素，每个占 $2$ 字节。图 1 中单向分发的向量载荷由 $3\times4\times2=24$ 字节降为 $16$ 字节。若 B 的两个专家输出第一维为 $2,-1$，权重为 $0.6,0.4$，远端还可先合并为 $0.6\times2-0.4=0.8$ 再返回。实际还要传路由元数据，返回精度及归并位置也可能不同。
+
 ### 跨节点通信
 
 一台机器内的卡之间走 NVLink，机器之间走 InfiniBand（IB）。V3 的集群上 NVLink 是 160 GB/s，约为 IB（50 GB/s）的 3.2 倍（§3.2.2）。所以 V3 训练时限制每个 token 最多去 4 台机器：路由先按每台机器上专家的得分挑出 4 台，再在这 4 台的专家里选 8 个（§2.1.2 的 Node-Limited Routing）。token 先经 IB 发到目标机器上同一序号的卡，再由这张卡经 NVLink 转给真正放着专家的卡。这样 IB 和 NVLink 的传输可以完全重叠，每台机器平均可以挑 3.2 个专家而不增加 NVLink 的开销（§3.2.2）。整套通信只用 H800 的 132 个 SM 中的 20 个（§3.2.2、§3.5.1）。
@@ -65,6 +74,8 @@ V3 训练时，分发前把激活量化成 FP8，汇合保留 BF16（§3.3.3）�
 ### 预填充与解码的不同切分
 
 V3 线上把预填充和解码放在不同的卡上（<PartLink id="pd-disaggregation" />），两边的专家并行也不一样（§3.4）：
+
+<p class="table-caption"><span class="cap-num">表 1</span>DeepSeek-V3 两个推理阶段的专家部署</p>
 
 | | 预填充 | 解码 |
 |---|---|---|

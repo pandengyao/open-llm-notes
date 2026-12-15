@@ -78,6 +78,15 @@ export const questionGroups: QuestionGroup[] = [
       { topic: 'qat', question: '量化有取整，QAT 怎么反向传播？', answer: '训练时保留浮点权重，在前向里模拟取整到低精度。反向传播用直通估计近似传递梯度，让浮点权重能逐步适应量化带来的误差。' },
     ],
   },
+  {
+    id: 'training-signals', title: '后训练与监督信号',
+    items: [
+      { topic: 'sft', question: '不对提示词计算损失，为什么模型仍能学习指令？', answer: '损失掩码只排除提示词作为预测目标的那些项。回答仍以提示为条件，预测首个回答 token 的分数甚至来自提示的最后一个位置。' },
+      { topic: 'dpo', question: '偏好损失降低，选中回答的生成概率一定上升吗？', answer: '不一定。固定参考策略时，DPO 关心两条回答的概率比。即使两条概率都下降，只要落选回答按比例下降得更多，选中回答的相对优势就会增大。' },
+      { topic: 'grpo', question: '同组回答全部正确，GRPO 还能区分优劣吗？', answer: '如果奖励只看对错，组内同分就没有相对奖励信号。若还对格式、过程或其他指标打分，全部正确也可能有不同的奖励。' },
+      { topic: 'distillation', question: '学生与教师的首选 token 相同，为什么蒸馏损失仍可能不为零？', answer: '逐 token 分布蒸馏比较整个候选分布。即使首选相同，尾部候选的概率差也会对学生的分数产生梯度。' },
+    ],
+  },
 ];
 
 const all = questionGroups.flatMap((group) => group.items);

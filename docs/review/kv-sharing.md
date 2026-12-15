@@ -41,3 +41,13 @@ Third article of the attention-variant merge (plan: `.planning/attention-merge.m
 ## Change log
 
 - 2026-12-12 First draft of the merged article; old MQA, GQA and MLA pages removed; MqaBatch gets a narrow-screen layout; relation text in `parts.ts` updated.
+
+## 2026-12-15 · Reader edition
+
+**Question.** Does sharing KV force the outputs to coincide? Can MLA avoid reconstruction?
+
+**Answer.** Four queries read two KV groups with distinct probabilities. A separate non-square projection yields the same two scores before and after absorption; positional keys remain separate.
+
+**Where.** [**MQA、GQA 与 MLA：共享 KV 头还是压缩表示**](https://pandengyao.github.io/open-llm-notes/kv-sharing/#worked-example), **同组查询头的不同输出**; **MLA 的投影吸收** · [MLA](https://pandengyao.github.io/open-llm-notes/kv-sharing/#mla-example). See the [edition ledger](reader-edition.md) for title history and shared browser checks.
+
+**Status: Resolved.** The revised essence remains pending human review.

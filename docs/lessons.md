@@ -64,3 +64,9 @@ Judgments learned while reviewing and revising pages that apply beyond a single 
 ## Review
 
 - **Every question must land somewhere in the article.** After answering, decide whether it belongs in the article and name the section it goes into; an answer that only lives in the chat lets the next reader trip over the same question.
+
+## Reader edition (2026-12-15)
+
+- **Keep redirect CSS local to its document:** styles imported through a shared route can silently reduce the reading width of unrelated pages even when nothing overflows the viewport.
+- **Test the counterfactual as well as the arithmetic:** include two distinct groups, a crossing of a block boundary or an update on either side of the relevant threshold.
+- **Separate label orbits in direction diagrams:** equal vector directions are a valid state and must not cause two labels to cover each other.

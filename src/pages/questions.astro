@@ -9,7 +9,7 @@ const base = import.meta.env.BASE_URL;
     <header class="page-head">
       <p class="eyebrow"><a href={`${base}#question-atlas`}>Open LLM Notes</a></p>
       <h1>常见问题</h1>
-      <p class="lead">{questionCount} 个问题，从分词和注意力，到缓存、推理与量化。点开问题读短答，也可以接着读原文或做实验。</p>
+      <p class="lead">{questionCount} 个问题，涵盖模型结构、推理系统与后训练。展开查看短答，再读原文或做实验。</p>
     </header>
     <nav class="group-links" aria-label="问答分类">
       {questionGroups.map((group) => <a href={`#${group.id}`}>{group.title}</a>)}

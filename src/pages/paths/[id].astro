@@ -2,7 +2,8 @@
 import Base from '../../layouts/Base.astro';
 import { learningPaths, flashKernel } from '../../data/learning';
 import { partById } from '../../data/parts';
-import { pathOf } from '../../data/articles';
+import { articleTitles } from '../../lib/titles';
+import { pageOf, pathOf } from '../../data/articles';
 import { experimentAnchor } from '../../data/experiments';
 import { rich } from '../../lib/rich';
 
@@ -11,6 +12,7 @@ export function getStaticPaths() {
 }
 const { path } = Astro.props as { path: (typeof learningPaths)[number] };
 const base = import.meta.env.BASE_URL;
+const titles = await articleTitles();
 ---
 <Base title={path.title} description={path.goal}>
   <main class="page narrow path">
@@ -35,7 +37,7 @@ const base = import.meta.env.BASE_URL;
           </li>
         ) : (
           <li>
-            <a class="step-title" href={base + pathOf(step.topic, step.anchor)} set:html={rich(step.label ?? partById[step.topic].name)} />
+            <a class="step-title" title={titles.get(pageOf(step.topic))} href={base + pathOf(step.topic, step.anchor)} set:html={rich(step.label ?? titles.get(pageOf(step.topic)) ?? partById[step.topic].name)} />
             <div><p class="question">{step.question}</p>
               {path.id === 'attention-kernel' && step.anchor === '四代版本各自解决的瓶颈' && <p>读前向内核的 <code>compute_attn_1rowblock</code>，定位读取 K/V 的循环、<code>softmax_rescale_o</code> 和累加输出的矩阵乘法。</p>}
               <div class="step-links">

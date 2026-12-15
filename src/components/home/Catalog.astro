@@ -3,7 +3,6 @@
 // sitting beside other families when there is room; long families (attention) take several rows of their own, split into subsections, each with a thin rule and its name above it.
 // Shared by the home page, section pages and model pages.
 import PartCard from './PartCard.astro';
-import Icon from '../common/Icon.astro';
 import { segmentsOf, type Family } from '../../data/catalog';
 
 export interface CatalogGroup {
@@ -57,7 +56,7 @@ const segments = (g: CatalogGroup) => segmentsOf(g.id, g.items, g.sub);
     return (
     <section class="fam" id={g.id} style={`--span: ${famSpans[gi]}`} aria-labelledby={`fam-${g.id}`}>
       <header class="fam-head">
-        <H id={`fam-${g.id}`} class="fam-title">{g.icon && <Icon name={g.icon} size={15} />}{g.title}</H>
+        <H id={`fam-${g.id}`} class="fam-title">{g.title}</H>
         {g.question && <p class="fam-q">{g.question}</p>}
       </header>
       <div class="body">
@@ -80,11 +79,11 @@ const segments = (g: CatalogGroup) => segmentsOf(g.id, g.items, g.sub);
   .crow { display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); grid-template-rows: auto auto 1fr; column-gap: 0.9rem; }
   .fam { grid-column: span var(--span); grid-row: 1 / span 3; display: grid; grid-template-columns: subgrid; grid-template-rows: subgrid; min-width: 0; }
   .fam-head { grid-column: 1 / -1; grid-row: 1 / span 2; display: grid; grid-template-rows: subgrid; padding-top: 0.85rem; border-top: 1px solid var(--rule); }
-  .fam-title { display: flex; align-items: center; gap: 0.45rem; margin: 0; font-size: 1rem; font-weight: 650; color: var(--ink); }
+  .fam-title { display: flex; align-items: center; gap: 0.45rem; margin: 0; font-size: 1.2rem; font-weight: 650; color: var(--ink); }
   .fam-title :global(.icon) { color: var(--soft); }
   .fam-q { margin: 0.3rem 0 0.85rem; font-size: 0.82rem; line-height: 1.6; color: var(--soft); max-width: 36rem; text-wrap: balance; }
   /* Card area: all of a family's subsections go in the third row track; a family with many subsections and cards (attention) takes a whole row */
-  .body { grid-column: 1 / -1; grid-row: 3; display: grid; grid-template-columns: subgrid; grid-auto-rows: 1fr; row-gap: 0.85rem; align-content: stretch; }
+  .body { grid-column: 1 / -1; grid-row: 3; display: grid; grid-template-columns: subgrid; grid-auto-rows: auto; row-gap: 0.85rem; align-content: stretch; }
   .seg { grid-column: span var(--span); display: grid; grid-template-columns: subgrid; grid-template-rows: 1fr; row-gap: 0.85rem; align-content: stretch; min-width: 0; }
   .seg.labelled { grid-template-rows: auto 1fr; }
   .seg-label { grid-column: 1 / -1; margin: 0.35rem 0 -0.2rem; padding-top: 0.4rem; border-top: 1px solid var(--line); font-size: 0.76rem; font-weight: 600; color: var(--soft); }
@@ -93,6 +92,11 @@ const segments = (g: CatalogGroup) => segmentsOf(g.id, g.items, g.sub);
     .catalog[data-cols="6"] .fam, .catalog[data-cols="6"] .body { display: block; }
     .catalog[data-cols="6"] .seg { grid-template-columns: repeat(auto-fill, minmax(min(10rem, 100%), 1fr)); column-gap: 0.85rem; }
     .catalog[data-cols="6"] .seg + .seg { margin-top: var(--space-3); }
+  }
+  @container (max-width: 25rem) {
+    .catalog .crow .fam .seg { grid-template-columns: minmax(0,1fr); }
+    .seg :global(.card) { display: grid; grid-template-columns: 6.4rem minmax(0,1fr); gap: .75rem; align-items: start; padding-block: .65rem; border-top: 1px solid var(--line); }
+    .seg :global(.card .body) { padding: 0; }
   }
   @container (max-width: 44rem) {
     .catalog[data-cols="6"] .seg { grid-template-columns: repeat(auto-fill, minmax(min(8.5rem, 100%), 1fr)); }

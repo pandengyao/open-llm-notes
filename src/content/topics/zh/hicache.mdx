@@ -1,13 +1,14 @@
 ---
-title: HiCache：前缀缓存的分层存储
-question: KV cache 放不进显存时，挪到内存和磁盘还来得及吗？
-takeaway: 前缀缓存（RadixAttention）能存多少，受显存限制；对话越长、用户越多，留着的缓存越早被淘汰，命中率随之下降。SGLang 的 HiCache 把被淘汰的缓存写到 CPU 内存（L2）和外部存储（L3）。本地的基数树记下每段前缀在显存还是内存，外部存储里有没有，用时再向存储后端查；再用到时搬回显存，省掉这段的预填充。来不来得及要看搬运和等待是否比重新预填充便宜：每个 token 的 KV 字节数越少、模型算一个 token 越贵、链路越快，越划算；HiCache 还用逐层边搬边算、提前从 L3 预取、预取超时就放弃来减少等待。
+title: HiCache：分层 KV 存储与回迁成本
+question: 命中了主机内存或外部存储中的前缀缓存，什么时候取回它反而比重新预填充更慢？
+takeaway: 命中只表示缓存存在；要让时延下降，无法被计算掩盖的取回时间还要短于重算时间。
 ---
+import TraceFigure from '../../../components/common/TraceFigure.astro';
 import HiCacheBreakEven from '../../../components/widgets/HiCacheBreakEven.svelte';
 import Predict from '../../../components/common/Predict.svelte';
 import PartLink from '../../../components/common/PartLink.astro';
 
-<PartLink id="radix-attention" label="RadixAttention 那一页" />讲过：请求结束后把 KV cache 留在一棵基数树上，开头相同的新请求直接复用，跳过这段的预填充。可这些缓存和正在跑的请求挤在同一块显存里，显存一满，最久没用的就被淘汰。
+请求结束后，<PartLink id="radix-attention" /> 仍能通过基数树索引已经计算好的 KV cache。新请求如果命中相同前缀，就可以跳过对应的预填充。但缓存与活跃请求共用显存，空间不足时，一部分暂时不用的前缀必须让出位置。
 
 SGLang 的 HiCache 博客（Xie，LMSYS 博客，2025-09-10）这样说它要解决的问题：缓存的好处受容量限制；上下文变长、对话轮数变多以后，大部分历史缓存都得被淘汰，给新数据腾位置，命中率随之下降。一条 Qwen3-32B 的请求，每个 token 的 KV cache 是 256 KiB（BF16，64 层 × 8 组 × 128 维 × K、V 两份 × 2 字节），10 万个 token 就是 24 GiB。
 
@@ -54,11 +55,25 @@ HiCache 在 RadixAttention 的基数树上加了“在哪一层”这一列，�
 <details class="aside">
 <summary>为什么要换内存排布</summary>
 
-GPU 上的 KV cache 天然按层存放：第 1 层所有 token 的 K、V 放一起，再放第 2 层（文档里叫 layer first）。要把一页（若干个 token）整个写到存储里，按层存时这一页的数据散在每一层，要拼很多小块。page first 把同一页所有层的 KV 放在连续的内存里，一次就能整页交给存储。代价是从内存搬回 GPU 时又要按层拆开，所以文档还有一种折中的 page first direct：页内按层分组，搬回 GPU 时按“页 × 层”成批传。
+在这里比较的按层布局中，GPU 上的 KV cache 按层存放：第 1 层所有 token 的 K、V 放一起，再放第 2 层（文档里叫 layer first）。要把一页（若干个 token）整个写到存储里，按层存时这一页的数据散在每一层，要拼很多小块。page first 把同一页所有层的 KV 放在连续的内存里，一次就能整页交给存储。代价是从内存搬回 GPU 时又要按层拆开，所以文档还有一种折中的 page first direct：页内按层分组，搬回 GPU 时按“页 × 层”成批传。
 
 </details>
 
+<h3 id="worked-example">固定开销与回迁临界长度</h3>
+
+假设回迁每次启动花 $2\,\mathrm{ms}$，每个 token 再花 $0.01\,\mathrm{ms}$；重算每个 token 花 $0.03\,\mathrm{ms}$。命中长度为 $n$ 时，取回比重算快的条件为
+
+$$
+2+0.01n<0.03n\quad\Longleftrightarrow\quad n>100.
+$$
+
+<TraceFigure locale="zh" id="hicache" caption="图 1　横向比较相同命中长度的耗时，单位为毫秒。短前缀的固定启动开销占比更大。" />
+
+图 1 中命中 $32$ 个 token 仍应重算，命中 $128$ 个则可节省 $0.56\,\mathrm{ms}$。这些是局部线性模型的假设值。实际带宽可能被并发请求分摊，预取也可能与计算重叠；应按未隐藏的等待时间重新求交点。
+
 ## 设计取舍
+
+<p class="table-caption"><span class="cap-num">表 1</span>不同前缀缓存层级的开销</p>
 
 | 做法 | 问题 |
 |---|---|
@@ -70,6 +85,8 @@ GPU 上的 KV cache 天然按层存放：第 1 层所有 token 的 K、V 放一�
 L3 跨实例共享，是 HiCache 和“每张卡自己往内存里换出”最大的区别。同一个系统提示、同一份文档，被多台机器上的实例共用一份。它和 <PartLink id="pd-disaggregation" /> 也配合：预填充节点算出的 KV 可以写进 L3，解码节点生成的部分也能写进去（文档“Integration with PD-Disaggregation”）。
 
 有多大用，博客给了几个例子，设置各不相同，不能放在一起比：
+
+<p class="table-caption"><span class="cap-num">表 2</span>不同工作负载下的分层缓存报告</p>
 
 | 来源 | 设置 | 报告的结果 |
 |---|---|---|
@@ -98,7 +115,7 @@ L3 跨实例共享，是 HiCache 和“每张卡自己往内存里换出”最�
 />
 
 <details class="aside">
-<summary>这一页的数字出自哪里</summary>
+<summary>数据与来源</summary>
 
 - 机制（三层、HiRadixTree、本地匹配、写回策略、L3 预取的阈值 256 和超时公式、逐层重叠、内存排布、多卡同步、和 PD 分离的配合）：SGLang 官方文档“HiCache System Design and Optimization”（docs.sglang.io，2026-11-27 读取）。超时的默认值：文档写基数 2 秒、每 1024 个 token 0.1 秒、上限 30 秒（sglang 仓库 `docs/docs/advanced_features/hicache_design.mdx`）。读配置的代码是 `python/sglang/srt/mem_cache/hybrid_cache/hybrid_cache_controller.py` 里的 `parse_storage_backend_extra_config`：commit 94d3dba 第 572–576 行、commit 0a35f77 第 595–599 行，都只读 `prefetch_timeout_base`（默认 1 秒）和 `prefetch_timeout_per_ki_token`（默认 0.25 秒），这个函数不读 `prefetch_timeout_max`。上限在别处有没有实现没有核实，搜索没找到不能当作没有实现的证据。两边对不上，正文不写具体数字。
 - 动机、传输内核快至多 3 倍、页优先排布快至多 2 倍、三个案例的数字：Zhiqiang Xie，“SGLang HiCache: Fast Hierarchical KV Caching with Your Favorite Storage Backends”，LMSYS 博客，2025-09-10。

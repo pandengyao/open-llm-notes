@@ -66,7 +66,7 @@ const shell = t('zh').shell;
 // split into two even lines instead, so a narrow TOC never leaves one character alone on the last line (“……对 / 比”)
 const wrapClass = (text: string) => (/[\s：、，；（）—]/.test(text) ? 'phrase' : 'even');
 ---
-<Base title={title} description={question} section={section} toc={!!entry && toc.length > 0} sidebarLabel={group && group.title !== title ? `${sec.label} › ${group.title} › ${name}` : `${sec.label} › ${name}`}>
+<Base title={title} description={d?.takeaway ?? question} section={section} toc={!!entry && toc.length > 0} sidebarLabel={group && group.title !== title ? `${sec.label} › ${group.title} › ${title}` : `${sec.label} › ${title}`}>
   <Sidebar slot="sidebar" section={section} current={partId} />
   {entry && toc.length > 0 && (
     <div slot="strip" class="strip-outline" data-strip-outline>
@@ -80,7 +80,7 @@ const wrapClass = (text: string) => (/[\s：、，；（）—]/.test(text) ? 'p
           <ol>
             <li><a href="#main-content" data-outline-top>{shell.outlineTop}</a></li>
             {toc.map((h: any) => <li><a class={wrapClass(h.text)} href={`#${h.slug}`} set:html={rich(h.text)} /></li>)}
-            <li><a href="#takeaway">一句话总结</a></li>
+            <li><a href="#takeaway">核心结论</a></li>
           </ol>
         </nav>
       </div>
@@ -92,18 +92,22 @@ const wrapClass = (text: string) => (/[\s：、，；（）—]/.test(text) ? 'p
       <ol>
         <li class="toc-bar" aria-hidden="true"></li>
         {toc.map((h: any) => <li><a class={wrapClass(h.text)} href={`#${h.slug}`} set:html={rich(h.text)} /></li>)}
-        <li><a href="#takeaway">一句话总结</a></li>
+        <li><a href="#takeaway">核心结论</a></li>
       </ol>
     </nav>
   )}
 
   <main class="page narrow knowledge-article">
     <header class="page-head">
-      <nav class="eyebrow" aria-label="知识路径"><a href={base + sec.href}>{sec.label}</a>{group && group.title !== title && <><span class="sep" aria-hidden="true">/</span><a href={base + sec.href + '#' + group.id}>{group.title}</a></>}</nav>
+      <nav class="eyebrow" aria-label="知识路径"><a href={base + sec.href}>{sec.label}</a>{group && group.title !== title && <><span class="sep" aria-hidden="true">/</span><a href={base + sec.href + '#' + group.id}>{group.title}</a></>}<span class="sr-only" aria-current="page">{title}</span></nav>
       <h1 set:html={richTitle(title)} />
       {subtitle && <p class="full-name">{subtitle}</p>}
       <p class="lead" set:html={rich(question)} />
-      {firstExperiment && <a class="experiment-jump" href={`#${experimentAnchor(firstExperiment)}`}>直接做实验 <span aria-hidden="true">↓</span></a>}
+      {entry && <nav class="reading-tools" aria-label="阅读定位">
+        <a href="#worked-example">手算示例</a>
+        {firstExperiment && <a href={`#${experimentAnchor(firstExperiment)}`}>交互实验</a>}
+        <a href="#takeaway">核心结论</a>
+      </nav>}
       {pre.length > 0 && (
         <p class="pre">前置知识：{pre.map((p: any, i: number) => (<>{i > 0 && '、'}<a href={`${base}${p.id.replace(/^zh\//, '')}/`}>{p.data.title}</a></>))}</p>
       )}
@@ -115,7 +119,7 @@ const wrapClass = (text: string) => (/[\s：、，；（）—]/.test(text) ? 'p
         <nav data-article-outline aria-label="本页内容">
           <ol>
             {toc.map((h: any) => <li><a href={`#${h.slug}`} set:html={rich(h.text)} /></li>)}
-            <li><a href="#takeaway">一句话总结</a></li>
+            <li><a href="#takeaway">核心结论</a></li>
           </ol>
         </nav>
       </details>
@@ -125,14 +129,15 @@ const wrapClass = (text: string) => (/[\s：、，；（）—]/.test(text) ? 'p
 
     {essence[partId] && (
       <section class="essence" aria-label="本质">
-        <p class="e-label">本质</p>
+        <p class="e-label">核心机制</p>
         <p class="e-text" set:html={rich(essence[partId].text)} />
         {essence[partId].source && <p class="e-src">出处：{essence[partId].source}</p>}
         {views[partId] && (
-          <div class="e-view">
+          <details class="e-view">
+            <summary>研究中的一种解释</summary>
             <p class="e-text soft" set:html={rich(views[partId].text)} />
             {views[partId].source && <p class="e-src">出处：{views[partId].source}</p>}
-          </div>
+          </details>
         )}
       </section>
     )}
@@ -152,7 +157,7 @@ const wrapClass = (text: string) => (/[\s：、，；（）—]/.test(text) ? 'p
 
     {d && (
       <section class="takeaway" id="takeaway">
-        <p class="label">一句话总结</p>
+        <p class="label">核心结论</p>
         <p class="t-text" set:html={rich(d.takeaway)} />
       </section>
     )}
@@ -291,14 +296,13 @@ const wrapClass = (text: string) => (/[\s：、，；（）—]/.test(text) ? 'p
   }
 </script>
 <style>
-  /* Text and figures share one width: the whole content column is the text column (45rem), so figures, “先猜一猜” (guess first) blocks, experiments and tables align with the text on both sides
-     and the right edge is a straight line. The text is not widened further: 720px at 16.5px is about 44 Chinese characters, already the comfortable limit for long-form Chinese */
-  .knowledge-article { min-height: 100%; --measure: 45rem; max-width: calc(var(--measure) + 2 * var(--knowledge-gutter)); }
-  .knowledge-article .page-head { margin-bottom: 2.5rem; }
+  /* ch is resolved at body size once; headings and captions do not change the measure. */
+  .page.knowledge-article { min-height: 100%; font-size: var(--t-body); max-width: calc(min(72ch, var(--measure)) + 2 * var(--knowledge-gutter)); }
+  .knowledge-article .page-head { margin-bottom: var(--space-6); }
   .full-name { margin: -0.4rem 0 0.75rem; font-size: 0.95rem; color: var(--soft); }
   /* Chinese headings get no tightened letter-spacing: negative tracking makes the strokes of adjacent characters collide. The 41px step gives a 2.4× contrast with body text */
-  .knowledge-article .page-head h1 { max-width: none; font-size: 2.1rem; font-weight: 700; letter-spacing: 0; line-height: 1.25; text-wrap: balance; word-break: keep-all; color: var(--ink); }
-  .knowledge-article .lead { max-width: var(--measure); font-family: var(--font-serif); font-size: 1.12rem; line-height: 1.85; color: var(--text); }
+  .knowledge-article .page-head h1 { max-width: none; font-family: var(--font-serif); font-size: clamp(2rem, 2.55vw, 2.45rem); font-weight: 700; letter-spacing: 0; line-height: 1.42; text-wrap: balance; color: var(--ink); }
+  .knowledge-article .lead { max-width: var(--measure); font-family: var(--font-ui); font-size: var(--t-lead); line-height: 1.8; color: var(--text); }
   .page :global(.prose > .code-frame) { margin-block: var(--space-6) var(--space-8); }
   .page :global(.prose > .katex-display) { margin-block: var(--space-4) var(--space-6); }
   .page :global(.prose) { max-width: none; }
@@ -310,13 +314,13 @@ const wrapClass = (text: string) => (/[\s：、，；（）—]/.test(text) ? 'p
   .inline-toc a:is(:hover, :focus-visible, [aria-current]) { color: var(--brand); }
   .inline-toc [aria-current] { font-weight: 650; }
   :global(html.toc-off) .inline-toc { display: block; }
-  @media (max-width: 64rem) { .inline-toc { display: block; } }
+  @media (max-width: 64rem) { :global(html.toc-off) .inline-toc { display: none; } }
   .pre { font-size: 0.86rem; color: var(--soft); margin: 1rem 0 0; }
   .pre a { color: var(--brand); }
-  .experiment-jump { display: inline-block; margin-top: var(--space-3); color: var(--brand); font-size: 0.88rem; font-weight: 600; text-decoration: underline; text-decoration-color: var(--brand-line); text-underline-offset: 0.25em; }
-  .experiment-jump:hover { text-decoration-color: var(--brand); }
-  .experiment-jump span { margin-inline-start: .24rem; }
-
+  .reading-tools { display: flex; flex-wrap: wrap; gap: .25rem 1.5rem; margin-top: var(--space-3); font: 600 var(--t-ui)/1.5 var(--font-ui); color: var(--brand); }
+  .reading-tools a { display: inline-flex; align-items: center; min-height: 2.5rem; gap: .38rem; }
+  .reading-tools a::after { content: '↓'; font-weight: 400; }
+  .reading-tools a:hover { text-decoration: underline; text-underline-offset: .3em; }
   .pending { display: grid; grid-template-columns: 17rem 1fr; gap: 2rem; align-items: center; padding: 1.75rem; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
   .p-thumb { display: block; padding: 0.75rem; border-radius: 12px; background: var(--bg); }
   .pending p { margin: 0 0 0.75rem; font-size: 0.95rem; line-height: 1.75; color: var(--text); }
@@ -334,11 +338,12 @@ const wrapClass = (text: string) => (/[\s：、，；（）—]/.test(text) ? 'p
   /* The essence sentence is the most important line on the page: Songti, 20px, a larger left indent, like an epigraph in a book.
      No background and no rounded corners, just an ink-green vertical rule, to set it apart from figure cards. */
   .essence { max-width: var(--measure); margin: 0 0 2.5rem; padding: 0.15rem 0 0.15rem 1.1rem; border-left: 2px solid var(--brand); }
-  .e-label { margin: 0 0 0.35rem; font-size: 0.75rem; font-weight: 650; color: var(--ink); letter-spacing: 0.04em; }
-  .e-text { margin: 0; font-family: var(--font-serif); font-size: 1.08rem; line-height: 1.85; color: var(--ink); text-wrap: pretty; text-align: start; }
+  .e-label { margin: 0 0 0.35rem; font-size: 0.85rem; font-weight: 650; color: var(--brand); letter-spacing: 0.04em; }
+  .e-text { margin: 0; font-family: var(--font-serif); font-size: var(--t-body); line-height: 1.85; color: var(--ink); text-wrap: pretty; text-align: start; }
   .e-text.soft { font-size: 0.98rem; color: var(--text); }
-  .e-src { margin: 0.4rem 0 0; font-size: 0.76rem; color: var(--soft); }
-  .e-view { margin-top: 0.85rem; padding-top: 0.8rem; border-top: 1px dashed var(--line); }
+  .e-src { margin: 0.4rem 0 0; font-size: .84rem; color: var(--soft); }
+  .e-view summary { margin-top: .65rem; font-size: var(--t-ui); cursor: pointer; color: var(--brand); }
+  .e-view[open] summary { margin-bottom: .5rem; }
   /* One-sentence summary: no divider; whitespace and the size contrast with the surrounding text set it apart */
   .takeaway { max-width: var(--measure); margin-top: calc(var(--space-12) + var(--space-4)); }
   .takeaway .label { color: var(--brand); font-size: 0.86rem; }
@@ -363,7 +368,7 @@ const wrapClass = (text: string) => (/[\s：、，；（）—]/.test(text) ? 'p
   .article-contribute h2 { margin: 0 0 0.4rem; font-size: 1.1rem; font-family: var(--font-display); color: var(--ink); }
   .contribute-lead { margin: 0 0 1rem; font-size: 0.9rem; color: var(--soft); line-height: 1.8; }
   .contribute-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; }
-  .contribute-card { display: flex; flex-direction: column; gap: 0.3rem; min-width: 0; padding: 0.9rem 1rem; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); }
+  .contribute-card { display: flex; flex-direction: column; gap: 0.3rem; min-width: 0; padding: 0.9rem 0; border-top: 1px solid var(--line); }
   .contribute-card:hover { border-color: var(--soft); }
   .contribute-card strong { font-size: 0.92rem; color: var(--ink); }
   .contribute-card span { font-size: 0.84rem; color: var(--soft); line-height: 1.6; }
@@ -407,7 +412,7 @@ const wrapClass = (text: string) => (/[\s：、，；（）—]/.test(text) ? 'p
   @media (max-width: 46rem) {
     .e-text { text-align: start; text-justify: auto; }
     .knowledge-article .page-head { margin-bottom: 1.75rem; }
-    .knowledge-article .page-head h1 { font-size: 1.8rem; line-height: 1.3; }
+    .knowledge-article .page-head h1 { font-size: clamp(1.52rem,6.8vw,1.85rem); line-height: 1.48; }
   }
   @media (max-width: 38rem) {
     .used li > a, .used .rest { grid-template-columns: minmax(0, 1fr); gap: 0.15rem; }

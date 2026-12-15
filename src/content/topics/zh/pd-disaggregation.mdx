@@ -1,16 +1,17 @@
 ---
-title: PD 分离
-question: 把“读输入”和“逐词生成”放到两批不同的 GPU 上，为什么可能更快？中间要把 KV cache 搬过去，代价是什么？
-takeaway: 预填充一次处理整段提示词，受算力限制；解码每步只算一个新 token，受显存带宽限制。两者在同一批卡上，长预填充会拖慢正在生成的请求，两种工作还只能共用一套卡数和并行方式。PD 分离让一组卡只做预填充、另一组只做解码：两种工作不再在同一批里互相拖慢，两边可以各自选卡数和并行方式，按“每张卡能接多少满足时延要求的请求”算，DistServe 在聊天任务的测试里是合并部署的 vLLM 的 2.0 到 4.6 倍。代价是每个请求做完预填充，要把整份 KV cache 搬到解码卡上，需要够快的链路；两边的比例要跟着负载调，比例不对时反而不如不拆。
+title: Prefill 与 Decode 分离：调度隔离与 KV 传输
+question: 将预填充与解码分开部署，节省的排队时间能否抵消 KV cache 跨设备传输的开销？
+takeaway: 阶段隔离允许分别配置资源，但只有排队与干扰的收益超过新增传输和等待，端到端时延才会下降。
 ---
+import TraceFigure from '../../../components/common/TraceFigure.astro';
 import Experiment from '../../../components/common/Experiment.astro';
 import PdSplit from '../../../components/widgets/PdSplit.svelte';
 import Predict from '../../../components/common/Predict.svelte';
 import PartLink from '../../../components/common/PartLink.astro';
 
-一个请求在服务器上分两段：**预填充**（prefill）把整段提示词一次送进模型做前向计算，算出每个 token 的 K、V 存进 <PartLink id="kv-cache" label="KV cache" />，同时得到第一个输出词；**解码**（decode）之后每步只算一个新 token。
+同一批请求中，有的刚提交长提示，有的正在等下一个 token。前者处于**预填充**（prefill）阶段，整段或分块计算提示的 <PartLink id="kv-cache" label="KV cache" />，再由末位分布采样首个输出；后者处于**解码**（decode）阶段，常规自回归生成每步只追加一个位置。
 
-<PartLink id="continuous-batching" />让请求每一步都能进出，<PartLink id="chunked-prefill" />把长提示词切成小块，避免它阻塞其他请求。这两步都在同一批卡上调和预填充和解码。这一页走得更远：干脆让它们用不同的卡。
+<PartLink id="continuous-batching" />让请求每一步都能进出，<PartLink id="chunked-prefill" />把长提示词切成小块，避免它阻塞其他请求。两者都可以在同一批设备上实施。如果把两个阶段分配到不同设备，必须多做一次跨设备的 KV 交接。
 
 <Predict
   client:visible={{ rootMargin: "400px" }}
@@ -64,7 +65,17 @@ PD 分离（prefill–decode disaggregation）把一份模型权重放在两类�
 - **预填充卡的显存用得少**。KV cache 只在解码卡上长期存放（Sarathi-Serve §6）。
 - **比例要跟着负载调**。请求的输入、输出长度一变，最合适的比例就变。负载忽高忽低时，大量 KV cache 一下涌向解码卡，可能把显存挤满；DistServe 让解码卡按需去取（pull），没取走的先留在预填充卡的显存里排队（§4.3）。
 
+<h3 id="worked-example">阶段隔离的时延收支</h3>
+
+设一次交接要搬 $160\,\mathrm{MB}$ 的 KV 数据，按十进制计量。两侧纯计算耗时不变，阶段隔离把排队与干扰从 $18\,\mathrm{ms}$ 降到 $6\,\mathrm{ms}$，但每次启动传输要 $2\,\mathrm{ms}$，且传输和计算不重叠。
+
+<TraceFigure locale="zh" id="pd-disaggregation" caption="图 1　单位为毫秒，只比较发生变化的时延项。慢链路抵消了隔离带来的排队收益。" />
+
+有效带宽为 $20\,\mathrm{GB/s}$ 时，搬运用 $8\,\mathrm{ms}$，新增部分合计 $6+2+8=16\,\mathrm{ms}$；带宽减半后合计 $24\,\mathrm{ms}$。图 1 的临界带宽是 $160\,\mathrm{MB}/(12-2)\,\mathrm{ms}=16\,\mathrm{GB/s}$。这些是假设值，不是硬件标称性能；逐层流水传输时只应计入关键路径上未被隐藏的部分。
+
 ## 设计取舍
+
+<p class="table-caption"><span class="cap-num">表 1</span>预填充与解码的调度策略对比</p>
 
 | 做法 | 改了什么 | 留下的问题 |
 |---|---|---|

@@ -38,6 +38,7 @@ export default {
     tableRegion: 'Comparison table',
     tableHint: (columns: number) => `Swipe sideways to see all ${columns} columns`,
     figureHint: 'Swipe sideways to see the whole figure',
+    formulaHint: 'Scroll sideways to see the whole equation',
     presetHint: 'Swipe sideways for more',
     movedTitle: (name: string) => `${name} has moved into a combined article`,
     movedBody: (name: string) => `${name} is now explained alongside related designs in one article. Redirecting to:`,

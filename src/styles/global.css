@@ -3,24 +3,24 @@
 
 :root {
   color-scheme: light;
-  --bg: #fbfbfa;
+  --bg: #faf9f6;
   --surface: #ffffff;
-  --ink: #18181b;
-  --text: #3f3f46;
-  --soft: #6b6b74;
-  --faint: #71717a;
-  --line: #e4e4e7;
-  --hair: #f0f0f1;
+  --ink: #17231e;
+  --text: #303b36;
+  --soft: #52615b;
+  --faint: #606d67;
+  --line: #d9ded8;
+  --hair: #e7eae4;
   /* Rule above family titles: originally black, which was too harsh; now a gray one step darker than the normal border */
-  --rule: #d4d4d8;
-  --side-bg: #f6f6f4;
-  --wash: #f4f4f5;
+  --rule: #b6c1ba;
+  --side-bg: #f5f5f0;
+  --wash: #eff2ed;
 
-  --brand: #0f766e;
-  --brand-wash: #effaf8;
-  --brand-line: #b8e3dd;
+  --brand: #086047;
+  --brand-wash: #e4f1e9;
+  --brand-line: #94bdae;
 
-  --c-query: #2f6fde;
+  --c-query: #235db2;
   --c-key: #d9822b;
   --c-value: #16a17a;
   --c-residual: #7a5af0;
@@ -31,18 +31,18 @@
   --no: #c62f3b;
 
   /* Neutral colors in figures: lines, secondary text, empty cells */
-  --fig-ink: #27272a;
-  --fig-soft: #8a8a93;
-  --fig-line: #d4d4d8;
-  --fig-fill: #efeff1;
+  --fig-ink: #25332c;
+  --fig-soft: #61706a;
+  --fig-line: #c9d2ca;
+  --fig-fill: #edf0ec;
   --tone-compress: #3f6f8f;
   --tone-linear: #76752a;
   /* Colors for text: same hue, darker, so contrast on white reaches 4.5. Fills and strokes still use the concept colors above */
-  --fig-text: #6b6b74;
-  --c-key-ink: #a85a10;
-  --c-value-ink: #0e7a5c;
-  --c-bad-ink: #c62f3b;
-  --c-residual-ink: #6a48e8;
+  --fig-text: #53615c;
+  --c-key-ink: #934700;
+  --c-value-ink: #07634d;
+  --c-bad-ink: #ae293a;
+  --c-residual-ink: #604699;
   /* Distinguishing colors: only for telling apart individuals of the same kind within one figure (different tokens, phrases, requests, experts, tiles, frequency bands, axes);
      they denote no concept. Fixed order: sky blue, amber, rose, yellow-green (any two adjacent ones remain distinguishable for color-vision-deficient readers, verified with the dataviz validation script).
      Large areas use a light tint (fill-opacity 0.2–0.3), dots and thin lines the full color; for text use the -ink step (contrast on white ≥ 4.8).
@@ -58,7 +58,7 @@
 
   /* Latin system face first (SF on Apple, Segoe UI on Windows), then a Chinese face for every platform;
      Chinese pages prepend 'Han Punct' (below) so quotation marks, ellipses and dashes take the Chinese glyphs. */
-  --font-ui: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei UI', 'Microsoft YaHei', 'Noto Sans SC', 'Noto Sans CJK SC', 'Source Han Sans SC', sans-serif;
+  --font-ui: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei UI', 'Microsoft YaHei', 'Noto Sans SC', 'Noto Sans CJK SC', 'Source Han Sans SC', sans-serif;
   --font-display: 'Avenir Next', 'Segoe UI', var(--font-ui);
   --font-serif: 'Noto Serif SC Variable', 'Noto Serif SC', 'Songti SC', serif;
   --font-code: ui-monospace, 'SF Mono', 'JetBrains Mono', 'Cascadia Mono', Menlo, Consolas, monospace;
@@ -70,7 +70,7 @@
   --t-section: 1.75rem;     /* 28px  level-2 heading */
   --t-sub: 1.25rem;         /* 20px  level-3 heading */
   --t-lead: 1.125rem;       /* 18px  lead, essence sentence */
-  --t-body: 1.0625rem;      /* 17px  body text */
+  --t-body: clamp(1rem, .94rem + .17vw, 1.0625rem);      /* 17px  body text */
   --t-ui: 0.875rem;         /* 14px  UI, sidebar */
   --t-small: 0.875rem;      /* 14px  captions (the floor for Chinese, one step above Latin) */
   --t-micro: 0.75rem;       /* 12px  tags, ticks */
@@ -86,29 +86,28 @@
   --space-12: 3rem;
   --max-home: 83rem;
   --gutter: clamp(1.1rem, 3.5vw, 3.25rem);
-  --topbar: 3.5rem;
+  --topbar: 3.9rem;
   --header: var(--topbar);
-  --sidebar: 15.5rem;
-  --side-padding: 1.45rem;
+  --sidebar: 17.25rem;
+  --side-padding: 1.1rem;
   --closed-rail: 3.25rem;
   --knowledge-frame: 94rem;
   --knowledge-gutter: clamp(1.4rem, 3.1vw, 3.1rem);
   --knowledge-strip: 2.75rem;
   --toc: 13rem;
-  --measure: 45rem;
+  --measure: 46rem;
+  --space-5: 1.25rem;
   --control-min: 2.125rem;
   --control-text: 0.875rem;
   --figure-pad: clamp(0.85rem, 4cqi, 1.75rem);
   --shadow-sm: 0 1px 2px rgba(24, 24, 27, 0.05);
   /* Three corner radii: buttons and inputs / cards / interactive figures and large containers */
-  --r-sm: 6px;
-  --r-md: 12px;
-  --r-lg: 16px;
+  --r-sm: 4px;
+  --r-md: 6px;
+  --r-lg: 8px;
   --shadow: 0 1px 2px rgba(24, 24, 27, 0.04), 0 6px 20px rgba(24, 24, 27, 0.06);
-  --diagram-bg: #fafafa;
-  --grid-line: #f0f0f1;
-  /* Dot grid behind the home and overview pages: the paper feel of the first version, 22px spacing, very faint */
-  --dots: radial-gradient(circle at 1px 1px, rgba(24, 24, 27, 0.07) 1px, transparent 0);
+  --diagram-bg: #f6f7f3;
+  --grid-line: #e7ebe6;
   --code-bg: #1b1c1f;
   --code-text: #e7e7ea;
   --code-muted: #a8a8b0;
@@ -129,38 +128,38 @@
 
 :root[data-theme='dark'] {
   color-scheme: dark;
-  --bg: #111214;
-  --surface: #18191c;
-  --ink: #f4f4f5;
-  --text: #d4d4d8;
-  --soft: #a1a1aa;
-  --faint: #8f8f98;
-  --line: #303136;
-  --hair: #232428;
-  --rule: #3a3b40;
-  --side-bg: #141517;
-  --wash: #1f2023;
-  --brand: #2dd4bf;
-  --brand-wash: #10231f;
-  --brand-line: #1e5a52;
-  --c-query: #6b9cf5;
+  --bg: #151916;
+  --surface: #1b201d;
+  --ink: #f1f2ec;
+  --text: #d6ddd7;
+  --soft: #aab9b1;
+  --faint: #a0aca5;
+  --line: #353f39;
+  --hair: #2a332e;
+  --rule: #505d55;
+  --side-bg: #171c19;
+  --wash: #242e28;
+  --brand: #86dcb9;
+  --brand-wash: #20392f;
+  --brand-line: #538771;
+  --c-query: #84b4ff;
   --c-key: #f0a64a;
   --c-value: #3cc79c;
   --c-residual: #a08cf7;
   --c-bad: #f2727b;
   --ok: #3cc79c;
   --no: #f2727b;
-  --fig-ink: #e4e4e7;
-  --fig-soft: #8b8b94;
-  --fig-line: #3f3f46;
-  --fig-fill: #26272b;
+  --fig-ink: #e0e9e1;
+  --fig-soft: #9caca4;
+  --fig-line: #47544d;
+  --fig-fill: #29332e;
   --tone-compress: #7fb0d0;
   --tone-linear: #c2bf6a;
-  --fig-text: #a0a0a8;
-  --c-key-ink: var(--c-key);
-  --c-value-ink: var(--c-value);
-  --c-bad-ink: var(--c-bad);
-  --c-residual-ink: var(--c-residual);
+  --fig-text: #b5c3bc;
+  --c-key-ink: #f0b56e;
+  --c-value-ink: #73d4ad;
+  --c-bad-ink: #ff8a90;
+  --c-residual-ink: #bda4fc;
   --c-obj-1: #2a9fd2;
   --c-obj-2: #bb8812;
   --c-obj-3: #d95a92;
@@ -171,9 +170,8 @@
   --c-obj-4-ink: #8cc24f;
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
   --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 6px 20px rgba(0, 0, 0, 0.3);
-  --diagram-bg: #151618;
-  --grid-line: #232428;
-  --dots: radial-gradient(circle at 1px 1px, rgba(255, 255, 255, 0.06) 1px, transparent 0);
+  --diagram-bg: #191f1c;
+  --grid-line: #2b332e;
 }
 
 /* Chinese punctuation that Unicode shares with Latin text: “ ” … —. With a Latin face first in the stack, these
@@ -194,7 +192,7 @@
   font-weight: 551 900;
 }
 :root:lang(zh) {
-  --font-ui: 'Han Punct', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei UI', 'Microsoft YaHei', 'Noto Sans SC', 'Noto Sans CJK SC', 'Source Han Sans SC', sans-serif;
+  --font-ui: 'Han Punct', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei UI', 'Microsoft YaHei', 'Noto Sans SC', 'Noto Sans CJK SC', 'Source Han Sans SC', sans-serif;
   --font-display: 'Han Punct', 'Avenir Next', 'Segoe UI', var(--font-ui);
 }
 
@@ -260,7 +258,7 @@ html[data-side='closed'] .page { margin-inline: auto; }
 .page-head .eyebrow { display: flex; align-items: center; gap: 0.6rem; margin: 0 0 0.85rem; font-family: var(--font-code); font-size: var(--t-micro); font-weight: 500; letter-spacing: 0.08em; color: var(--soft); }
 .page-head .eyebrow a { color: var(--soft); }
 .page-head .eyebrow a:hover { color: var(--brand); }
-.page-head h1 { font-family: var(--font-display); font-size: clamp(2.2rem, 3.6vw, 3.3rem); line-height: 1.14; margin: 0 0 0.85rem; letter-spacing: 0; font-weight: 700; color: var(--ink); overflow-wrap: anywhere; }
+.page-head h1 { font-family: var(--font-serif); font-size: clamp(1.9rem, 3.1vw, 2.7rem); line-height: 1.4; text-wrap: balance; margin: 0 0 0.85rem; letter-spacing: 0; font-weight: 700; color: var(--ink); overflow-wrap: anywhere; }
 .page-head .lead { font-family: var(--font-serif); font-size: var(--t-lead); line-height: 1.85; color: var(--text); margin: 0; max-width: 34rem; text-wrap: pretty; }
 
 .group-links { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); }
@@ -268,9 +266,9 @@ html[data-side='closed'] .page { margin-inline: auto; }
 .group-links a:is(:hover, :focus-visible) { background: var(--brand-wash); border-color: var(--brand-line); }
 
 /* Body text */
-/* Body: 17px / 1.8 line height / 40 characters per line. 1.8 is the comfortable value for long-form Chinese (1.55 is enough for Latin, but Chinese glyphs fill the em box).
+/* Body: 16–17px / 1.9 line height. 1.8 is the comfortable value for long-form Chinese (1.55 is enough for Latin, but Chinese glyphs fill the em box).
    text-autospace automatically adds 1/8 em at Chinese–Latin boundaries; don't type extra spaces in the text. The two don't stack into double spacing, but mixing them makes spacing uneven. */
-.prose { max-width: var(--measure); font-size: 16.5px; line-height: 1.8; line-break: strict; text-autospace: normal; }
+.prose { max-width: var(--measure); font-size: var(--t-body); line-height: 1.9; overflow-wrap: anywhere; line-break: strict; text-autospace: normal; }
 /* The same Chinese–Latin spacing outside the article body: page titles, the sidebar, the outline and figure and table captions */
 .page-head, .sidebar, .toc, .knowledge-strip, figcaption, .fig-caption, .table-caption { text-autospace: normal; }
 /* Body text is left-aligned: when a Chinese line contains English and code, justification spreads the leftover space between every Chinese character */
@@ -285,8 +283,8 @@ html[data-side='closed'] .page { margin-inline: auto; }
 /* Level-2 headings: hairline + monospace number (like section marks on engineering drawings). The number comes from a span prepended during MDX rendering. */
 /* Headings break only between phrases (at spaces and punctuation), never inside a word such as 字节;
    overflow-wrap is the emergency exit for a run that cannot fit. */
-.prose :is(h2, h3) { word-break: keep-all; overflow-wrap: anywhere; text-wrap: balance; }
-.prose h2 { font-size: 1.45rem; line-height: 1.38; font-weight: 650; margin: 3.25rem 0 0.9rem; padding-top: 0.25rem; }
+.prose :is(h2, h3) { word-break: normal; overflow-wrap: anywhere; text-wrap: balance; }
+.prose h2 { font-family: var(--font-serif); font-size: clamp(1.32rem,2vw,1.65rem); line-height: 1.5; font-weight: 700; margin: 3rem 0 1.15rem; padding-top: 1.4rem; border-top: 1px solid var(--rule); }
 .prose h3 { font-size: 1.15rem; line-height: 1.45; font-weight: 650; margin: 2.25rem 0 0.75rem; }
 .prose strong { color: var(--ink); font-weight: 650; }
 /* Chinese has no italic glyphs, so the browser synthesizes a slant for <em>, and slanted Chinese characters look bad. Chinese emphasis uses emphasis dots instead. */
@@ -305,10 +303,10 @@ html[data-side='closed'] .page { margin-inline: auto; }
 /* Caption number (“图 2”, “表 1”) in semibold ink, title in regular weight: the number is what the text refers to.
    The gap is a margin, not a typed ideographic space, so it is the same in every locale. */
 .cap-num { margin-inline-end: 0.9em; font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
-/* In a table under a caption, the last column fits at least three or four characters, so “加载时” (at load time) is not split across two lines;
-   the first column holds names (file names, model families) and keeps each on one line, so “GPT-4o” is not broken at its hyphen */
+/* Keep a few characters together in the last column. A pinned row label may wrap
+   so it never hides the comparison columns on a narrow screen. */
 .table-caption + .table-scroll th:last-child { min-width: 5.5rem; }
-.table-caption + .table-scroll td:first-child { white-space: nowrap; }
+.table-caption + .table-scroll table:not([data-layout='stack']) td:first-child { overflow-wrap: anywhere; }
 .table-scroll { max-width: 100%; overflow-x: auto; margin: var(--space-6) 0 var(--space-8); }
 .table-scroll:focus-visible { outline-offset: -2px; }
 /* Article tables in the three-rule style of papers: a strong rule above the header and below the last row,
@@ -359,6 +357,17 @@ details[open]:not([data-want='closed']):not(.group):not(.seg) > summary::before,
 .katex-display { max-width: min(100%, var(--measure)); overflow: auto hidden; padding: var(--space-2) 0; margin: var(--space-6) 0; }
 .katex-display > .katex { width: max-content; min-width: 100%; }
 .prose .katex { overflow-wrap: normal; }
+/* A long inline identity must never force the page wider than the reader. */
+.prose :is(p, li, td) > .katex:not(.katex-display *) { display: inline-block; max-width: 100%; overflow-x: auto; vertical-align: middle; padding-block: .14em; }
+.prose pre { max-width: 100%; overflow-x: auto; overflow-wrap: normal; }
+.prose .katex-display { padding: .8rem .1rem; }
+.prose .katex-display:focus-visible { outline-offset: -2px; }
+.prose > p:has(> .katex-display:first-child) { margin: 0; }
+.prose .katex-display[data-overflow] { margin-bottom: .3rem; }
+.prose .katex-display + .scroll-hint { margin: .2rem 0 1.35rem; }
+.prose > table { display: block; overflow-x: auto; }
+.prose .caption, .prose .table-caption { text-align: justify; }
+@media (max-width: 46rem) { .page-head .lead { font-size: 1.02rem; } }
 @media (max-width: 44rem) {
   .prose :is(ul, ol):not(astro-island *) { padding-inline-start: 1.45em; }
 }
@@ -414,9 +423,8 @@ details[open]:not([data-want='closed']):not(.group):not(.seg) > summary::before,
    Vertical spacing is about twice a paragraph's (48px), giving figures room to breathe. */
 .figure {
   width: var(--fig-width, 100%);
-  margin: 3rem 0;
-  border: 1px solid var(--line);
-  border-radius: var(--r-lg);
+  margin: 2.4rem 0;
+  border-block: 1px solid var(--rule);
   background: var(--surface);
   line-height: 1.5;
   overflow: clip;
@@ -473,7 +481,7 @@ details[open]:not([data-want='closed']):not(.group):not(.seg) > summary::before,
   min-height: 32px;
   padding: 0 0.85rem;
   border: 1px solid var(--line);
-  border-radius: 999px;
+  border-radius: var(--r-sm);
   background: var(--surface);
   color: var(--text);
   cursor: pointer;
@@ -483,9 +491,9 @@ details[open]:not([data-want='closed']):not(.group):not(.seg) > summary::before,
 .chip-btn:active { transform: scale(0.97); }
 @media (hover: none) { .chip-btn { min-height: 44px; } }
 .chip-btn:hover { border-color: var(--soft); color: var(--ink); }
-.chip-btn[aria-pressed='true'], .chip-btn[aria-checked='true'] { background: var(--ink); border-color: var(--ink); color: var(--surface); }
+.chip-btn[aria-pressed='true'], .chip-btn[aria-checked='true'] { background: var(--brand); border-color: var(--brand); color: var(--surface); }
 /* In dark mode --ink is near white, so a selected button would outshine the figures; tone it down one step */
-[data-theme='dark'] .chip-btn[aria-pressed='true'], [data-theme='dark'] .chip-btn[aria-checked='true'] { background: #c9c9cf; border-color: #c9c9cf; color: #111214; }
+[data-theme='dark'] .chip-btn[aria-pressed='true'], [data-theme='dark'] .chip-btn[aria-checked='true'] { background: var(--brand); border-color: var(--brand); color: var(--bg); }
 .chip-btn:disabled { cursor: default; opacity: 0.6; transform: none; }
 
 input[type='range'] { -webkit-appearance: none; appearance: none; height: 36px; background: transparent; cursor: pointer; }

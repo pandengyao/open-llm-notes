@@ -1,0 +1,64 @@
+---
+title: 监督微调：因果移位与回答损失掩码
+question: 提示词不计入损失，模型为什么仍然能学会按指令作答？
+takeaway: 回答掩码选择哪些目标参与交叉熵，不切断回答对提示词的依赖；移位后首个回答由最后一个提示位置预测。
+---
+import TraceFigure from '../../../components/common/TraceFigure.astro';
+import PartLink from '../../../components/common/PartLink.astro';
+import ObjectiveFlow from '../../../components/common/ObjectiveFlow.astro';
+
+一条客服对话里，用户写了三段故障描述，助手只回答“请重启”。若把整段对话都当作预测目标，模型花在复述问题上的损失项可能比回答还多。监督微调（supervised fine-tuning，SFT）中，哪些位置该提供训练信号？
+
+## 要解决的问题
+
+自回归模型在位置 $t$ 输出下一个 token 的分布。给定参考回答，训练时可以一次输入完整序列，各位置通过<PartLink id="attention" label="因果掩码" />避免看到未来的答案。这种使用真实历史作为条件的训练方式叫教师强制（teacher forcing）。推理时，历史里则包含模型自己的输出。
+
+**注意力掩码决定能读什么，损失掩码决定考核什么。** 只训练回答时，用户描述仍是生成条件。若把它从注意力里一并屏蔽，两个问题就可能变成相同的输入。
+
+<ObjectiveFlow locale="zh" id="sft" caption="图 1　提示和回答共同参与前向；移位后的目标掩码只选择回答的损失项。" />
+
+## 工作原理
+
+设一个批次有 $B$ 条长为 $S$ 的补齐序列，词表大小为 $V$。<PartLink id="lm-head" label="输出层" />给出 $Z\in\mathbb R^{B\times S\times V}$，令 $p_{b,t}=\operatorname{softmax}(Z_{b,t,:})$。输入 token ID 为 $x_{b,t}$，目标位置的掩码 $m_{b,t}$ 在需要监督的回答处为 $1$，在提示或填充处为 $0$。按有效 token 求平均时，
+
+$$
+\begin{aligned}
+N&=\sum_{b=1}^B\sum_{t=1}^{S-1}m_{b,t+1},\\
+L&=-\frac1N\sum_{b=1}^B\sum_{t=1}^{S-1}m_{b,t+1}\log p_{b,t}(x_{b,t+1}).
+\end{aligned}
+$$
+
+这里要求 $N>0$。位置索引从 $1$ 开始，掩码随目标一起移位。对有效行的 logits 求导，得到模型概率减去目标的 one-hot 向量，再除以 $N$。该行的隐藏状态读取过提示，所以即使提示本身没有目标损失，梯度仍能沿注意力路径回传。
+
+<h3 id="worked-example">首个回答由哪个位置预测</h3>
+
+设 $P_1,P_2$ 是提示，$A_1,A_2$ 是回答，训练还要预测结束标记 EOS。图 2 中按目标写出的掩码原为 $(0,0,1,1,1)$，对齐预测位置后只剩 $(0,1,1,1)$。位置 $2$ 虽然是提示，却负责预测 $A_1$。
+
+<TraceFigure locale="zh" id="sft" caption="图 2　首个回答目标对齐最后一个提示位置。末列没有下一个 token，叉号不计入损失。" />
+
+三个有效目标的概率依次为 $1/2,1/4,1/8$，故 $L=(\ln2+\ln4+\ln8)/3=2\ln2$。若错误地按四个预测位置取平均，结果就被压低为 $1.5\ln2$。多样本训练同样要统计真实的有效目标数，不能直接拿补齐长度作分母。
+
+## 实现与取舍
+
+**教学简化版**：输入 `logits`、`ids` 和布尔数组 `supervised`，后两者形状均为 $[B,S]$。这里显式移位；若模型接口已处理标签移位，就不能再做一次。
+
+```python
+import torch.nn.functional as F
+
+def response_loss(logits, ids, supervised):
+    target = ids[:, 1:]
+    keep = supervised[:, 1:]
+    if not keep.any():
+        raise ValueError("No supervised tokens after shifting")
+    return F.cross_entropy(logits[:, :-1, :][keep].float(), target[keep])
+```
+
+- 多轮对话要决定监督所有助手轮次还是仅最后一轮；结束标记是否参与损失也要与推理模板一致。截断可能删掉整个回答，需在预处理时逐条检查。代码只拦截全批没有有效目标的情况。
+- 若一条回答长 $2$ 个 token，另一条长 $8$ 个，按 token 平均时两条样本的权重为 $1:4$；先各自平均再对样本平均，权重为 $1:1$。梯度累积时也要保持同一分母口径。
+- 训练损失下降不能区分学会指令与记住答案。可按问题来源去重并留出未见的改写和条件反转样本，检查回答是否随输入变化。
+
+**实现依据：** [**Hugging Face TRL 的 SFTTrainer 文档**](https://huggingface.co/docs/trl/sft_trainer) 区分整段序列、仅补全和仅助手消息的损失；图 1 采用其中的回答监督情形，并非所有 SFT 都必须屏蔽提示。
+
+## 思考题
+
+同一问题有两份回答，一份得到偏好，另一份被拒绝。只对前者做 SFT，能否区分“后者几乎一样好”和“后者明确错误”？不能。只要选中的示范不变，这一项交叉熵就不变。<PartLink id="dpo" /> 还利用落选回答，但普通二元偏好标签也不直接提供偏好强度。

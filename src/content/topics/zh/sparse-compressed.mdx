@@ -1,8 +1,9 @@
 ---
-title: 稀疏与压缩注意力：DSA、CSA 与 HCA
-question: DeepSeek-V3.2 的 DSA 每步只和 2048 个前文 token 做注意力。前文 128K 时，一层生成一步的计算降到不做选择时的约 8%，其中近八成花在索引器给每个前文 token 打分上，KV cache 反而大了 22%。V4 的 CSA 先每 4 个 token 压成 1 条再挑，HCA 每 128 个压成 1 条、全部都看。挑选和压缩各省在哪，各丢掉什么？
-takeaway: 减少远处前文开销的办法有两种。挑选只让少数条目参与注意力：DSA 在 MLA 上用一个便宜的索引器给前文每个 token 打分、挑 2048 个，128K 时一步的注意力计算降到不做选择时的约 8%；但下一个词可能挑别的，K、V 一个都不能丢，索引器还要多存一份 key。压缩把相邻的 token 合成一条：HCA 每 128 个合成一条、全部都看，计算和缓存都降到 V3 MLA 的 1% 以下，代价是远处只剩粗摘要；CSA 每 4 个合成一条再挑 1024 条，缓存约为 V3 MLA 的 28%，取回的内容细一些，但只看得到挑中的那部分。DeepSeek-V4 让 CSA 层和 HCA 层交替排列，每层另配 128 个 token 的滑动窗口原样看近处；为什么交替，技术报告没有给出实验。
+title: DSA、CSA 与 HCA：稀疏选择与分块压缩
+question: 先选 token、先压缩再选、压缩后全读，分别减少了哪些计算？为什么不能只数最终参与注意力的条目？
+takeaway: 选择决定读哪些条目，压缩决定每个条目代表多少位置；总成本还要计入索引、压缩和局部窗口。
 ---
+import TraceFigure from '../../../components/common/TraceFigure.astro';
 import DsaPick from '../../../components/widgets/DsaPick.svelte';
 import CsaCost from '../../../components/widgets/CsaCost.svelte';
 import CsaBlocks from '../../../components/widgets/CsaBlocks.svelte';
@@ -13,7 +14,7 @@ import PartEssence from '../../../components/common/PartEssence.astro';
 
 <PartLink id="mla" /> 把 DeepSeek-V3 的缓存压到了每层每个 token 576 个数，可生成每个词时，128 个头仍要和前文每一个 token 打分、取回。前文 128K 时，一层生成一步约 183 亿次乘加，而且随长度一直涨。
 
-DeepSeek 后两代各给出了一种办法。V3.2 在 MLA 上加了 DeepSeek 稀疏注意力（DeepSeek Sparse Attention，DSA）：每个查询词只挑 2048 个前文 token 做完整的注意力（DeepSeek-AI 2025，arXiv 2512.02556，§2.1）。V4 把注意力层换成两种压缩注意力：压缩稀疏注意力（Compressed Sparse Attention，CSA）每 4 个 token 合成一条再挑，高度压缩注意力（Heavily Compressed Attention，HCA）每 128 个 token 合成一条、全部都看（DeepSeek-AI 2026，DeepSeek-V4 技术报告，arXiv 2606.19348，§2.3）。这一页把三者放在一起：挑选省了什么，压缩又省了什么，各自丢掉的是什么。
+DeepSeek 后两代各给出了一种办法。V3.2 在 MLA 上加了 DeepSeek 稀疏注意力（DeepSeek Sparse Attention，DSA）：每个查询位置最多选择 2048 个可见 token 做完整注意力（DeepSeek-AI 2025，arXiv 2512.02556，§2.1）。V4 把注意力层换成两种压缩注意力：压缩稀疏注意力（Compressed Sparse Attention，CSA）每 4 个 token 合成一条再挑，高度压缩注意力（Heavily Compressed Attention，HCA）每 128 个 token 合成一条、全部都看（DeepSeek-AI 2026，DeepSeek-V4 技术报告，arXiv 2606.19348，§2.3）。选择减少读入的条目数，压缩则改变每条记录包含的信息。
 
 <Predict
   client:visible={{ rootMargin: "400px" }}
@@ -38,7 +39,7 @@ DeepSeek 后两代各给出了一种办法。V3.2 在 MLA 上加了 DeepSeek 稀
 
 **压缩是每攒满一块做一次。** 合成的条目以后所有查询词共用，缓存和要看的条目一起变少。代价是一条要代表好几个 token，合成时丢掉的细节，后面的查询词再也取不回来。
 
-V4 的两种层还都带一个滑动窗口（<PartLink id="swa" />）：查询词所在的那一块还没攒满、压不出条目，最近 128 个原始 token 和压缩条目放进同一次 softmax 里一起看，每个头另有一个可学习的 sink（<PartLink id="attention-sink" />，§2.3.3）。下面三节依次看只挑的 DSA、先压再挑的 CSA、只压的 HCA。
+V4 的两种层还都带一个滑动窗口（<PartLink id="swa" />）：查询词所在的那一块还没攒满、压不出条目，最近 128 个原始 token 和压缩条目放进同一次 Softmax 里一起看，每个头另有一个可学习的 sink（<PartLink id="attention-sink" />，§2.3.3）。下面三节依次看只挑的 DSA、先压再挑的 CSA、只压的 HCA。
 
 ## DSA：先打分，再选 top-k
 
@@ -64,7 +65,7 @@ DSA 挑的单位是单个 token，不是一块一块挑。它基于 MLA 的 MQA 
 
 索引器怎么学会挑对的？V3.2 是从 V3.1-Terminus 接着训的，论文 §2.1.1 分两段：先冻住主模型，只训索引器，让它的分数分布去拟合主注意力（各头注意力加起来）的分布，用 KL 散度，训 1000 步、约 21 亿 token；再打开挑选，所有参数一起训 15,000 步、约 9,437 亿 token，这一段 $k$ = 2048，索引器仍只对齐挑中的那些 token。索引器的输入和主模型断开，两者分别优化。
 
-为什么要另设一个索引器？用主注意力自己的分数来挑，就得先把 128 个头的分数全算出来，没东西可省了；索引器的意义正在于它比主注意力便宜一个数量级。只看最近一段（<PartLink id="swa" />）不用打分，缓存也能省，但远处的内容只能靠层层接力，不能按内容直接跳过去取；DSA 可以挑中 10 万个 token 以前的那一句。短上下文时不做选择反而更快，论文说短序列预填充时特意用一种带遮罩的 MHA 模式来模拟 DSA（§2.3）。
+为什么要另设一个索引器？用主注意力自己的分数来挑，就得先把 128 个头的分数全算出来，没东西可省了；索引器的意义正在于它比主注意力便宜一个数量级。只看最近一段（<PartLink id="swa" />）不用打分，缓存也能省，但远处的内容只能靠层层接力，不能按内容直接跳过去取；DSA 可以挑中 10 万个 token 以前的那一句。短上下文时不做选择反而更快，论文说短序列预填充时特意用一种带掩码的 MHA 模式来模拟 DSA（§2.3）。
 
 V3.2 论文报告：标准基准和 ChatbotArena 的 Elo 上，V3.2-Exp 和 V3.1-Terminus 相当；发布后第三方的长文评测里（AA-LCR、Fiction.liveBench），V3.2-Exp 还略高（§2.2）。这是论文引用的结果，没有逐项消融。
 
@@ -82,13 +83,13 @@ DSA 还有两项随前文增长的开销：每个 token 的 K、V 都得存，�
 
 CSA 相对 DSA 只多了一步：打分和注意力的对象，从原始 token 换成了压缩条目。报告分三步描述（§2.3.1）。
 
-**压缩。** 每个 token 的隐藏向量 $h_j$ 投影出一个 512 维的候选条目 $C_j$ 和同样维度的一组打分 $Z_j$。第 $i$ 块的 4 个 token，连同前一块的 4 个，按打分做 softmax，再逐通道加权求和，合成第 $i$ 条压缩条目：
+**压缩。** 每个 token 的隐藏向量 $h_j$ 投影出一个 512 维的候选条目 $C_j$ 和同样维度的一组打分 $Z_j$。第 $i$ 块的 4 个 token，连同前一块的 4 个，按打分做 Softmax，再逐通道加权求和，合成第 $i$ 条压缩条目：
 
 $$
 C^{\text{Comp}}_i = \sum_{j \in \text{第 } i-1,\, i \text{ 块的 8 个 token}} S_j \odot C_j,\qquad S = \mathrm{softmax}\big(Z_j + B_{\text{位置}}\big)
 $$
 
-$\odot$ 是逐元素相乘，softmax 在这 8 个 token 之间、每个通道各做一次，$B$ 是按块内位置学出来的偏置（式 11–12）。实际上前一块和本块用的是两套投影（$C^a$、$C^b$），图里没有区分。每条用到 8 个 token、每 4 个 token 前进一条，所以相邻两条重叠一半，总条数是 $n/4$。第 1 条没有前一块：官方推理代码（`Compressor.overlap_transform`）把缺的那 4 个位置的打分设成 $-\infty$，softmax 给它们的权重是 0，所以第 1 条只由自己那一块的 4 个 token 合成，下面的图也这样画。官方推理代码 `Compressor` 的注释说，重叠是为了让块的边界更平滑；报告没有给不重叠的对比实验。
+$\odot$ 是逐元素相乘，Softmax 在这 8 个 token 之间、每个通道各做一次，$B$ 是按块内位置学出来的偏置（式 11–12）。实际上前一块和本块用的是两套投影（$C^a$、$C^b$），图里没有区分。每条用到 8 个 token、每 4 个 token 前进一条，所以相邻两条重叠一半，总条数是 $n/4$。第 1 条没有前一块：官方推理代码（`Compressor.overlap_transform`）把缺的那 4 个位置的打分设成 $-\infty$，Softmax 给它们的权重是 0，所以第 1 条只由自己那一块的 4 个 token 合成，下面的图也这样画。官方推理代码 `Compressor` 的注释说，重叠是为了让块的边界更平滑；报告没有给不重叠的对比实验。
 
 **挑选。** 索引器的 key 也用同样的办法每 4 个 token 压成一条，每条 128 维。查询词的索引 query 有 64 个头，打分公式和 DSA 一样（式 16）：
 
@@ -98,7 +99,7 @@ $$
 
 只取分数最高的 $k$ 条（式 17）。索引 query 和主注意力的 query 共用同一个低秩压缩向量 $c^Q_t$（式 13、18）。
 
-**注意力。** 挑中的压缩条目同时当 K 和 V，128 个 query 头共用，相当于 <PartLink id="mqa" />（式 19）；窗口和 sink 在同一次 softmax 里。
+**注意力。** 挑中的压缩条目同时当 K 和 V，128 个 query 头共用，相当于 <PartLink id="mqa" />（式 19）；窗口和 sink 在同一次 Softmax 里。
 
 拖动下面的位置，看一个查询词每前进一步，压缩条目何时出现、挑中了哪几条、窗口覆盖了哪些 token。
 
@@ -135,15 +136,23 @@ CSA 压完，1M 上下文还剩 26 万条，全看太贵，只好再挑；挑的
 
 HCA 和 CSA 共用同一套注意力：512 维的条目同时当 K 和 V，128 个 query 头共用，窗口、sink、RoPE 和归一化的做法都一样（§2.3.2、§2.3.3）。不同的只有两处。
 
-**压缩不重叠。** 每个 token 投影出候选条目 $C_j$ 和打分 $Z_j$，同一块 128 个 token 按打分做 softmax（每个通道各做一次），再逐通道加权求和（式 22–23）：
+**压缩不重叠。** 每个 token 投影出候选条目 $C_j$ 和打分 $Z_j$，同一块 128 个 token 按打分做 Softmax（每个通道各做一次），再逐通道加权求和（式 22–23）：
 
 $$
 C^{\text{Comp}}_i = \sum_{j=128 i}^{128 i + 127} S_j \odot C_j,\qquad S = \mathrm{softmax}\big(Z + B\big)
 $$
 
-$B$ 是按块内位置学的偏置。CSA 每条还要掺进前一块的 4 个 token，HCA 不掺，只用自己这一块。官方推理代码里，压缩器只在压缩比为 4 时打开重叠（`Compressor` 的 `overlap = compress_ratio == 4`）。
+$B$ 是按块内位置学习的偏置。CSA 的摘要还使用前一块的 4 个 token，HCA 只使用当前块。官方推理代码的 `Compressor` 仅在 `compress_ratio == 4` 时启用 `overlap`。
 
 **不挑。** HCA 层没有索引器，查询词直接和全部已压好的条目算注意力（式 26）。推理代码里，只有压缩比为 4 的层才建 `Indexer`；HCA 层的可见条目按位置直接算出来（`get_compress_topk_idxs`），就是“从第 0 条到最后一条压好的”。
+
+<h3 id="worked-example">先选位置与先压缩的差异</h3>
+
+为隔离操作顺序，先做一个**教学简化版**：六个远端位置的分数依次为 $(9,1,7,6,2,4)$，每两项一块，只选一项。直接选最高分会读位置 $1$。若先在块内取均值，三块得分变成 $(5,6.5,3)$，入选的是位置 $3,4$ 所在的 B 块。
+
+<TraceFigure locale="zh" id="sparse-compressed" caption="图 1　原始位置最高分在 A，按块平均后最高分在 B。末行并列标出两条路径各自的来源。" />
+
+图 1 中若位置值为 $(2,8,6,4,1,3)$，前一路读出 $2$，后一路读出 $(6+4)/2=5$。若三个摘要都读，再按 $1:2:1$ 聚合，则为 $(5+10+2)/4=4.25$。这不是三个生产内核的复现：真实 CSA 用学习得到的压缩权重和独立索引，HCA 的块更大，二者还有局部窗口。反例只说明压缩与选择一般不可交换。
 
 ## 三种做法的代价对比
 

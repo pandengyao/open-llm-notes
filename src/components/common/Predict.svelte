@@ -6,12 +6,12 @@
   import { reveal, appear } from '../../lib/motion';
   const s = t('zh');
 
-  interface Props { prompt: string; options: string[]; answer: number; explain: string }
-  let { prompt, options, answer, explain }: Props = $props();
+  interface Props { prompt: string; options: string[]; answer: number; explain: string; anchor?: string }
+  let { prompt, options, answer, explain, anchor }: Props = $props();
   let picked: number | null = $state(null);
   let revealed = $derived(picked !== null);
-  // Stable id: server and browser must render the same value (no random numbers)
-  const id = 'p' + Array.from(prompt).reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7).toString(36);
+  // Edited questions can retain the original fragment even if their wording changes.
+  const id = $derived(anchor ?? 'p-p' + Array.from(prompt).reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7).toString(36));
   let box: HTMLElement | undefined = $state();
   let explanation: HTMLDivElement | undefined = $state();
   async function choose(index: number) {
@@ -23,10 +23,10 @@
   function again() { const was = picked; picked = null; queueMicrotask(() => box?.querySelectorAll<HTMLButtonElement>('.options button')[was ?? 0]?.focus()); }
 </script>
 
-<section class="predict" aria-labelledby="p-{id}" bind:this={box}>
+<section class="predict" aria-labelledby={id} bind:this={box}>
   <p class="mark">{s.predictPrompt}</p>
-  <p class="prompt" id="p-{id}">{prompt}</p>
-  <div class="options" style="--n: {options.length === 4 ? 2 : options.length}" role="radiogroup" aria-labelledby="p-{id}" data-radio-commit="explicit">
+  <p class="prompt" {id}>{prompt}</p>
+  <div class="options" style="--n: {options.length === 4 ? 2 : options.length}" role="radiogroup" aria-labelledby={id} data-radio-commit="explicit">
     {#each options as opt, i}
       <button
         type="button"

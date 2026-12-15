@@ -227,13 +227,13 @@
   let legend = $derived([...kinds].sort(byKind).map((k) => [k, layers.filter((l) => l === k).length] as const));
 
   // How the Qwen3 tokenizer actually splits “我昨天买了一本”: 5 tokens, with “了一” as a single token
-  const tokens = ['我', '昨天', '买', '了一', '本'];
+  const tokens = s.exampleTokens;
   const probs = [
     // “本书” is a single token in Qwen3, so what follows a standalone “本” is a word like “小说” or “杂志” (novel, magazine)
-    { w: '小说', p: 0.38 },
-    { w: '杂志', p: 0.21 },
-    { w: '漫画', p: 0.12 },
-    { w: '笔记本', p: 0.08 },
+    { w: s.exampleCandidates[0], p: 0.38 },
+    { w: s.exampleCandidates[1], p: 0.21 },
+    { w: s.exampleCandidates[2], p: 0.12 },
+    { w: s.exampleCandidates[3], p: 0.08 },
     { w: s.other, p: 0.21 },
   ];
   // Vector shading: fixed pseudo-random values
@@ -243,7 +243,7 @@
 
 <figure class="diagram" aria-labelledby="site-title">
   <figcaption class="head">
-    <h1 id="site-title">{s.title}</h1>
+    <h2 id="site-title">{s.title}</h2>
     <p class="lede lede-pointer">{s.lede}</p>
     <p class="lede lede-touch">{s.ledeTouch}</p>
   </figcaption>
@@ -581,14 +581,11 @@
 </figure>
 
 <style>
-  /* First version: a single white card; the title and lead are the site's opening, and the diagram sits directly in the card rather than being split into stacked bands */
-  .diagram { display: flex; flex-direction: column; margin: 0; padding: 1.75rem clamp(1.25rem, 2.2vw, 2rem) 1.75rem; border-radius: var(--r-lg); background: var(--surface); box-shadow: 0 0 0 1px var(--line), var(--shadow-sm); }
-  .head { margin: 0 0 0.5rem; }
-  .head h1 { font-size: 2rem; line-height: 1.3; letter-spacing: 0; margin: 0 0 0.7rem; font-weight: 650; color: var(--ink); }
-  .lede { margin: 0; font-family: var(--font-serif); font-size: 1.05rem; line-height: 1.9; color: var(--text); text-wrap: pretty; }
-  /* The picker is a toolbar row inside this card, not another rounded gray card: only a top rule and whitespace set it apart.
-     The first version had a light-gray background here; with a diagram already in the card, another card would mean cards inside cards */
-  .models { position: relative; z-index: 2; margin: 0.75rem 0 0.35rem; padding: 0.9rem 0 0; border-top: 1px solid var(--line); }
+  .diagram { margin: 0; display: flex; flex-direction: column; padding: 1.6rem 0 0; border-top: 1px solid var(--ink); }
+  .head { display: flex; flex-wrap: wrap; align-items: baseline; gap: .5rem 1.5rem; }
+  .head h2 { font-family: var(--font-serif); font-size: 1.45rem; margin: 0; letter-spacing: 0; }
+  .lede { margin: 0; max-width: 72ch; font-size: var(--t-ui); color: var(--soft); text-wrap: pretty; }
+  .models { position: relative; z-index: 2; margin: 1.25rem 0 0; padding: .8rem 0; border-block: 1px solid var(--line); }
   .pan-nav { display: none; }
   .canvas { margin: 0 -1rem; }
   .canvas:focus-visible { outline-offset: -3px; }
@@ -676,7 +673,7 @@
   @keyframes fresh-mark { 0%, 60% { stroke: var(--fig-fill); stroke-width: 7px; } 100% { stroke: transparent; stroke-width: 7px; } }
 
   /* The hint text is centered with a fixed three-line height, so it keeps its height as different blocks are hovered and the picker below doesn't jump */
-  .hint { order: 1; display: grid; grid-template-columns: auto auto; justify-content: center; align-content: start; column-gap: 0.6rem; row-gap: 0.2rem; height: calc(1.6em * 3 + 0.2rem); overflow: hidden; margin: 0.25rem auto 0; max-width: 62rem; font-size: 0.94rem; line-height: 1.6; text-align: center; }
+  .hint { order: 1; display: grid; grid-template-columns: auto auto; justify-content: center; align-content: start; column-gap: 0.6rem; row-gap: 0.2rem; min-height: 3.2em; margin: 0.25rem auto 0; max-width: 62rem; font-size: 0.94rem; line-height: 1.6; text-align: center; }
   .hint-name { grid-row: 1; grid-column: 1; color: var(--ink); font-weight: 650; }
   .hint-tag { grid-row: 1; grid-column: 2; align-self: center; font-size: 0.74rem; padding: 0.1rem 0.55rem; border-radius: 999px; background: var(--wash); color: var(--soft); }
   .hint-q { grid-row: 2; grid-column: 1 / -1; color: var(--soft); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
@@ -730,9 +727,9 @@
 
   /* Phones: the vertical flow replaces the scrolling SVG; the state caption returns to its DOM place, between picker and flow */
   @media (max-width: 40rem) {
-    .diagram { padding: 1.25rem 1rem 1.1rem; border-radius: var(--r-md); }
-    .head h1 { font-size: 1.6rem; line-height: 1.35; margin-bottom: 0.55rem; word-break: keep-all; overflow-wrap: anywhere; }
-    .lede { font-size: 0.98rem; line-height: 1.85; }
+    .diagram { padding: 1.25rem 0 0; }
+    .head h2 { font-size: 1.3rem; line-height: 1.4; word-break: keep-all; overflow-wrap: anywhere; }
+    .lede { font-size: .92rem; line-height: 1.75; }
     .lede-pointer { display: none; }
     .lede-touch { display: block; }
     .canvas-wrap, .pan-nav { display: none; }

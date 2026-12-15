@@ -1,0 +1,49 @@
+---
+title: 知识蒸馏：温度软化与分布匹配
+question: 教师和学生的首选 token 相同，学生还需要学习哪些信息？
+takeaway: 分布蒸馏把非首选 token 之间的概率差也传给学生；温度改变目标分布和梯度尺度，不能只看首选是否一致。
+---
+import TraceFigure from '../../../components/common/TraceFigure.astro';
+import PartLink from '../../../components/common/PartLink.astro';
+import ObjectiveFlow from '../../../components/common/ObjectiveFlow.astro';
+
+“首都是”之后，教师和学生都把同一个 token 排在首位，却对另外两个候选给出相反的排序。若训练只记录首选答案，这个差异不会出现在标签里。知识蒸馏（knowledge distillation）可以把整行概率作为监督信号。
+
+## 训练目标
+
+固定前缀，同一词表有 $V$ 个 token。教师和学生的未归一化分数分别为 $z^{(T)},z^{(S)}\in\mathbb R^V$。用同一温度 $\tau>0$ 计算
+
+$$
+p_\tau=\operatorname{softmax}(z^{(T)}/\tau),\qquad
+q_\tau=\operatorname{softmax}(z^{(S)}/\tau).
+$$
+
+<ObjectiveFlow locale="zh" id="distillation" caption="图 1　两个模型对同一前缀给出分布。教师分布停止梯度，只有学生沿分布误差更新。" />
+
+冻结教师后，最小化前向 KL 散度 $D_{\rm KL}(p_\tau\Vert q_\tau)$ 和最小化软目标交叉熵 $-\sum_i p_{\tau,i}\log q_{\tau,i}$ 对学生等价，两者只相差教师分布的熵。对学生第 $j$ 个分数求导，利用 $\sum_i p_{\tau,i}=1$ 得到
+
+$$
+\frac{\partial D_{\rm KL}}{\partial z_j^{(S)}}=\frac{q_{\tau,j}-p_{\tau,j}}{\tau}.
+$$
+
+升高温度会压缩分数差，两个分布都趋向均匀。在固定有限 logits、高温近似下，概率差本身也按 $1/\tau$ 缩小，所以常在软目标前乘 $\tau^2$，使它与硬标签损失混合时梯度量级较稳定。这是尺度补偿，不是说任意温度的梯度完全相同。
+
+<h3 id="worked-example">首选相同，尾部排序相反</h3>
+
+教师与学生在常温下的指数权重分别为 $(16,4,1)$、$(16,1,4)$。温度升到 $2$，相当于把每个指数权重开平方，再归一化；图 2 的两行分布因此是 $(4,2,1)/7$ 和 $(4,1,2)/7$。
+
+<TraceFigure locale="zh" id="distillation" caption="图 2　温度为 2 时的概率与学生减教师的差值。首选 A 不变，B 与 C 的梯度符号相反。" />
+
+A 对 KL 的贡献为零，另外两项合起来是 $(2\ln2+\ln(1/2))/7=\ln2/7$。未乘温度补偿的梯度为 $(0,-1/14,1/14)$，梯度下降会提高 B、降低 C。若只用 A 作硬标签，B 和 C 的 logits 梯度反而都为正。真实词表上每个有效位置都要做同样的比较，不能只对教师首选项计算。
+
+## 实现与取舍
+
+批大小 $B$、序列长度 $S$ 时，完整教师分数形状为 $[B,S,V]$。在线算教师需要额外前向；离线存整张分数表则占用存储和传输带宽。只存前几名并重新归一化，会丢失尾部质量，优化的已不是原来的全词表 KL。
+
+逐 token 匹配要求两个分布的事件一一对应：相同的前缀语义、相同的 token 边界，以及对齐的词表索引。若分词器不同，一个 ID 可能表示完全不同的字节串。此时可以由教师生成文本，再用学生自己的分词器做<PartLink id="sft" label="监督微调" />，但这样的序列级监督不会直接传递每个位置的候选概率。
+
+**来源：Hinton、Vinyals 与 Dean，2015，arXiv 1503.02531，§2。** 原文讨论分类蒸馏及温度补偿；这里把类别换成固定前缀下的 token，未把其图像或语音实验结果推广到语言模型。
+
+## 思考题
+
+若教师只保留排名第一的 token，图 2 中哪两项梯度无法再从教师标签恢复？保留 A 无法恢复 B、C 的相对概率，因此也无法恢复一个应提高、另一个应降低的梯度信号。若教师本身在某类前缀上有系统性错误，精确匹配也会复现这些错误。

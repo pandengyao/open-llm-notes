@@ -38,10 +38,10 @@
       .slice(0, 10)
       .map((r) => r.it);
   });
-  // With no input, two section headings: “已写好完整讲解” (full write-ups) and “热门模型” (popular models)
+  // With no input, two section headings: “文章” (full write-ups) and “热门模型” (popular models)
   const headOf = (i: number) => {
     if (query.trim() || filter !== '全部') return '';
-    if (i === 0) return '已写好完整讲解';
+    if (i === 0) return '文章';
     if (results[i].kind === '模型' && results[i - 1]?.kind !== '模型') return '热门模型';
     return '';
   };
@@ -111,8 +111,7 @@
   }
   // New query: a new result set, so the highlight lands directly on the first row instead of sliding from the old position
   $effect(() => { query; filter; glide = false; active = 0; list?.scrollTo({ top: 0, behavior: 'instant' }); });
-  // The top bar has backdrop-filter, which makes position: fixed descendants position relative to the top bar, so the backdrop would cover only the top bar.
-  // Hence the dialog is mounted under body
+  // Keep the dialog independent of the sticky header and its stacking context.
   function portal(node: HTMLElement) { document.body.appendChild(node); return { destroy() { node.remove(); } }; }
   const rid = (i: number) => `search-opt-${i}`;
 </script>
@@ -121,7 +120,7 @@
 
 <button type="button" class="trigger" onclick={show} aria-label="搜索组件、模型、实验和路径" aria-haspopup="dialog">
   <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
-  <span>搜索知识与实验……</span>
+  <span>搜索文章、实验与模型</span>
   <kbd><span class="mac-key">⌘</span><span class="ctrl-key">Ctrl </span>K</kbd>
 </button>
 
@@ -177,12 +176,12 @@
   .dialog-pos { position: fixed; z-index: 41; top: 12vh; left: 50%; transform: translateX(-50%); width: min(42rem, 92vw); }
   .dialog {
     border-radius: var(--r-lg); background: var(--surface);
-    border: 1px solid var(--line); box-shadow: 0 24px 60px rgba(0, 0, 0, 0.22); overflow: hidden;
+    border: 1px solid var(--line); box-shadow: var(--shadow); overflow: hidden;
   }
   .field { display: flex; align-items: center; gap: 0.7rem; padding: 0 1rem; height: 3.25rem; border-bottom: 1px solid var(--line); color: var(--soft); }
   .field input { flex: 1; min-width: 0; border: none; outline: none; background: transparent; font: inherit; font-size: 1rem; color: var(--ink); }
   .results { position: relative; list-style: none; margin: 0; padding: 0.4rem; max-height: min(62dvh, calc(100dvh - 12rem)); overflow-y: auto; }
-  .results a { position: relative; z-index: 1; display: grid; grid-template-columns: 2.5rem 1fr; column-gap: 0.75rem; padding: 0.6rem 0.75rem; border-radius: var(--r-sm); }
+  .results a { position: relative; z-index: 1; display: grid; grid-template-columns: 2.5rem minmax(0, 1fr); column-gap: 0.75rem; padding: 0.6rem 0.75rem; border-radius: var(--r-sm); }
   .results a:focus-visible { outline-offset: -2px; }
   /* Highlight plate: a background beneath all the results that moves whenever the selected item changes */
   .hl { position: absolute; z-index: 0; top: 0; left: 0.4rem; right: 0.4rem; border-radius: var(--r-sm); background: var(--brand-wash); opacity: 0; pointer-events: none; }
@@ -190,7 +189,7 @@
   .hl { transition: transform var(--dur-1) var(--ease-move), height var(--dur-1) var(--ease-move); }
   .hl.jump { transition: none; }
   .kind { grid-row: 1 / 3; align-self: center; font-size: 0.72rem; color: var(--soft); }
-  .tt { color: var(--ink); font-weight: 600; font-size: 0.92rem; }
+  .tt { overflow-wrap: anywhere; color: var(--ink); font-weight: 600; font-size: 0.92rem; }
   .sub { font-weight: 400; color: var(--soft); margin-left: 0.5rem; font-size: 0.82rem; }
   .q { font-size: 0.82rem; color: var(--soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .head { padding: 0.55rem 0.75rem 0.25rem; font-size: 0.72rem; font-weight: 600; color: var(--soft); }

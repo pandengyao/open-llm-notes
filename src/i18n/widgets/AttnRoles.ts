@@ -6,9 +6,9 @@ const zh = {
   words: ['书店', '昨天', '买', '小说'], // the first is the word the sliders control
   kSlider: ['转“书店”的 ', { i: 'k' }, '（它怎么被找到）'] as Rich,
   vSlider: ['改“书店”的 ', { i: 'v' }, '（被选中时交出什么）'] as Rich,
-  aria: (deg: string) => `当前词的 q 指向右方，四个词的 k 各指向一个方向，“书店”的 k 指向 ${deg}`,
+  aria: (deg: string) => `当前词的 q 指向右方。“书店”的 k 与 q 的有向夹角为 ${deg}，外圈标注随它一起旋转。`,
   tableLabel: '每个词的权重和 v',
-  weightHead: '权重（q·k 打分后 softmax）',
+  weightHead: 'Softmax 权重',
   output: ['输出 ', { i: 'o' }] as Rich,
   outputSum: ['= Σ 权重 × ', { i: 'v' }] as Rich,
   stats: {

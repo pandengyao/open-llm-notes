@@ -1,9 +1,10 @@
 ---
 // Links from article text to another component page (or its section in a merged article, see articles.ts). The site is deployed under a subpath, so links are always built from BASE_URL; never hand-write paths in MDX.
+import { titleForPart } from '../../lib/titles';
 import { partById } from '../../data/parts';
 import { pathOf } from '../../data/articles';
 interface Props { id: string; label?: string }
 const { id, label } = Astro.props;
 const base = import.meta.env.BASE_URL;
 ---
-<a href={base + pathOf(id)}>{label ?? partById[id]?.name ?? id}</a>
+<a href={base + pathOf(id)} title={await titleForPart(id)}>{label ?? partById[id]?.name ?? id}</a>

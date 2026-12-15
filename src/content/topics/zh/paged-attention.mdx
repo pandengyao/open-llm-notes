@@ -1,8 +1,9 @@
 ---
-title: PagedAttention：KV cache 的分页管理
-question: vLLM 论文测得，以前的推理系统只有 20%–38% 的 KV cache 显存真正存了 token。其余的浪费在哪？
-takeaway: 一条请求最后会生成多长，开始时不知道。以前的推理系统按最长可能的长度给每条请求预留一整块连续显存，没写到的位置空着，别的请求也用不了；不同请求预留的大小不同，块与块之间还会留下碎片。vLLM 论文的测量里，这样只有 20.4%–38.2% 的 KV cache 显存真正存了 token。PagedAttention 借用操作系统的分页：把 KV cache 切成固定大小的块，用一张块表记录逻辑块在显存里的位置，用到多少分多少，每条请求最多浪费最后一块里没装满的几格；同样的块还能被多条序列共用。代价是注意力内核要按块表去取不连续的 K、V，论文测得这一步的内核慢 20%–26%，但能同时服务的请求多了，整体吞吐高 2–4 倍。
+title: PagedAttention：逻辑块映射与显存碎片
+question: KV cache 不连续存放时，注意力如何定位某个 token？分页之后还剩哪些浪费？
+takeaway: 块表把逻辑块映射到不连续的物理块，按需分配消除整段预留，最后一块仍可能存在内部碎片。
 ---
+import TraceFigure from '../../../components/common/TraceFigure.astro';
 import Experiment from '../../../components/common/Experiment.astro';
 import PagedAlloc from '../../../components/widgets/PagedAlloc.svelte';
 import PagedTable from '../../../components/widgets/PagedTable.svelte';
@@ -11,7 +12,7 @@ import PartLink from '../../../components/common/PartLink.astro';
 
 <PartLink id="kv-cache" label="KV cache 那一页" />讲过：生成时每个 token 在每一层都要留下一份 $k$、$v$，缓存随长度线性增长。vLLM 论文 §3 举的例子是 OPT-13B：每个 token 要存 2 × 5120 × 40 层 × 2 字节 = 819,200 字节，即 800 KiB；一条 2048 个 token 的请求约 1.56 GiB。论文把这两个数写作 800 KB 和 1.6 GB。
 
-一张卡能同时服务多少条请求，主要看 KV cache 放得下多少条。这一页讲的是另一个问题：同样大的显存，能不能少浪费一点。
+即使两套系统留给 KV cache 的显存一样大，可同时接纳的请求数也可能不同。差别在于，分配出去的空间有多少真正保存了 token 的键值。
 
 <Predict
   client:visible={{ rootMargin: "400px" }}
@@ -55,7 +56,17 @@ PagedAttention 的做法来自操作系统的虚拟内存：程序看到的是�
 
 注意力本身要跟着改。标准的注意力内核假设一条序列的 K、V 在显存里是连续的一整块；现在它们散在不同的物理块里，内核要先查块表，再一块一块去取。论文 §4.1 的式 4 把注意力写成按块求和的形式，每次处理一个块的 K、V。这就是名字里“Attention”的由来：它不改注意力的数学，改的是去哪里取 K、V。
 
+<h3 id="worked-example">跨块寻址与尾块空位</h3>
+
+每块放 $B=4$ 个位置，一条长度为 $10$ 的序列使用块表 $P=[5,1,7]$。对从 $0$ 开始的位置索引 $i$，先算逻辑块 $b=\lfloor i/B\rfloor$ 和偏移 $r=i\bmod B$，再查 $P_b$。
+
+<TraceFigure locale="zh" id="paged-attention" caption="图 1　格内为逻辑位置索引。沿块表顺序读取，物理块号不必递增；最后两个槽位空闲。" />
+
+图 1 中 $i=7$ 落在物理块 $1$ 的偏移 $3$，$i=8$ 则跳到物理块 $7$ 的偏移 $0$。共分配 $3\times4=12$ 个槽位，空置比例为 $2/12$。追加两个 token 不必申请新块，第三个才需要。这里忽略共享和写时复制，真实地址还要结合层、头、元素类型与张量步长。
+
 ## 设计取舍
+
+<p class="table-caption"><span class="cap-num">表 1</span>KV cache 分配方案与空间浪费</p>
 
 | 做法 | 问题 |
 |---|---|
@@ -96,7 +107,7 @@ PagedAttention 的做法来自操作系统的虚拟内存：程序看到的是�
 />
 
 <details class="aside">
-<summary>这一页的数字出自哪里</summary>
+<summary>数据与来源</summary>
 
 都出自 Kwon 等，2023，“Efficient Memory Management for Large Language Model Serving with PagedAttention”，arXiv 2309.06180（SOSP 2023）：20.4%–38.2% 和 96.3% 见图 2 和 §1；OPT-13B 每 token 800 KB 见 §3；三种浪费见 §3.1 和图 3；块表的例子见 §4.3 和图 6；内核慢 20%–26% 见 §7.1；块大小见 §7.2；共用省下的比例见 §6.3；吞吐 2–4 倍见摘要。分配图里的请求长度是示意，计算见 <code>scripts/paged-attention/waste.py</code>。
 

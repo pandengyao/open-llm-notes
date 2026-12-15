@@ -1,8 +1,9 @@
 ---
-title: 线性注意力：Mamba-2、Gated DeltaNet 与 KDA
-question: Qwen3.8-27B 的 64 层里有 48 层不存任何 token 的 K、V，每个头只维护一个 128 × 128 的矩阵：上下文从 1 千到 26 万个 token，这 48 层的状态始终是 144 MiB。固定大小的状态怎样决定写什么、改什么、忘什么？Mamba-2、Gated DeltaNet 和 KDA 各自的回答是什么？
-takeaway: 去掉 softmax 的注意力可以改写成一个固定大小的矩阵 S：每来一个词加上 v kᵀ，读的时候用 q 乘 S。直接累加有两个问题：只加不减，前文一长所有记录叠在一起；不正交的 key 互相干扰，同一个 key 写两次读出来是两次之和。三种做法在同一个更新式上逐步扩展。Mamba-2 出自状态空间模型，每一步给整个状态乘一个随当前词变的衰减，让状态能忘；Gated DeltaNet 再加上 delta 规则，写入前先用当前 key 读出状态的预测，只写入预测误差，同一个 key 再写就是改写；KDA 把门从每个头一个数换成每个 key 维度一个数，一个头里就有几种快慢不同的衰减，Kimi Linear 因此去掉了全注意力层的位置编码。三者都能逐词递推，训练时按块用矩阵乘法并行。代价也一样：一个 d 维的头最多精确存约 d 对彼此独立的键值，所以用它们的模型仍留约五分之一到四分之一按 token 存 K、V 的注意力层。
+title: 线性注意力与状态空间：衰减、写入和纠错
+question: Mamba-2、Gated DeltaNet 与 KDA 都维护定长状态；重复写入相关的键时，旧信息怎样保留或被改写？
+takeaway: 定长状态把历史读写成本与序列长度解耦，却不能独立保存任意多组键值；衰减和纠错决定冲突时保留什么。
 ---
+import TraceFigure from '../../../components/common/TraceFigure.astro';
 import MambaScan from '../../../components/widgets/MambaScan.svelte';
 import DeltaWrite from '../../../components/widgets/DeltaWrite.svelte';
 import DeltaCapacity from '../../../components/widgets/DeltaCapacity.svelte';
@@ -13,11 +14,11 @@ import PartEssence from '../../../components/common/PartEssence.astro';
 
 标准<PartLink id="attention" label="注意力" />每生成一个词，都要把前文每个 token 的 $k$、$v$ 读一遍，<PartLink id="kv-cache" /> 随长度一直涨。Qwen3.8-27B 的 64 层里只有 16 层这样做，到 262,144 个 token 时这 16 层的 KV cache 是 16 GiB；另外 48 层是 Gated DeltaNet，每个头只维护一个 128 × 128 的矩阵，48 层合计 144 MiB，上下文多长都不变。
 
-本站收录的模型里，这类层有三种：Qwen3.8 和 Qwen4 用 Gated DeltaNet，Kimi K3.1 Pro 和 GLM-5.3-Flash 用 KDA，Nemotron 3 Ultra 用 Mamba-2。它们来自两条路线：Mamba-2 出自状态空间模型（state space model，SSM），Gated DeltaNet 和 KDA 出自线性注意力，最后落在同一个更新式上。这一页先从注意力推出固定大小的状态，再按 Mamba-2、Gated DeltaNet、KDA 的顺序看每一步加了什么、解决了什么。
+本站收录的模型里，这类层有三种：Qwen3.8 和 Qwen4 用 Gated DeltaNet，Kimi K3.1 Pro 和 GLM-5.3-Flash 用 KDA，Nemotron 3 Ultra 用 Mamba-2。它们来自两条路线：Mamba-2 出自状态空间模型（state space model，SSM），Gated DeltaNet 和 KDA 出自线性注意力，都用有限状态传递历史，但衰减的粒度、写入是否扣除旧预测并不相同。
 
 ## 从注意力到固定大小的状态
 
-先去掉 softmax。注意力的输出是 $o_t = \sum_{i \le t} v_i\,(k_i^\top q_t)$，结合律让它可以改写成
+先去掉 Softmax。注意力的输出是 $o_t = \sum_{i \le t} v_i\,(k_i^\top q_t)$，结合律让它可以改写成
 
 $$
 S_t = S_{t-1} + v_t k_t^\top,\qquad o_t = S_t\, q_t
@@ -108,11 +109,11 @@ $$
 y_i = \sum_{j \le i} \underbrace{a_i a_{i-1}\cdots a_{j+1}}_{L_{ij}}\,(C_i^\top B_j)\; x_j,\qquad Y = (L \circ C B^\top)\, X
 $$
 
-右边这个形式就是去掉 softmax 的注意力：$C B^\top$ 是 query 和 key 的打分矩阵，$L$ 是一个下三角的衰减遮罩，隔得越远、中间衰减越多，权重越小。Mamba-2 论文把这种对应叫状态空间对偶（structured state space duality，SSD）：同一个矩阵，按行逐步递推是 SSM，时间和序列长度成线性；整块乘出来是注意力，时间是平方的，但全是矩阵乘法（§5）。Mamba-2 一节交互图里画的是 $M_{ij} = (1-a_j)\,L_{ij}$：那个例子里 $C_i = 1$，离散化后的 $B_j$ 是写入比例 $1-a_j$，所以对角线上是 $1-a_i$，不是 1。
+右边这个形式就是去掉 Softmax 的注意力：$C B^\top$ 是 query 和 key 的打分矩阵，$L$ 是一个下三角的衰减掩码，隔得越远、中间衰减越多，权重越小。Mamba-2 论文把这种对应叫状态空间对偶（structured state space duality，SSD）：同一个矩阵，按行逐步递推是 SSM，时间和序列长度成线性；整块乘出来是注意力，时间是平方的，但全是矩阵乘法（§5）。Mamba-2 一节交互图里画的是 $M_{ij} = (1-a_j)\,L_{ij}$：那个例子里 $C_i = 1$，离散化后的 $B_j$ 是写入比例 $1-a_j$，所以对角线上是 $1-a_i$，不是 1。
 
 两种算法各有长处：逐步递推的计算量随长度线性增长，生成时每一步只要更新状态；整块乘法能用上 GPU 的张量核心。Mamba-2 的 SSD 算法把两者合起来：序列切成块，块内用矩阵乘法按注意力的方式算，块与块之间按递推只传状态（§6）。论文测得它比 Mamba 的融合扫描快 2 到 8 倍，从 2K 长度起比 FlashAttention-2 快，16K 时快 6 倍（§1、§9.3，图 10）。
 
-为什么要把 $A$ 从对角简化成一个数？只有所有维度共用一个衰减，$L$ 才对整个头是同一个矩阵，打分 $C B^\top$ 才能像注意力一样一次乘出来。论文承认这会略微降低表达能力，换来训练效率（§2.4）。Gated DeltaNet 和 KDA 多了 delta 那一项，输出不再能写成 $L \circ C B^\top$ 这样一个遮罩乘打分矩阵，但同样分块：块内把一串 $I - \beta_t k_t k_t^\top$ 的乘积写成 WY 表示，用矩阵乘法一次算完，块与块之间传状态（Gated DeltaNet 论文 §3.3）。1.3B 模型在单张 H100 上，Gated DeltaNet 的训练吞吐和 DeltaNet 基本一样，比 Mamba2 略慢（图 3）。KDA 走的是和 Mamba-2 相反的方向：每个 key 维度一个衰减，再用专门的分块算法把速度找回来。
+为什么要把 $A$ 从对角简化成一个数？只有所有维度共用一个衰减，$L$ 才对整个头是同一个矩阵，打分 $C B^\top$ 才能像注意力一样一次乘出来。论文承认这会略微降低表达能力，换来训练效率（§2.4）。Gated DeltaNet 和 KDA 多了 delta 那一项，输出不再能写成 $L \circ C B^\top$ 这样一个掩码乘打分矩阵，但同样分块：块内把一串 $I - \beta_t k_t k_t^\top$ 的乘积写成 WY 表示，用矩阵乘法一次算完，块与块之间传状态（Gated DeltaNet 论文 §3.3）。1.3B 模型在单张 H100 上，Gated DeltaNet 的训练吞吐和 DeltaNet 基本一样，比 Mamba2 略慢（图 3）。KDA 走的是和 Mamba-2 相反的方向：每个 key 维度一个衰减，再用专门的分块算法把速度找回来。
 
 ## Gated DeltaNet：只写入预测误差
 
@@ -156,6 +157,18 @@ $$
 
 论文的消融（附录表 S.1，400M 参数，15B token）里，平均困惑度 27.35 的基线换成 L1 归一化变成 30.18 以上，去掉短卷积是 28.95，去掉输出门是 29.12；每头 128 维是效果和计算的折中。L2 归一化为什么必不可少，可以从特征值看：$\lVert k\rVert = 1$、$\beta \in (0,1)$ 时，$I - \beta k k^\top$ 在 $k$ 方向上把状态缩成 $1-\beta$ 倍，其余方向不变，状态不会越乘越大；key 的长度不受控时没有这个保证。这是本站的推导；论文只报告 L2 归一化必不可少，和 Yang 等 2024b 的结论一致。
 
+<h3 id="worked-example">一次带衰减的纠错写入</h3>
+
+取单个值通道、两个键维度。旧状态 $S=(2,1)$，旧键 $u=(1,0)^\top$，新键 $k=(3/5,4/5)^\top$ 为单位向量，目标值 $v=3$。取衰减 $\alpha=1/2$、写入率 $\beta=1/2$。先衰减得 $S'=(1,1/2)$，预测 $S'k=1$，误差为 $2$。
+
+$$
+S_{\rm new}=S'+\tfrac12(3-1)k^\top=(1.6,1.3).
+$$
+
+<TraceFigure locale="zh" id="linear-attention" caption="图 1　写入新键会影响与它不正交的旧键。柱长对应标量读数，不是注意力概率。" />
+
+再读新键得到 $1.6\times0.6+1.3\times0.8=2$，只修正了一半。图 1 中旧键读数也从衰减后的 $1$ 变成 $1.6$，因为 $k^\top u=0.6$。实际每个值通道对应状态矩阵的一行；键维度增加不能保证不同键都正交。
+
 ## KDA：每个 key 维度一个门
 
 <PartEssence id="kda" />
@@ -174,7 +187,7 @@ KDA 的更新规则就是表 1 上方的统一式，$\alpha_t \in [0,1]^{d_k}$ �
 
 **为什么它能起位置编码的作用**。先只看门的衰减作用，暂时去掉 delta 改写（和上面的交互图一样）：这时 $t$ 时刻给第 $i$ 个词的权重是 $\sum_j q_{t,j}\,k_{i,j}\prod_{s=i+1}^{t}\alpha_{s,j}$，第 $j$ 维带着自己的连乘。完整的 KDA 里，第 $i$ 次写入之后每一步还要乘 $I-\beta_s k_s k_s^\top$，它会改写、混合各个 key 维度，所以旧写入的实际贡献不只是各维门值的连乘；交互图里的曲线也不是完整模型的注意力权重。论文 §6.1 把它和 RoPE 放在一起看：RoPE 给 q、k 的每两维一个旋转频率，分数里出现的是“距离 × 频率”的旋转；KDA 给每一维一个衰减速度，分数里出现的是每维各自的衰减连乘。两者都是在 q、k 之间夹一个随距离变化的矩阵，区别是 RoPE 的矩阵是固定的旋转，KDA 的是随内容变化的衰减（外加 delta 的改写）。论文的看法是：Gated DeltaNet 已经能起类似位置编码的作用，但一个头只有一个衰减速度，缺少 RoPE 那种按维度分出的多种频率，这正是改成按维度门控的动机。这是作者的一种解释，表 3 是一组设置下的支持证据。
 
-还要分清它给的是什么样的位置信息。衰减只告诉模型“隔了多远、中间经过了哪些词”，越远越弱，表达的是距离和新旧，不像 RoPE 那样能区分“正好隔 3 个”和“正好隔 4 个”的相对相位。它也不是唯一的位置来源：因果遮罩本身就带着先后（见 <PartLink id="nope" />），短卷积也能看到相邻几个词。
+还要分清它给的是什么样的位置信息。衰减只告诉模型“隔了多远、中间经过了哪些词”，越远越弱，表达的是距离和新旧，不像 RoPE 那样能区分“正好隔 3 个”和“正好隔 4 个”的相对相位。它也不是唯一的位置来源：因果掩码本身就带着先后（见 <PartLink id="nope" />），短卷积也能看到相邻几个词。
 
 为什么不干脆用更一般的“对角加低秩”（DPLR）转移矩阵？KDA 在表达形式上就是 DPLR 的一个特例：把低秩部分的两个向量都绑在 $k$ 上（§6.2）。绑定以后，分块并行算法里要算的二级分块矩阵从 4 个减到 2 个，又省掉 3 次矩阵乘，算子速度比一般 DPLR 快约一倍（§3.2，图 2）。
 

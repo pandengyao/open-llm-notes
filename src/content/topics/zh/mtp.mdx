@@ -1,15 +1,16 @@
 ---
-title: MTP：每个位置多预测一个 token
-question: DeepSeek-V3 推理时可以把 MTP 模块整个去掉，主模型照常工作。那训练时多预测一个 token 有什么用？
-takeaway: 普通语言模型每个位置只学下一个 token。MTP（多 token 预测）让每个位置再预测往后第 2、第 3 个 token，多出的损失从共享的主干反传，改变的是主模型本身。DeepSeek-V3 的做法是在主模型后面接串联的小模块，多出来的损失乘一个小权重加进训练目标：预测第 2 个 token 时，输入里放着第 1 个 token 的 embedding，所以它预测的是“接了这个词以后再接什么”，而不是不管前一个词的平均猜测。好处在训练上：同样的数据和推理成本下，DeepSeek-V3 的消融里多数基准变好（不是全部），一种解释是额外的损失让主模型的表示更多地考虑后面几步。推理时模块可以去掉；留着就能当投机解码的草稿，DeepSeek-V3 报告第 2 个 token 的接受率 85%–90%，生成速度是原来的 1.8 倍。
+title: 多 token 预测：训练目标与推理草稿
+question: 未来 token 在训练时已经给出，为什么 MTP 不会泄露预测目标？推理时又如何得到同一位置的输入？
+takeaway: 顺序式 MTP 训练时用已知的下一 token 预测更远位置，推理时只能使用已生成的候选，并交给主模型验证。
 ---
+import TraceFigure from '../../../components/common/TraceFigure.astro';
 import MtpBranch from '../../../components/widgets/MtpBranch.svelte';
 import Predict from '../../../components/common/Predict.svelte';
 import PartLink from '../../../components/common/PartLink.astro';
 
-语言模型的训练目标只有一条：在每个位置，用前文预测下一个 token（next-token prediction）。最后一层的向量经过 <PartLink id="lm-head" label="输出层" /> 打分，和真正的下一个 token 算交叉熵，这就是全部的损失。
+在只做下一 token 预测（next-token prediction）的因果语言模型中，每个位置经过<PartLink id="lm-head" label="输出层" />打分，只与紧邻的下一个目标计算交叉熵。若希望同一位置的表示也能帮助预测更远的目标，该增加哪些监督信号？
 
-多 token 预测（multi-token prediction，MTP）在每个位置多加几个目标：除了下一个 token，还要预测再下一个、再再下一个。DeepSeek-V3 多预测 1 个，Step-5-Preview 的 config 里是 3 个。
+多 token 预测（multi-token prediction，MTP）在每个位置多加几个目标：除了下一步，还要预测第二步或更远的 token。DeepSeek-V3 多预测 1 个，Step-5-Preview 的 config 里是 3 个。
 
 <Predict
   client:visible={{ rootMargin: "400px" }}
@@ -59,6 +60,14 @@ DeepSeek-V3 取 $D = 1$；$\lambda$ 在前 10T 个 token 是 0.3，之后的 4.8
 
 报告说明了这样做的用意：保持每一级预测的完整因果链（§2.2），做法和投机解码方法 EAGLE 相近，但目的在训练。也正因为输入里要放“下一个 token”，生成时它正好能接在主模型后面：主模型先出第 1 个 token，MTP 模块拿着它去预测第 2 个。
 
+<h3 id="worked-example">训练标签与序列尾部</h3>
+
+一条训练序列是 A、B、C、D、E，不额外补结束标记。主头在位置 $2$ 读到 A、B，预测 C；第一层辅助模块再读入 C 的嵌入，预测 D，不能读入 D 本身。图 1 中主目标有四项，辅助目标只有三项。
+
+<TraceFigure locale="zh" id="mtp" caption="图 1　顺序式 MTP 的目标对齐。叉号表示本序列内没有对应标签，不能跨到下一条样本。" />
+
+若辅助模块在三个有效位置给正确目标的概率为 $1/2,1/4,1/8$，平均损失是 $(\ln2+\ln4+\ln8)/3=2\ln2$。不能把末尾两格也计入分母。实际批次要逐条维护边界；推理时没有真实的 C 可供读取，只能先生成候选再继续起草。
+
 ## 多 token 预测在训练中的作用
 
 训练时多一个目标，有什么用？两篇论文给的理由都还是解释，不是证明。
@@ -69,6 +78,8 @@ DeepSeek-V3 的说法（§2.2）：一是训练信号更密，可能提高数据
 - **信息论的拆分**。设 $X$ 是下一个 token，$Y$ 是再下一个。论文先用真实分布的熵作理想化的解释：只预测下一个，对应 $H(X)$；同时预测两个，对应 $H(X) + H(Y)$，可以拆成 $H(X \mid Y) + 2I(X;Y) + H(Y \mid X)$。和后文相关的那部分信息 $I(X;Y)$ 被算了两次（§5.2）。这些熵是数据本身的量，不随模型参数变化；实际训练优化的是模型预测和数据之间的交叉熵，它等于熵加上 KL 散度，论文附录 L.2 给了用交叉熵写的对应拆分（相对互信息）。
 
 实测的好处随模型规模变化。Gloeckle 等在代码上从头训练了六种规模，参数量对齐（加了几个头，就从主干里去掉几层）：小模型上多预测反而更差，大模型上更好（§3.1，表 S7，MBPP pass@1）：
+
+<p class="table-caption"><span class="cap-num">表 1</span>不同模型规模下的 MBPP 单次通过率</p>
 
 | 参数量 | 只预测下一个 | 一次预测 4 个 |
 |---|--:|--:|
