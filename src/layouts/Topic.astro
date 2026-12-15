@@ -12,7 +12,7 @@ import { articleById, partsOf, writtenParts } from '../data/articles';
 import { models, partNote } from '../data/models';
 import layerPatterns from '../data/layer-patterns.json';
 import { sections, sectionOf } from '../data/nav';
-import { rich, richTitle } from '../lib/rich';
+import { rich, headingTitle } from '../lib/rich';
 import { gists } from '../data/gists';
 import PrevNext from '../components/common/PrevNext.astro';
 import { essence, views } from '../data/essence';
@@ -32,9 +32,8 @@ const article = articleById[partId];
 const covers = partsOf(partId);
 // A merged article has no component of its own; its first component stands in where only the map type matters (“接着看” directions)
 const part = partById[partId] ?? partById[covers[0]];
-const name = article ? article.short : part.name;
 const d = entry?.data;
-const title = d?.title ?? name;
+const title = d?.title ?? part.name;
 const pageUrl = new URL(`${base}${partId}/`, Astro.site ?? 'https://pandengyao.github.io').href;
 const correctionHref = correctionUrl({ title, url: pageUrl });
 const subtitle = !article && part.full && part.full !== part.name ? part.full : '';
@@ -44,7 +43,7 @@ const sec = sections.find((s) => s.id === section)!;
 const group = sec.groups.find((g) => g.items.some((i) => i.id === partId));
 const pre = d?.prerequisites?.length ? await getEntries(d.prerequisites) : [];
 
-const readyList = (await getCollection('topics')).map((e: any) => ({ id: e.id.replace(/^zh\//, ''), title: e.data.title as string }));
+const readyList = (await getCollection('topics', (e) => e.id.startsWith('zh/'))).map((e: any) => ({ id: e.id.replace(/^zh\//, ''), title: e.data.title as string }));
 const readyIds = writtenParts(readyList.map((e) => e.id));
 const uses = (m: any, id: string) => [...m.attention.parts, ...m.ffn.parts, ...m.position, ...m.extras].includes(id);
 const usedBy = models.filter((m) => covers.some((id) => uses(m, id)));
@@ -100,16 +99,17 @@ const wrapClass = (text: string) => (/[\s：、，；（）—]/.test(text) ? 'p
   <main class="page narrow knowledge-article">
     <header class="page-head">
       <nav class="eyebrow" aria-label="知识路径"><a href={base + sec.href}>{sec.label}</a>{group && group.title !== title && <><span class="sep" aria-hidden="true">/</span><a href={base + sec.href + '#' + group.id}>{group.title}</a></>}<span class="sr-only" aria-current="page">{title}</span></nav>
-      <h1 set:html={richTitle(title)} />
+      <h1 set:html={headingTitle(title)} />
       {subtitle && <p class="full-name">{subtitle}</p>}
       <p class="lead" set:html={rich(question)} />
       {entry && <nav class="reading-tools" aria-label="阅读定位">
         <a href="#worked-example">手算示例</a>
+        <a href="#python-example">Python 实现</a>
         {firstExperiment && <a href={`#${experimentAnchor(firstExperiment)}`}>交互实验</a>}
         <a href="#takeaway">核心结论</a>
       </nav>}
       {pre.length > 0 && (
-        <p class="pre">前置知识：{pre.map((p: any, i: number) => (<>{i > 0 && '、'}<a href={`${base}${p.id.replace(/^zh\//, '')}/`}>{p.data.title}</a></>))}</p>
+        <p class="pre">前置知识：{pre.map((p: any, i: number) => (<>{i > 0 && '、'}<a href={`${base}${p.id.replace(/^zh\//, '')}/`} title={p.data.title}>{p.data.navTitle}</a></>))}</p>
       )}
     </header>
 
@@ -146,7 +146,7 @@ const wrapClass = (text: string) => (/[\s：、，；（）—]/.test(text) ? 'p
       <article class="prose body"><slot /></article>
     ) : (
       <section class="pending">
-        <span class="p-thumb"><Thumb id={partId} /></span>
+        <span class="p-thumb"><Thumb id={partId} locale="zh" /></span>
         <div>
           <p class="p-title">简短回答</p>
           <p class="gist" set:html={rich(gists[partId] ?? '')} />

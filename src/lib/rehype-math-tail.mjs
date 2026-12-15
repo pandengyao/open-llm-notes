@@ -4,7 +4,7 @@
 export default function rehypeMathTail() {
   function visit(node) {
     if (!node.children || node.properties?.className?.includes('katex')) return;
-    const prose = ['p', 'li', 'td'].includes(node.tagName);
+    const prose = ['p', 'li', 'td'].includes(node.tagName ?? node.name);
     const out = [];
     for (const child of node.children) {
       const previous = out.at(-1);

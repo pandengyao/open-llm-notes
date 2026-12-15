@@ -1,5 +1,7 @@
 ---
 title: QK-Norm：逐头归一化与注意力分数尺度
+navTitle: QK-Norm
+prerequisites: [zh/rmsnorm, zh/attention-scaling]
 question: 已经按头维度缩放了点积，为什么还要归一化查询和键？归一化后点积是否只由夹角决定？
 takeaway: 按头归一化抑制输入范数漂移，但可学习的逐维增益仍能改变方向和分数，不能直接等同于余弦相似度。
 ---
@@ -53,6 +55,24 @@ Qwen3 的 Norm 是 RMSNorm，沿每个头的 128 维做，$q$、$k$ 各有一组
 <TraceFigure locale="zh" id="qk-norm" caption="图 1　两列是缩放前的点积。单独放大查询不改排序，归一化后的逐维增益却可能交换名次。" />
 
 两项点积因此为 $(4,2)/\sqrt5$；仅在查询侧乘增益 $(1,4)$ 后变成 $(4,8)/\sqrt5$，排序反转。图 1 保留三位小数。实际还要除以 $\sqrt d$ 并按模型设置引入位置信息；这里两键仅用于隔离同一头内的增益作用。
+
+<p class="python-note" id="python-example"><strong>教学简化版</strong>　先消除单纯的范数放大，再改变第二维的查询增益。为突出排序变化，省略稳定项和共同的正缩放系数。</p>
+
+```python
+from math import sqrt
+
+def norm(x):
+    rms = sqrt(sum(t*t for t in x) / len(x))
+    return [t / rms for t in x]
+
+q = norm([6, 3])
+keys = [norm(k) for k in ([1, 0], [0, 1])]
+def scores(g):
+    return [q[0]*a + g*q[1]*b for a, b in keys]
+
+assert scores(1)[0] > scores(1)[1]
+assert scores(4)[0] < scores(4)[1]
+```
 
 ## 设计取舍
 

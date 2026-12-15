@@ -1,5 +1,7 @@
 ---
 title: RadixAttention：基数树索引与前缀复用
+navTitle: RadixAttention
+prerequisites: [zh/paged-attention]
 question: 两条请求首尾相同、只在中间差一个 token，为什么分叉之后的 KV cache 不能直接复用？
 takeaway: 只有因果依赖和模型条件一致的公共前缀可以复用；分叉后即使 token ID 再次相同，隐藏状态也可能不同。
 ---
@@ -66,6 +68,19 @@ SGLang 的做法是把所有留下来的 KV cache 放进一棵树。下面依次
 <TraceFigure locale="zh" id="radix-attention" caption="图 1　从左向右匹配 token ID。第 4 个位置分叉，末尾再次相同也不能延长命中前缀。" />
 
 新请求可直接复用 $3/6$ 的位置，不是 $5/6$。尽管两条路径的末尾都是 $[6,4]$，这些位置依赖的历史不同。实际若后端只复用完整的两 token 块，能直接跳过的长度还会向下取整为 $2\lfloor3/2\rfloor=2$；这是额外的物理约束，不是基数树的匹配规则。
+
+<p class="python-note" id="python-example"><strong>教学简化版</strong>　用线性扫描核对单一路径的最长公共前缀。真实基数树还要选分支、拆边和维护引用计数。</p>
+
+```python
+a = [3, 8, 2, 7, 6, 4]
+b = [3, 8, 2, 9, 6, 4]
+hit = 0
+for x, y in zip(a, b):
+    if x != y:
+        break
+    hit += 1
+assert hit == 3 and a[hit+1:] == b[hit+1:]
+```
 
 ## 设计取舍
 

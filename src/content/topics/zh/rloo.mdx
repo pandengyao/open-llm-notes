@@ -1,0 +1,76 @@
+---
+title: RLOO：留一基线与序列级策略梯度
+navTitle: RLOO 留一基线
+prerequisites: [zh/ppo-gae]
+question: 用同一提示的其他回答估计基线时，为什么要剔除正在评分的回答？
+takeaway: 独立同分布采样时，留一基线不依赖当前回答。把自身也放入均值只相差一个确定因子，但再除以组标准差就改变了组间权重。
+---
+import TraceFigure from '../../../components/common/TraceFigure.astro';
+import MechanismPlate from '../../../components/common/MechanismPlate.astro';
+import PartLink from '../../../components/common/PartLink.astro';
+
+同一道题采样四份回答。一份很差的回答会拉低组均值，于是它自己看起来也没那么差。若均值是拿来衡量这份回答的基线，是否应该计入它自己的分数？
+
+## 把整条回答当作动作
+
+对固定提示 $x$，旧策略独立采样 $G\ge2$ 条完整回答 $y_i$。先讨论采样策略与求梯度策略相同的一次更新。设 $r_i$ 是第 $i$ 条回答的标量回报，估计策略梯度时将它视作常数。回答的对数概率由有效 token 的条件对数概率相加：
+
+$$
+\ell_i=\log\pi_\theta(y_i\mid x)=\sum_{t=1}^{T_i}\log\pi_\theta(y_{it}\mid x,y_{i,<t}).
+$$
+
+若目标是对整条回答的期望回报求导，使用 $\nabla\pi=\pi\nabla\log\pi$，就得到每个样本的贡献 $r_i\nabla\ell_i$。把整条回答看成动作，不代表所有 token 的梯度方向相同；它们共享一个标量系数，条件分布的导数各不相同。
+
+## 留一基线的独立性
+
+REINFORCE Leave-One-Out（RLOO）对每条回答单独求其余样本的均值：
+
+$$
+b_i=\frac{\sum_j r_j-r_i}{G-1},\qquad A_i=r_i-b_i,\qquad
+\hat g=\frac1G\sum_i A_i\nabla\ell_i.
+$$
+
+给定提示和其他回答，如果 $y_i$ 独立采样、其他奖励不依赖它，$b_i$ 就是常数。对 $y_i$ 求期望，$\mathbb E[b_i\nabla\ell_i]=b_i\nabla\sum_y\pi_\theta(y\mid x)=0$。若评分器按全组相互排名，或者采样强制候选互不重复，独立性论证就需要重做。
+
+<MechanismPlate locale="zh" id="rloo" caption="图 1　每行高亮一个当前回答，只用同一行的其余三个分数计算基线。四行复用同一组采样结果。" />
+
+<h3 id="worked-example">同一组四份回答的梯度尺度</h3>
+
+仍取奖励 $(0,1,3,4)$。总和为 $8$，例如第二份回答的基线是 $(8-1)/3=7/3$，优势为 $-4/3$。四份优势依次为 $(-8,-4,4,8)/3$。而整组均值为 $2$，直接中心化得到 $(-2,-1,1,2)$。
+
+<TraceFigure locale="zh" id="rloo" caption="图 2　留一优势与减去全组均值的结果同号，但幅度放大为原来的 4/3。分数按小数展示。" />
+
+对任意一组分数，直接通分可得 $A_i=G(r_i-\bar r)/(G-1)$。图 2 的比例恰好是 $4/3$，不是换了一套排序。若所有组的 $G$ 相同，不留一会按同一个比例缩小这一梯度估计；若组大小变化，组间权重也会变化。
+
+再取某一参数方向上四个样本的对数概率导数为 $(-1,2,-2,1.5)$。留一估计为 $(8-8-8+12)/12=1/3$；减全组均值则为 $1/4$。这两个数只是给定采样的方向导数，不是期望回报本身。
+
+<p class="python-note" id="python-example"><strong>教学简化版</strong>　先求组内总和，避免为每个回答重新遍历其他样本。输入只含同一个提示的有效回答。</p>
+
+```python
+from math import isclose
+
+def advantages(r):
+    n, total = len(r), sum(r)
+    if n < 2:
+        raise ValueError('Need at least two samples')
+    return [v - (total-v)/(n-1) for v in r]
+
+r = [0, 1, 3, 4]
+a = advantages(r)
+g = [-1, 2, -2, 1.5]
+assert isclose(sum(v*t for v, t in zip(a, g))/4, 1/3)
+assert advantages([3, 3]) == [0, 0]
+assert advantages([1, 4]) == [-3, 3]
+```
+
+## 与 PPO、GRPO 的区别
+
+<PartLink id="ppo-gae" />可根据前缀预测不同位置的价值；序列级 RLOO 没有这个位置分辨率。原始 RLOO 估计中的 $\ell_i$ 是**求和**，若再除以 $T_i$ 就给不同长度样本不同权重。复用旧策略样本做多轮更新时，当前策略不再是采样策略，也不能不加论证沿用前述无偏结论。
+
+<PartLink id="grpo" />的结果监督形式还可以除以组内标准差。只把一组奖励放大十倍，留一优势随之放大十倍；忽略稳定项时，标准化优势则保持不变。对奖励差异很小的组，后者也可能放大噪声。两者都需要足够多样的组内样本，也都可能在同分组失去奖励信号。
+
+**来源：Ahmadian 等，2024，arXiv 2402.14740，§2.3；Shao 等，2024，arXiv 2402.03300，§4.1。** 这里隔离基线本身，没有复现实验中的 KL 回报、数据过滤和完整优化器配置。
+
+## 思考题
+
+如果每个提示只采样一份回答，能用全批其他提示的平均分代替吗？可另行构造与当前动作独立的基线，但这已不是同题留一估计。不同提示的难度和奖励零点会混在一起，无法抵消本题特有的偏移。

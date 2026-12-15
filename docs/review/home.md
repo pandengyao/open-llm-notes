@@ -43,3 +43,13 @@ Status: Approved for release by the user on 2026-12-12 (“提交发布吧”). 
 **Where.** `src/pages/index.astro`, `ModelDiagram.svelte` and `src/i18n/model-diagram.ts`.
 
 **Status: Resolved.** See the [edition ledger](reader-edition.md).
+
+## 2026-12-15 · Illustrated atlas
+
+**Question.** Can the index restore diagrams without reverting to a dense grid of tiny cards?
+
+**Answer.** Three linked overview figures precede the existing interactive model diagram. Each reading route then has one captioned preview and, where necessary, direct component links. The layout uses one column on phones rather than hiding or miniaturizing the drawings. The English entry shares the overview geometry and uses its own labels, not links to unwritten translations.
+
+**Where.** `src/pages/index.astro`, `src/pages/en/index.astro`, `ArticleAtlas.astro`, `SectionPlate.astro` and `src/i18n/plates.ts`.
+
+**Status: Resolved.** See the [atlas review](atlas-edition.md) for the browser checks.

@@ -9,7 +9,45 @@ const paper = (title: string, id: string, claim: string): SourceNote => ({
 });
 
 export const topicEvidence: Record<string, SourceNote[]> = {
-  sft: [{ type: '官方实现', claim: '仅监督回答是一种配置；损失针对哪些 token 取决于数据格式、模板和掩码。', link: { title: 'Hugging Face TRL · SFTTrainer', url: 'https://huggingface.co/docs/trl/sft_trainer' } }],
+  vlm: [
+    paper('Bai 等，2025 · Qwen2.5-VL', '2502.13923', '动态分辨率、视觉编码与位置坐标；具体投影形状见文中的 7B 指令版文件头。'),
+    paper('Liu 等，2023 · LLaVA', '2304.08485', '连接器预训练与视觉指令微调。'),
+    paper('Alayrac 等，2022 · Flamingo', '2204.14198', '交叉注意力路径与序列内插入图像行的区别。'),
+  ],
+  omni: [paper('Xu 等，2025 · Qwen2.5-Omni', '2503.20215', '时间对齐与 Thinker、Talker 分工。分块示例用给定的有效长度，不是对视频的实测转录。')],
+  'serving-metrics': [
+    paper('Zhong 等，2024 · DistServe', '2401.09670', '在首个输出和后续生成时延约束下统计服务容量。'),
+    paper('Agrawal 等，2024 · Sarathi-Serve', '2403.02310', '混合批的生成间隔；单次最慢间隔与整条请求的平均间隔不可互换。'),
+    paper('Pope 等，2022 · Efficiently Scaling Transformer Inference', '2211.05102', '带宽与算力的约束，本文的假设带宽不是设备跑分。'),
+  ],
+  parallelism: [
+    paper('Shoeybi 等，2019 · Megatron-LM', '1909.08053', '注意力和前馈网络的层内矩阵切分。'),
+    paper('Narayanan 等，2021 · Megatron-LM', '2104.04473', '不同并行维度的组合；图中只计算等时前向流水线。'),
+  ],
+  'training-memory': [
+    paper('Rajbhandari 等，2019 · ZeRO', '1910.02054', '逐级切分优化器、梯度和参数，分片后的常驻字节不代表峰值。'),
+    paper('Chen 等，2016 · Training Deep Nets with Sublinear Memory Cost', '1604.06174', '保存部分中间结果，在反向时重算其余激活。'),
+  ],
+  sft: [
+    { type: '官方实现', claim: '仅监督回答是一种配置；损失针对哪些 token 取决于数据格式、模板和掩码。', link: { title: 'Hugging Face TRL · SFTTrainer', url: 'https://huggingface.co/docs/trl/sft_trainer' } },
+    paper('Hu 等，2021 · LoRA', '2106.09685', '用两个低秩因子的乘积表示权重增量。'),
+    paper('Dettmers 等，2023 · QLoRA', '2305.14314', '在冻结的量化主干上训练适配器，区别于直接更新整数码。'),
+  ],
+  'reward-model': [paper('Ouyang 等，2022 · InstructGPT', '2203.02155', '由同一提示下的成对偏好拟合奖励。四票的例子仅用于推导。')],
+  'ppo-gae': [
+    paper('Schulman 等，2015 · GAE', '1506.02438', '时序差分残差的加权和与自举边界。'),
+    paper('Schulman 等，2017 · PPO', '1707.06347', '代理目标如何按优势符号裁剪；不保证每个概率比都在区间内。'),
+  ],
+  rloo: [paper('Ahmadian 等，2024 · RLOO', '2402.14740', '将整条回答视为动作，同一提示下其余回答的回报作为基线。')],
+  'rlvr-prm': [
+    paper('Lambert 等，2024 · Tülu 3', '2411.15124', '利用可验证结果训练策略。'),
+    paper('Lightman 等，2023 · Let’s Verify Step by Step', '2305.20050', '在 MATH 上比较过程与结果监督；步骤分数的乘积未必是校准过的成功概率。'),
+  ],
+  'agent-rl': [paper('Luo 等，2025 · Agent Lightning', '2508.03680', '从多轮执行中提取训练转移。文中的 token 掩码是对决策边界的教学实现。')],
+  'on-policy-distillation': [
+    paper('Agarwal 等，2023 · On-Policy Distillation', '2306.13649', '学生采样改变前缀分布，条件分布之间的散度另行选择。'),
+    paper('DeepSeek-AI，2025 · DeepSeek-R1', '2501.12948', '筛选推理轨迹做监督微调的对照。'),
+  ],
   dpo: [paper('Rafailov 等，2023 · DPO §3–4', '2305.18290', '带 KL 约束的奖励目标与成对偏好损失之间的关系。')],
   grpo: [paper('Shao 等，2024 · DeepSeekMath §4.1', '2402.03300', '组内奖励、代理目标与 KL 估计。本文算例取结果监督和总体标准差。')],
   distillation: [paper('Hinton 等，2015 · Distilling the Knowledge in a Neural Network §2', '1503.02531', '温度补偿的高温推导；逐 token 应用要求教师与学生的候选事件对齐。')],

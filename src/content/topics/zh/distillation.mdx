@@ -1,5 +1,7 @@
 ---
 title: 知识蒸馏：温度软化与分布匹配
+navTitle: 分布蒸馏
+prerequisites: [zh/sft, zh/sampling]
 question: 教师和学生的首选 token 相同，学生还需要学习哪些信息？
 takeaway: 分布蒸馏把非首选 token 之间的概率差也传给学生；温度改变目标分布和梯度尺度，不能只看首选是否一致。
 ---
@@ -36,6 +38,22 @@ $$
 
 A 对 KL 的贡献为零，另外两项合起来是 $(2\ln2+\ln(1/2))/7=\ln2/7$。未乘温度补偿的梯度为 $(0,-1/14,1/14)$，梯度下降会提高 B、降低 C。若只用 A 作硬标签，B 和 C 的 logits 梯度反而都为正。真实词表上每个有效位置都要做同样的比较，不能只对教师首选项计算。
 
+<p class="python-note" id="python-example"><strong>教学简化版</strong>　两个分布都用同一温度软化。这里计算的是乘温度补偿因子之前的梯度。</p>
+
+```python
+from math import sqrt, log, isclose
+
+def soften(weights):
+    w = list(map(sqrt, weights))
+    return [x/sum(w) for x in w]
+
+p, q = soften([16, 4, 1]), soften([16, 1, 4])
+kl = sum(a*log(a/b) for a, b in zip(p, q))
+grad = [(b-a)/2 for a, b in zip(p, q)]
+assert isclose(kl, log(2)/7)
+assert grad == [0, -1/14, 1/14]
+```
+
 ## 实现与取舍
 
 批大小 $B$、序列长度 $S$ 时，完整教师分数形状为 $[B,S,V]$。在线算教师需要额外前向；离线存整张分数表则占用存储和传输带宽。只存前几名并重新归一化，会丢失尾部质量，优化的已不是原来的全词表 KL。
@@ -43,6 +61,8 @@ A 对 KL 的贡献为零，另外两项合起来是 $(2\ln2+\ln(1/2))/7=\ln2/7$�
 逐 token 匹配要求两个分布的事件一一对应：相同的前缀语义、相同的 token 边界，以及对齐的词表索引。若分词器不同，一个 ID 可能表示完全不同的字节串。此时可以由教师生成文本，再用学生自己的分词器做<PartLink id="sft" label="监督微调" />，但这样的序列级监督不会直接传递每个位置的候选概率。
 
 **来源：Hinton、Vinyals 与 Dean，2015，arXiv 1503.02531，§2。** 原文讨论分类蒸馏及温度补偿；这里把类别换成固定前缀下的 token，未把其图像或语音实验结果推广到语言模型。
+
+上面的梯度以固定前缀为条件。若改由学生生成前缀，学生常犯错的分支会更频繁地进入训练；损失函数即使不变，训练分布也会变化，见 <PartLink id="on-policy-distillation" label="在策略蒸馏与推理轨迹监督" />。
 
 ## 思考题
 

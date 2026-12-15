@@ -51,3 +51,13 @@ This is the pilot of the attention-variant merge (plan: `.planning/attention-mer
 **Where.** [**DSA、CSA 与 HCA：稀疏选择与分块压缩**](https://pandengyao.github.io/open-llm-notes/sparse-compressed/#worked-example), **先选位置与先压缩的差异**. See the [edition ledger](reader-edition.md) for title history and shared browser checks.
 
 **Status: Resolved.** The revised essence remains pending human review.
+
+## 2026-12-15 · Illustrated atlas
+
+**Question.** Can a top individual score and a top compressed block disagree?
+
+**Answer.** The example uses three unequal pairs and tracks the different selected sets in Python; it is a selection model, not a full sparse kernel.
+
+**Where.** [**DSA、CSA 与 HCA：稀疏选择与分块压缩**](../../src/content/topics/zh/sparse-compressed.mdx) · **先选位置与先压缩的差异** and `#python-example`. Trace: `sparse-compressed`.
+
+**Status: Resolved.** [Shared checks and scope](atlas-edition.md). This is not an essence verification.

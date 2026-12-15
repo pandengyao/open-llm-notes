@@ -1,8 +1,16 @@
 ---
 title: 字节级 BPE：合并优先级与 token ID
+navTitle: 字节级 BPE
+keywords: [tokenizer.json, tokenizer_config.json, vocab.json, merges.txt, BPE, Chat Template, Token ID, Qwen3-0.6B]
+prerequisites: []
 question: Qwen3 为什么把“我喜欢吃苹果。Tokenization is unbelievably useful.”切成 11 个 token？
 takeaway: 编码时按已学到的合并优先级处理每个预切分词，不再统计新文本的频次；最终符号对应的 token ID 才是模型的输入。
 ---
+import ConfigSample from '../../../components/common/ConfigSample.astro';
+import PartLink from '../../../components/common/PartLink.astro';
+import FileEvidence from '../../../components/common/FileEvidence.astro';
+import FileRun from '../../../components/common/FileRun.astro';
+import TokenReadout from '../../../components/common/TokenReadout.astro';
 import TraceFigure from '../../../components/common/TraceFigure.astro';
 import TkFigure from '../../../components/common/TkFigure.astro';
 import TokenizerWorkbench from '../../../components/widgets/tokenizer/TokenizerWorkbench.svelte';
@@ -57,22 +65,22 @@ import TokenizerWorkbench from '../../../components/widgets/tokenizer/TokenizerW
 
 ## 分词器的文件组成
 
-规则表要存进模型仓库。下载 Qwen3-0.6B（仓库 revision `c1899de`），分词相关的不是一个可执行文件，是几个文本文件：
+规则表要存进模型仓库。Qwen3-0.6B 的 `c1899de` 提交把分词定义和运行选项分开保存。
 
 <p class="table-caption"><span class="cap-num">表 1</span>Qwen3-0.6B 仓库里和分词有关的文件</p>
 
 | 文件 | 里面是什么 | 谁读它 |
 |---|---|---|
 | `tokenizer.json` | 完整定义：规范化（NFC）、预切分正则、BPE 的 `vocab` 和 `merges`（151,387 条）、直接加进去的 26 个 token、解码器 | fast |
-| `merges.txt` | 只有规则表：一行一对，行号就是优先级，越靠前越先合并 | slow |
+| `merges.txt` | 只有规则表：跳过版本声明，每行一对，越靠前越先合并 | slow |
 | `vocab.json` | 只有词表：token 字符串到 ID 的映射，151,643 项 | slow |
-| `tokenizer_config.json` | 不是规则，是运行参数：最大长度、padding 方向、eos 和 pad 是哪个 token、对话模板 | 加载时 |
+| `tokenizer_config.json` | 运行参数：最大长度、eos 与 pad 标记、对话模板和附加 token | 加载时 |
 | `config.json` | 模型侧的 `vocab_size`（151,936）和 `eos_token_id` | 模型 |
 
 三个容易出错的地方：
 
-- **默认的 fast 分词器读 `tokenizer.json`。** 同一份规则在 `merges.txt` 里也有一份，两边不一致时以 `tokenizer.json` 为准。只改 `merges.txt`，切出来的结果不会变。要改规则就改 `tokenizer.json`，再用 `tokenizers` 库重新导出另外两份。
-- **两份规则必须对得上。** `merges.txt` 加 `vocab.json` 是留给 slow 分词器（`use_fast=False`）的旧格式。两者和 `tokenizer.json` 不一致时，同一个模型换个加载方式就会切出不同的结果，而且不报错。
+- **读取入口决定哪份规则生效。** 直接从 `tokenizer.json` 构造分词器时，单独修改 `merges.txt` 不会生效。
+- **两份规则必须对得上。** 若加载器改为从 `merges.txt` 与 `vocab.json` 构造 BPE，文件不一致可能让相同输入得到不同结果。具体后端由实现和版本决定，不能只凭一个开关判断。
 - **`tokenizer_config.json` 主要是运行参数。** 它也会影响切分：`added_tokens_decoder` 记着哪些串整体匹配、哪些算 `special`。Qwen3-0.6B 里：`model_max_length` 是 131072，`add_bos_token` 是 `false`，`eos_token` 是 `<|im_end|>`，`pad_token` 是 `<|endoftext|>`，另有一份 `chat_template`。同一个分词器配不同配置，模型看到的提示词不一样。
 
 两套文件的来历：GPT-2 时代的分词器就是 `vocab.json` 加 `merges.txt`；后来 Hugging Face 的 `tokenizers` 库（Rust 实现，即 fast 分词器）把规则合成一个 `tokenizer.json`，旧文件保留给 slow 分词器。这个仓库里 `tokenizer.json` 是最全的一份。
@@ -100,6 +108,28 @@ unbelievably 停在 unbelie + vably：规则表只记录训练时哪一对先合
 <TraceFigure locale="zh" id="tokenizer" caption="图 6　两个候选都需要中间的 b。只交换规则的优先级，最终的两个 token ID 都会改变。" />
 
 甲先合并 `ab`，此时只剩 `ab` 和 `c`，不能再合并 `bc`，输出 $[8,3]$。乙先合并 `bc`，输出 $[1,6]$。如果总选 token ID 较小的合并结果，两次就都会选 `bc`，与图 6 的第一行矛盾。实际实现分别读取 `merges` 中的顺序和 `vocab` 中的 ID。这个例子只用两条规则，Qwen3-0.6B 则有 151,387 条。
+
+<p class="python-note" id="python-example"><strong>教学简化版</strong>　这里只重放一个预切分词内的规则，按优先级重选相邻对，不做规范化、字节映射或跨词合并。</p>
+
+```python
+vocab = {'a': 1, 'b': 2, 'c': 3, 'ab': 8, 'bc': 6}
+
+def encode(rules):
+    parts = list('abc')
+    rank = {pair: i for i, pair in enumerate(rules)}
+    while len(parts) > 1:
+        pairs = list(zip(parts, parts[1:]))
+        best, i = min((rank.get(p, len(rank)), i)
+                      for i, p in enumerate(pairs))
+        if best == len(rank):
+            break
+        parts[i:i + 2] = [''.join(pairs[i])]
+    return [vocab[s] for s in parts]
+
+rules = [('a', 'b'), ('b', 'c')]
+assert encode(rules) == [8, 3]
+assert encode(rules[::-1]) == [1, 6]
+```
 
 ## 预切分
 
@@ -154,9 +184,29 @@ token 不是字，也不是字母。这个差别在空格、数字、生僻字�
 
 <TkFigure id="fig9" label="图 10　空格、数字、生僻字与英文单词的实际切分" />
 
-同一个 is，前面带不带空格是两个不同的 token ID；strawberry 切成 str + aw + berry，模型看到的是三个片段，不是 10 个字母——要数字母得先把它们拆回字符。生僻字“龘”拆成两个 token（`E9 BE` 和 `98`），三个字节跨在两个 token 里，因为规则表里还没学会它；单独把 `E9 BE` 解码不是合法的 UTF-8，拼上 `98` 才是。
+`is` 前是否有空格会改变 token ID。`strawberry` 切成 `str`、`aw`、`berry`，数其中的字母需要再拆分。生僻字“龘”的三个字节跨越两个 token：`E9 BE` 单独解码不是合法的 UTF-8，后接 `98` 才能还原原字。
 
 回头看开头那 11 个 token，每个细节都对上了：“我喜欢”的 9 个字节被一串合并规则合成一个 token；没有规则能把“吃”和相邻的 token 合起来；unbelievably 停在 unbelie + vably，因为再往下没有能用的规则。BPE 不按语法也不按词义切，它保存的只是训练时学到的合并顺序。
+
+<ConfigSample model="text" file="tokenizer_config.json" fields={['tokenizer_class','add_bos_token','pad_token','eos_token','added_tokens_decoder.151645.content','added_tokens_decoder.151645.special']} />
+
+这份 Qwen3-0.6B 配置还把对话模板写在 `chat_template` 字段中。模板将角色和消息排成文本，分词器再把 `<|im_end|>` 映射为 token ID 151645。`add_bos_token` 为假只说明分词器不自动补起始标记，不代表模板没有角色边界。<PartLink id="sampling" label="生成配置" />还可以另列多个停止 ID。
+
+## 从仓库文件到一条对话
+
+<FileEvidence model="text" shot="files" files={['tokenizer.json','vocab.json','merges.txt']} alt="Qwen3-0.6B 仓库的文件列表，分词规则、对话配置和模型文件各自独立。" caption="图 11　Qwen3-0.6B 的真实仓库目录。编码只用文本配置和词表，不需要中间的模型权重。" />
+
+**从文件核对一次合并。** 图 11 中的 `merges.txt` 第一行是版本声明。跳过这行，从 1 开始计数。对 `Token`，第一步选择排名 13 的 `e n` 而非 185 的 `k e`。剩余 `T o k en` 中第 307 条 `o k` 优先于第 994 条 `T o`；随后使用第 1424 条 `ok en` 和第 3068 条 `T oken`，词表返回 3323。这四步都是读取同一份表的结果，不是根据当前单词频率重新训练。
+
+**再看角色与换行。** 只传一条用户消息「我喜欢吃苹果。」。使用该提交自带的 `chat_template`，设置 `add_generation_prompt=True` 和 `enable_thinking=False`。先渲染模板，再编码已经带边界标记的字符串，避免重复添加特殊 token。
+
+<TokenReadout caption="图 12　上排是实际模板输出，下方按顺序列出单个 token 的解码文本与 ID。换行已转义；末尾的空思考段由模板写入，并非模型生成。" />
+
+图 12 的正文有四个 token，加上角色、边界和换行后输入长 $16$。单换行的 ID 是 $198$，这里连续两个换行却合为 $271$。词表原始符号与解码文字是两个表示层；本例逐个解码后能还原输入，但遇到跨 token 的 UTF-8 字节序列时，要把字节拼完整再解码。
+
+<FileRun id="tokenize" />
+
+这一提交没有独立的 `special_tokens_map.json` 或 `added_tokens.json`。对照 <PartLink id="omni" label="Omni 的音频输入" />，同样的职责也可以拆成两个文件。不能从一个仓库的目录推断另一个仓库缺文件。
 
 ## 不同模型的分词器对比
 
@@ -188,6 +238,6 @@ token 不是字，也不是字母。这个差别在空格、数字、生僻字�
 
 <TokenizerWorkbench client:visible={{ rootMargin: "400px" }} />
 
-**数据与实现依据：**图 1–3、图 5 的长单词、图 7–10 和表 1 使用 [**Qwen3-0.6B 的文件与权重**](https://huggingface.co/Qwen/Qwen3-0.6B/tree/c1899de)。图 4、图 5 的 `lowest` 和图 6 使用教学数据。规则顺序与 token ID 的读取方式见 [**Hugging Face Tokenizers 的 BPE 实现**](https://github.com/huggingface/tokenizers/blob/c5665e3c13f381d2cf619152d984951c3b2fa86e/tokenizers/tk-encode/src/models/bpe/serialization.rs#L138-L185)。
+**数据与实现依据：** 图 1–3、图 5 的长单词、图 7–10 和表 1 使用 [**Qwen3-0.6B 的文件与权重**](https://huggingface.co/Qwen/Qwen3-0.6B/tree/c1899de289a04d12100db370d81485cdf75e47ca)。图 4、图 5 的 `lowest` 和图 6 使用教学数据。图 11–12 只使用同一提交的目录、词表、模板和分词配置。规则顺序与 token ID 的读取方式见 [**Hugging Face Tokenizers 的 BPE 实现**](https://github.com/huggingface/tokenizers/blob/c5665e3c13f381d2cf619152d984951c3b2fa86e/tokenizers/tk-encode/src/models/bpe/serialization.rs#L138-L185)。
 
 参考：Gage（1994，<cite>A New Algorithm for Data Compression</cite>）；Sennrich、Haddow、Birch（2016，[arXiv:1508.07909](https://arxiv.org/abs/1508.07909)）；Radford 等（2019，GPT-2 的字节级 BPE）。

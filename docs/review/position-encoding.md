@@ -53,3 +53,13 @@ Fourth merged article, written with the pattern of `kv-sharing`, `sparse-compres
 **Where.** [**位置编码：RoPE 的相对相位与长上下文扩展**](https://pandengyao.github.io/open-llm-notes/position-encoding/#worked-example), **旋转方向与共同平移**. See the [edition ledger](reader-edition.md) for title history and shared browser checks.
 
 **Status: Resolved.** The revised essence remains pending human review.
+
+## 2026-12-15 · Illustrated atlas
+
+**Question.** Which geometric invariant should an implementation check?
+
+**Answer.** Rotate both vectors, then just one, and compare dot products. The pinned theta value determines frequencies, not the guaranteed usable length.
+
+**Where.** [**位置编码：RoPE 相对相位、频率扩展与多轴坐标**](../../src/content/topics/zh/position-encoding.mdx) · **旋转方向与共同平移** and `#python-example`. Trace: `position-encoding`.
+
+**Status: Resolved.** [Shared checks and scope](atlas-edition.md). This is not an essence verification.

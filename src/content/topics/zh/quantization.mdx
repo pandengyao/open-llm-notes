@@ -1,8 +1,13 @@
 ---
 title: 低比特量化：分组尺度与舍入误差
+navTitle: 低比特量化
+keywords: [量化, 低精度, GGUF, BitsAndBytes, NF4, quantization_config, llama.cpp]
+prerequisites: []
 question: 同一组权重里混入一个离群值，为什么连没有变化的小权重也会量化失真？
 takeaway: 共享尺度要同时覆盖动态范围并分辨小数值；缩小分组可以缓解离群值影响，但需要额外存储尺度。
 ---
+import FileEvidence from '../../../components/common/FileEvidence.astro';
+import ConfigSample from '../../../components/common/ConfigSample.astro';
 import TraceFigure from '../../../components/common/TraceFigure.astro';
 import QuantGrid from '../../../components/widgets/QuantGrid.svelte';
 import Predict from '../../../components/common/Predict.svelte';
@@ -55,7 +60,7 @@ $\Delta$ 是步长（scale），相邻两个格点隔多远；$q$ 是真正存�
 | per-channel（这里是每个输出通道，即每行） | 一行 3072 个 | 21% | 每行 1 个 |
 | per-group，group size 128 | 一行里连续的 128 个 | 13% | 每 128 个权重 1 个 |
 
-表里的误差是本站在这个矩阵上实测的（WikiText-2 测试集开头 512 个 token 在这一层的真实输入，脚本 `scripts/quantization/bits_ladder.py`），换一层、换一个模型数字会不同，排序一般不变。group size 128 是指每组 128 个权重，不是 128 位，也不是 128 × 128 的方块。
+表 1 的误差来自本站对这个矩阵的测量，输入取自 WikiText-2 测试集开头 512 个 token 在该层的激活（`scripts/quantization/bits_ladder.py`）。换层、换模型或更换校准样本都可能改变排序。`group_size=128` 表示每组 128 个权重，不是 128 位，也不是 $128\times128$ 的方块。
 
 粒度越细，步长越贴近每组数自己的大小，但每组要多存一个步长（常见用 16 位存）。group 128 时，每个权重摊到的额外开销是 $16/128 = 0.125$ 位，如果还存零点会再多一点；GPTQ 论文估计 group 128 约多 0.15 位（Frantar 等 2022，arXiv:2210.17323，第 5 节）。所以“4 位模型”实际上往往是每个权重 4 点几位。
 
@@ -66,6 +71,20 @@ $\Delta$ 是步长（scale），相邻两个格点隔多远；$q$ 是真正存�
 <TraceFigure locale="zh" id="quantization" caption="图 1　分组后前两项不再与离群值共享步长。各列使用相同的数值尺度。" />
 
 每两项一组时，前组步长为 $0.2$，编码为 $(1,-3)$，后组步长仍为 $2$。图 1 中总绝对误差由 $0.26+0.6+0.9=1.76$ 降到 $0.06+0.9=0.96$，代价是多存一个尺度。真实分组通常大得多，既要摊薄元数据成本，也要匹配内核的访问粒度。
+
+<p class="python-note" id="python-example"><strong>教学简化版</strong>　在窄范围对称格点上比较整组与分组误差。零组直接返回全零；这里取最近整数，恰好居中时取偶数。</p>
+
+```python
+def quant(x):
+    step = max(map(abs, x)) / 3
+    if step == 0:
+        return [0] * len(x)
+    return [round(round(v/step)*step, 6) for v in x]
+
+x = [.26, -.6, 1.1, 6]
+assert quant(x) == [0, 0, 2, 6]
+assert quant(x[:2]) + quant(x[2:]) == [.2, -.6, 2, 6]
+```
 
 ### 零点：范围不对称时
 
@@ -135,6 +154,22 @@ W4A16、W8A8 这类标签不说明量化粒度、零点、累加用什么精度�
 | SmoothQuant | OPT-IML-30B，WikiText，W8A8 | 14.26 | 朴素 W8A8 576.53 | 14.37 |
 
 出处：GPTQ，arXiv:2210.17323，表 3；AWQ，arXiv:2306.00978，表 3；SmoothQuant，arXiv:2211.10438，表 5。SmoothQuant 那一行的“直接量化”是 per-tensor 权重加 per-tensor 动态激活的 W8A8（论文表 2），和 GPTQ、AWQ 的只量化权重的 RTN 不是一回事。
+
+## 算法、容器与计算类型
+
+同样写着「四位」，可能指每个逻辑权重的编码、载入时的量化方式，也可能只是一套混合精度配方。先看一个社区打包的 BitsAndBytes 检查点：
+
+<ConfigSample model="bnb" fields={['quantization_config.load_in_4bit','quantization_config.bnb_4bit_quant_type','quantization_config.bnb_4bit_quant_storage','quantization_config.bnb_4bit_compute_dtype','quantization_config.bnb_4bit_use_double_quant']} />
+
+`nf4` 是四位码本类型，不是有符号整数直接乘统一步长。`uint8` 是打包的存储单元，`bfloat16` 是指定的计算类型，双重量化还压缩量化常数。它们并不矛盾。若忽略元数据，$128$ 个四位码需要 $64$ 字节；真实占用还要加上尺度、对齐和未量化层。**来源：Dettmers 等，2023，arXiv 2305.14314，§3。**
+
+<FileEvidence model="gguf" files={['README.md']} />
+
+GGUF 是文件容器。Qwen 发布的同一目录中同时列有 `q4_0`、`q4_K_M`、`q5_K_M` 等版本；`qwen2.5-7b-instruct-q4_k_m-00001-of-00002.gguf` 的末尾是分片号，不是位宽。`llama-quant.cpp` 第 702–706 行显示，某些张量在 `Q4_K_M` 配方中可选用更高位宽。这里只核验文件名和量化器源码，没有打开 GGUF 权重，也没有声称测得该文件的逐张量位宽。
+
+<FileEvidence model="llama" files={['src/llama-quant.cpp']} />
+
+检查部署兼容性时应依次确认容器、量化方法、权重打包方式和运行内核。<PartLink id="gptq" /> 与 <PartLink id="awq" /> 的对照进一步说明：同为四位、同样分组、同用 Safetensors，权重形状也可能不同。
 
 ## 思考题
 

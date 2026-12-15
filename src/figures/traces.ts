@@ -50,6 +50,18 @@ export const traces = {
   "dpo": {kind: "bars", values: [[0.4, 0.2, 0.4], [0.4, 0.2, 0.4], [0.3, 0.1, 0.6]], scales: [1, 1, 1]},
   "grpo": {kind: "bars", values: [[0, -1.265, 0.6, -1.012], [1, -0.632, 1.4, -0.885], [3, 0.632, 0.7, 0.443], [4, 1.265, 1.5, 1.518]], scales: [4, 1.3, 1.5, 1.55]},
   "distillation": {kind: "bars", values: [[0.571, 0.286, 0.143], [0.571, 0.143, 0.286], [0, -0.143, 0.143]]},
+  "vlm": {kind: "bars", values: [[24, 6, 9], [48, 12, 15]]},
+  "omni": {kind: "bars", values: [[8, 50, 58], [4, 10, 14]]},
+  "serving-metrics": {kind: "bars", values: [[40, 20, 20], [50, 20, 50], [70, 15, 15]]},
+  "parallelism": {kind: "bars", values: [[-1, 5, -1], [5, 4, -1], [4, 9, -2]]},
+  "pipeline-steps": {kind: "grid", values: [[1, 2, 3, 4, null, null], [null, 1, 2, 3, 4, null], [null, null, 1, 2, 3, 4]]},
+  "training-memory": {kind: "bars", values: [[24, 24, 144, 192], [24, 24, 36, 84], [24, 6, 36, 66], [6, 6, 36, 48]]},
+  "reward-model": {kind: "bars", values: [[1.099, 0, 0.75], [6.099, 5, 0.75], [3, 1, 0.881]], scales: [6.2, 6.2, 1]},
+  "ppo-gae": {kind: "bars", values: [[0, 2, 1, 0.25, 2.25], [-1, 3, -3, -1.5, 1.5], [4, 1, 3, 3, 4]]},
+  "rloo": {kind: "bars", values: [[0, 2.667, -2, -2.667], [1, 2.333, -1, -1.333], [3, 1.667, 1, 1.333], [4, 1.333, 2, 2.667]]},
+  "rlvr-prm": {kind: "bars", values: [[1, 0.432, 0.6, 0.432], [1, 0.392, 0.7, 0.392], [0, 0.729, 0.9, 0]]},
+  "agent-rl": {kind: "bars", values: [[-1, 0.5, 3], [-1, 3, 2], [8, 8, 4]], scales: [8, 8, 4]},
+  "on-policy-distillation": {kind: "bars", values: [[0.2231, 0.1674, 0.0558], [1.7578, 0.4394, 1.3183]]},
 } satisfies Record<string, Trace>;
 
 export type TraceId = keyof typeof traces;

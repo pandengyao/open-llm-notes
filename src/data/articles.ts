@@ -7,19 +7,15 @@
 
 export interface Article {
   id: string;        // URL slug and MDX file name (src/content/topics/zh/<id>.mdx)
-  short: string;     // sidebar label: the component names, so readers still find them in the list
   parts: string[];   // component ids, in the order their sections appear in the article
 }
 
 export const articles: Article[] = [
-  // No-break spaces keep each “·” with the name before it, and a no-break hyphen keeps “M-RoPE” whole, so the
-  // sidebar entry breaks only between names.
-  { id: 'position-encoding', short: 'RoPE\u00a0· YaRN\u00a0· M\u2011RoPE\u00a0· NoPE', parts: ['rope', 'yarn', 'mrope', 'nope'] },
-  { id: 'kv-sharing', short: 'MQA · GQA · MLA', parts: ['mqa', 'gqa', 'mla'] },
-  { id: 'sparse-compressed', short: 'DSA · CSA · HCA', parts: ['dsa', 'csa', 'hca'] },
-  // No-break spaces keep “Gated DeltaNet” whole and each “·” with the name before it, so a two-line
-  // sidebar entry breaks only between names.
-  { id: 'linear-attention', short: 'Mamba-2\u00a0· Gated\u00a0DeltaNet\u00a0· KDA', parts: ['mamba', 'gated-deltanet', 'kda'] },
+  { id: 'request-scheduling', parts: ['continuous-batching', 'chunked-prefill'] },
+  { id: 'position-encoding', parts: ['rope', 'yarn', 'mrope', 'nope'] },
+  { id: 'kv-sharing', parts: ['mqa', 'gqa', 'mla'] },
+  { id: 'sparse-compressed', parts: ['dsa', 'csa', 'hca'] },
+  { id: 'linear-attention', parts: ['mamba', 'gated-deltanet', 'kda'] },
 ];
 
 export const articleById: Record<string, Article> = Object.fromEntries(articles.map((a) => [a.id, a]));

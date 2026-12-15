@@ -1,0 +1,49 @@
+---
+// Render only the cited paths; use the same bytes that the reader can inspect.
+import { readFileSync } from 'node:fs';
+import snapshots from '../../data/snapshots.json';
+interface Props { model: keyof typeof snapshots; file?: string; fields: string[] }
+const { model, file = 'config.json', fields } = Astro.props;
+const meta = snapshots[model];
+if (!Object.hasOwn(meta.files, file)) throw new Error(`Unknown config: ${model}/${file}`);
+const original = JSON.parse(readFileSync(`public/snapshots/${model}/${file}`, 'utf8'));
+const subset: Record<string, unknown> = {};
+for (const field of fields) {
+  let from = original, to = subset;
+  const parts = field.split('.');
+  for (const [i, key] of parts.entries()) {
+    if (!Object.hasOwn(from, key)) throw new Error(`Missing field: ${model}/${file}/${field}`);
+    from = from[key];
+    if (i === parts.length - 1) to[key] = from;
+    else to = (to[key] ??= {}) as Record<string, unknown>;
+  }
+}
+const timestamp = ('extraFetch' in meta && (meta.extraFetch as Record<string, string>)[file]) || meta.fetched;
+const source = `https://huggingface.co/${meta.repo}`;
+const pinned = `${source}/blob/${meta.sha}`;
+const local = `${import.meta.env.BASE_URL}snapshots/${model}/`;
+---
+<aside class="sample" data-config={model} data-file={file}>
+  <div class="source"><a href={`${source}/tree/${meta.sha}`}><strong>{meta.repo}</strong></a><a href={`${pinned}/${file}`}>{file} · 字段节选</a></div>
+  <pre data-language="json"><code>{JSON.stringify(subset, null, 2)}</code></pre>
+  <details>
+    <summary>配置来源与原始文件 · {meta.sha.slice(0,8)}</summary>
+    <dl>
+      <dt>提交</dt><dd><a href={`${source}/commit/${meta.sha}`}>{meta.sha}</a></dd>
+      <dt>快照时间</dt><dd><time datetime={timestamp}>{timestamp.slice(0,19).replace('T',' ')} UTC</time></dd>
+      <dt>许可</dt><dd><a href={`${pinned}/${meta.licenseFile}`}>{meta.license}</a>{meta.cardLicense === 'other' && '（模型卡的 license 为 other，license_name 为 apache-2.0；以该提交的 LICENSE 为准）'}</dd>
+      <dt>本站快照</dt><dd class="files">{Object.keys(meta.files).map(name => <a href={local+name}>{name}</a>)}</dd>
+    </dl>
+  </details>
+</aside>
+<style>
+  .sample { margin: var(--space-6) 0 var(--space-8); font-size: var(--t-ui); overflow-wrap: anywhere; }
+  .source { display: flex; flex-wrap: wrap; gap: .2rem 1rem; justify-content: space-between; }
+  .sample :global(.code-frame) { margin-block: .6rem; }
+  summary { cursor: pointer; color: var(--brand); padding: .45rem 0; }
+  dl { display: grid; grid-template-columns: auto minmax(0,1fr); gap: .3rem 1rem; margin: .35rem 0; }
+  dt { color: var(--soft); }
+  dd { margin: 0; min-width: 0; }
+  .files { display: flex; flex-wrap: wrap; gap: .1rem 1rem; }
+  .files a { min-width: 0; }
+</style>

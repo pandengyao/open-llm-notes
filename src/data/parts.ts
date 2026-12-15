@@ -217,6 +217,50 @@ export const parts: Part[] = [
   { id: 'distillation', name: '蒸馏', full: 'Knowledge Distillation', map: 'post', slot: 'post',
     question: '教师和学生的首选 token 相同，学生还需要学习哪些信息？', relations: [
       { to: 'sft', type: 'pairs_with', why: '逐 token 分布蒸馏和监督微调都可以写成交叉熵，前者用教师分布作为软目标' }] },
+  { id: 'vlm', name: 'VLM', full: 'Vision-Language Model', map: 'model', slot: 'embed',
+    question: '一张图在对话模板里只占一个标记，为什么进入语言主干后却要占几十个位置？', relations: [
+      { to: 'vit', type: 'needs', why: '从像素到图像块，每个特征在合并前对应哪个网格位置？' },
+      { to: 'mrope', type: 'pairs_with', why: '空间坐标如何进入查询与键的旋转角度？' }] },
+  { id: 'omni', name: 'Omni', full: 'Omni-modal Model', map: 'model', slot: 'embed',
+    question: '同一秒的视频和音频会产生不同数量的向量，模型怎样知道它们发生在同一时刻？', relations: [
+      { to: 'vlm', type: 'needs', why: '先区分图像标记、视觉特征和语言模型位置。' },
+      { to: 'kv-cache', type: 'pairs_with', why: '音视频位置也要占用语言主干的键值缓存。' }] },
+  { id: 'serving-metrics', name: '推理性能指标', full: 'TTFT · TPOT · Goodput · Roofline', map: 'serving', slot: 'schedule',
+    question: '每秒输出的 token 更多，为什么达标的请求反而可能更少？', relations: [
+      { to: 'kv-cache', type: 'needs', why: '估计每轮解码需要读取多少键值。' },
+      { to: 'pd-disaggregation', type: 'pairs_with', why: '分离资源池会同时改变排队和传输开销。' }] },
+  { id: 'parallelism', name: '分布式并行', full: 'Data · Tensor · Pipeline Parallelism', map: 'serving', slot: 'kernel',
+    question: '同样是两张卡，何时拼接输出，何时必须先把部分结果相加？', relations: [
+      { to: 'swiglu', type: 'needs', why: 'FFN 的两次投影可以用互补的切分方式。' },
+      { to: 'expert-parallel', type: 'pairs_with', why: '稀疏专家还需要按路由把 token 分发到不同设备。' }] },
+  { id: 'training-memory', name: 'ZeRO', full: 'Zero Redundancy Optimizer', map: 'serving', slot: 'kernel',
+    question: '模型状态分到四张卡上，为什么每张卡的峰值显存不会直接降到四分之一？', relations: [
+      { to: 'parallelism', type: 'needs', why: '先区分样本副本和层内切片。' },
+      { to: 'sft', type: 'pairs_with', why: '只训练适配器会改变需要梯度和优化器状态的参数集合。' }] },
+  { id: 'reward-model', name: '奖励建模', full: 'Reward Modeling · Bradley–Terry', map: 'post', slot: 'post',
+    question: '比较数据能确定两个回答相差多少，能否确定其中一个回答值几分？', relations: [
+      { to: 'sft', type: 'needs', why: '相同的回答边界是比较候选的前提。' },
+      { to: 'dpo', type: 'pairs_with', why: 'DPO 将独立打分器换成相对参考策略的概率比。' }] },
+  { id: 'ppo-gae', name: 'PPO 与 GAE', full: 'Proximal Policy Optimization · Generalized Advantage Estimation', map: 'post', slot: 'post',
+    question: '最后一个动作才得到奖励，前面每一步的更新强度如何确定？', relations: [
+      { to: 'reward-model', type: 'needs', why: '标量偏好分怎样成为末端奖励？' },
+      { to: 'grpo', type: 'pairs_with', why: '比较逐状态的价值基线和同题采样的组基线。' }] },
+  { id: 'rloo', name: 'RLOO', full: 'REINFORCE Leave-One-Out', map: 'post', slot: 'post',
+    question: '用同一提示的其他回答估计基线时，为什么要剔除正在评分的回答？', relations: [
+      { to: 'ppo-gae', type: 'needs', why: '比较逐步价值估计和整条序列的回报。' },
+      { to: 'grpo', type: 'pairs_with', why: '留一和组内标准化如何改变梯度尺度？' }] },
+  { id: 'rlvr-prm', name: 'RLVR 与 PRM', full: 'Reinforcement Learning with Verifiable Rewards · Process Reward Model', map: 'post', slot: 'post',
+    question: '最终答案通过验证，能否断定每一步推理都成立？', relations: [
+      { to: 'reward-model', type: 'needs', why: '步骤评分和回答级偏好分的标签不同。' },
+      { to: 'grpo', type: 'pairs_with', why: '同一组的所有答案都通过时，结果奖励的相对信号会消失。' }] },
+  { id: 'agent-rl', name: 'Agentic RL', full: 'Agentic Reinforcement Learning', map: 'post', slot: 'post',
+    question: '工具返回的内容改变了后续决策，为什么不能把这些 token 也当作策略动作训练？', relations: [
+      { to: 'ppo-gae', type: 'needs', why: '截断轨迹需要区分自举与跨回合递推。' },
+      { to: 'sft', type: 'pairs_with', why: '回答掩码与多轮动作掩码在哪里相同？' }] },
+  { id: 'on-policy-distillation', name: '在策略蒸馏', full: 'On-Policy Distillation · Reasoning Distillation', map: 'post', slot: 'post',
+    question: '教师示范里从未出现的错误前缀，学生如何获得纠错信号？', relations: [
+      { to: 'distillation', type: 'needs', why: '比较相同前缀上的教师和学生分布。' },
+      { to: 'rlvr-prm', type: 'pairs_with', why: '筛选推理轨迹时要区分最终答案与中间步骤。' }] },
 ];
 
 export const partById = Object.fromEntries(parts.map((p) => [p.id, p]));

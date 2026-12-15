@@ -17,7 +17,7 @@ export async function getStaticPaths() {
     ...parts.filter((p) => !written.has(p.id) && !articleOf[p.id]).map((p) => ({ params: { slug: p.id }, props: { entry: null, partId: p.id } })),
     ...parts.filter((p) => articleOf[p.id]).map((p) => ({
       params: { slug: p.id },
-      props: { entry: null, partId: p.id, movedTo: topics.find((e: any) => slugOf(e) === articleOf[p.id].id)?.data.title ?? articleOf[p.id].short },
+      props: { entry: null, partId: p.id, movedTo: topics.find((e: any) => slugOf(e) === articleOf[p.id].id)?.data.title ?? p.name },
     })),
   ];
 }

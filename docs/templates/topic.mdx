@@ -1,5 +1,7 @@
 ---
 title: "Component name: the claim this page establishes"
+navTitle: "Short, unique sidebar term"
+keywords: []
 question: "The single question this page answers, in the reader's words."
 takeaway: "The one-sentence answer, revealed after reading. It must not repeat the essence sentence at the top of the page."
 prerequisites: []
@@ -19,6 +21,7 @@ prerequisites: []
     question. No “this article introduces”, no definition first. Two or three sentences. */}
 
 import Predict from '../../../components/common/Predict.svelte';
+import TraceFigure from '../../../components/common/TraceFigure.astro';
 
 ## First section: name the object, not a colloquial phrase
 
@@ -40,6 +43,22 @@ where $d$ is the head dimension, and $q$ and $k$ are the query and key vectors o
     mechanism, work through the intermediate values, and state where the example stops
     matching production. For a numerical trace, add data in src/figures/traces.ts,
     labels in src/i18n/traces.ts, and a caption in MDX. */}
+
+<TraceFigure locale="zh" id="replace-with-your-trace" caption="图 1　Replace with a localized explanation of the comparison." />
+
+<p class="python-note" id="python-example"><strong>教学简化版</strong>　State exactly which dimensions, data or hardware assumptions are simplified.</p>
+
+```python
+from math import sqrt
+
+q, k = [3, -2, 1, 4], [1, 2, -1, 2]
+score = sum(a*b for a, b in zip(q, k)) / sqrt(len(q))
+assert score == 3
+```
+
+{/* Use Python for algorithms. Check assertions against non-degenerate inputs.
+    For real checkpoint evidence see ConfigSample, FileEvidence and FileRun
+    in the VLM article, and docs/review/atlas-edition.md for provenance. */}
 
 <Predict
   client:visible={{ rootMargin: "400px" }}

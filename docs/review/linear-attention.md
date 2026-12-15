@@ -49,3 +49,13 @@ Second article of the attention-variant merge (plan: `.planning/attention-merge.
 **Where.** [**线性注意力与状态空间：衰减、写入和纠错**](https://pandengyao.github.io/open-llm-notes/linear-attention/#worked-example), **一次带衰减的纠错写入**. See the [edition ledger](reader-edition.md) for title history and shared browser checks.
 
 **Status: Resolved.** The revised essence remains pending human review.
+
+## 2026-12-15 · Illustrated atlas
+
+**Question.** Can a write alter another lookup even with a fixed state size?
+
+**Answer.** The two-dimensional update changes an overlapping direction. The code checks the retained state and readout separately.
+
+**Where.** [**线性注意力与状态空间：衰减、写入和纠错**](../../src/content/topics/zh/linear-attention.mdx) · **一次带衰减的纠错写入** and `#python-example`. Trace: `linear-attention`.
+
+**Status: Resolved.** [Shared checks and scope](atlas-edition.md). This is not an essence verification.

@@ -1,5 +1,7 @@
 ---
 title: 因果自注意力：Q、K 打分与 V 聚合
+navTitle: 因果自注意力
+prerequisites: [zh/embedding]
 question: 相同的输入为什么投影成 Q、K、V 三组向量？屏蔽未来位置后，一行注意力究竟取回什么？
 takeaway: 不计 dropout 和输出投影，单头注意力是可见位置上 V 的加权平均；改变 K 可以重新分配权重，只改变 V 则不会。
 ---
@@ -66,6 +68,21 @@ o_3=\frac{(2,1)+2(0,3)+4(3,-1)}7=(2,3/7).
 $$
 
 若先对整行归一化、再把未来权重清零，分母仍是 $15$，可见权重之和只有 $7/15$。推广到批大小 $B$、头数 $H$、序列长度 $S$、头维度 $d$，等宽的 Q、K、V 形状均为 $[B,H,S,d]$；完整分数形状为 $[B,H,S,S]$。每头有 $S(S+1)/2$ 个有效位置对，分块内核不必把整张矩阵写回显存。
+
+<p class="python-note" id="python-example"><strong>教学简化版</strong>　用可见前缀模拟一行掩码。最后一个值故意取大数，若把它纳入归一化，两个分量都会出错。</p>
+
+```python
+from math import exp, log, isclose
+
+scores = [0, log(2), log(4), log(8)]
+values = [(2, 1), (0, 3), (3, -1), (9, 8)]
+visible = scores[:3]
+m = max(visible)
+w = [exp(s - m) for s in visible]
+y = [sum(p*v for p, v in zip(w, col)) / sum(w)
+     for col in zip(*values[:3])]
+assert isclose(y[0], 2) and isclose(y[1], 3/7)
+```
 
 把 $q_i \cdot k_j$ 展开就是 $h_i^\top W_Q^\top W_K\, h_j$。中间的矩阵 $M = W_Q^\top W_K$ 是学出来的，不必对称，也不必让对角线最大，因此不再强制两个方向使用相同的分数，也不要求当前位置得分最高。
 

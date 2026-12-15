@@ -38,6 +38,9 @@ export function enhanceArticle(article: HTMLElement, text: ArticleText = t('zh')
     if (table.parentElement) alignTableEnd(table, table.parentElement);
   }));
 
+  article.querySelectorAll<HTMLElement>('[data-capture] .scan').forEach((element) => {
+    trackOverflow(element, { focusable: true });
+  });
   article.querySelectorAll<HTMLElement>('.katex-display:not(astro-island *), [data-trace] .plot').forEach((element) => {
     const hint = document.createElement('span');
     hint.className = 'scroll-hint';
@@ -75,7 +78,7 @@ export function enhanceArticle(article: HTMLElement, text: ArticleText = t('zh')
     if (!code) return;
 
     const language = block.dataset.language ?? code.className.match(/(?:^|\s)language-(\S+)/)?.[1];
-    const languageName = ({ js: 'JavaScript', ts: 'TypeScript', py: 'Python', python: 'Python', bash: 'Shell', text: '纯文本' } as Record<string, string>)[language ?? ''] ?? language ?? '代码';
+    const languageName = ({ js: 'JavaScript', ts: 'TypeScript', json: 'JSON', py: 'Python', python: 'Python', bash: 'Shell', text: '纯文本' } as Record<string, string>)[language ?? ''] ?? language ?? '代码';
     const frame = document.createElement('div');
     frame.className = 'code-frame';
     const bar = document.createElement('div');

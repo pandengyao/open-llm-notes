@@ -1,5 +1,7 @@
 ---
 title: HiCache：分层 KV 存储与回迁成本
+navTitle: HiCache
+prerequisites: [zh/radix-attention]
 question: 命中了主机内存或外部存储中的前缀缓存，什么时候取回它反而比重新预填充更慢？
 takeaway: 命中只表示缓存存在；要让时延下降，无法被计算掩盖的取回时间还要短于重算时间。
 ---
@@ -70,6 +72,19 @@ $$
 <TraceFigure locale="zh" id="hicache" caption="图 1　横向比较相同命中长度的耗时，单位为毫秒。短前缀的固定启动开销占比更大。" />
 
 图 1 中命中 $32$ 个 token 仍应重算，命中 $128$ 个则可节省 $0.56\,\mathrm{ms}$。这些是局部线性模型的假设值。实际带宽可能被并发请求分摊，预取也可能与计算重叠；应按未隐藏的等待时间重新求交点。
+
+<p class="python-note" id="python-example"><strong>教学简化版</strong>　分别核算启动成本和随长度增长的部分，临界点相等时不算回迁获益。这里不假设传输与计算重叠。</p>
+
+```python
+from math import isclose
+
+def cost(n):
+    return 2 + .01*n, .03*n
+
+assert isclose(*cost(100))
+choices = [a < b for a, b in map(cost, [32, 128, 256])]
+assert choices == [False, True, True]
+```
 
 ## 设计取舍
 

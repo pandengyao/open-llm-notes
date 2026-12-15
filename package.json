@@ -7,7 +7,7 @@
     "build": "astro build",
     "preview": "astro preview",
     "check": "astro check",
-    "test": "node --test scripts/tests/*.test.mjs && node scripts/check-content.mjs",
+    "test": "node --test scripts/tests/*.test.mjs && node scripts/check-content.mjs && python3 -I scripts/check-examples.py && python3 -I scripts/model-snapshots.py && python3 -I scripts/inspect-model-files.py",
     "check:content": "node scripts/check-content.mjs"
   },
   "dependencies": {
@@ -24,6 +24,7 @@
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
+    "@types/node": "^24.19.5",
     "pagefind": "^1.6.0",
     "typescript": "^6.0.3",
     "yaml": "^2.9.1"

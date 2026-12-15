@@ -1,0 +1,88 @@
+---
+// Retain original pixels and line numbers. Explanation belongs beside the source,
+// not in painted annotations or unreadably scaled-down screenshots.
+import { provenance, manifest, observations, observationRoot } from '../../lib/observations';
+interface Props {
+  model: string; shot?: string; alt?: string; caption?: string;
+  tensors?: string[]; prefix?: string; files?: string[];
+}
+const { model, shot, alt, caption, tensors = [], prefix = '', files = [] } = Astro.props;
+const src = provenance(model);
+const capture = shot ? manifest().screenshots[shot] : undefined;
+const records = observations();
+if (shot && (!capture || capture.model !== model || !alt || !caption)) throw new Error(`Invalid screenshot ${shot}`);
+const image = `${observationRoot}${shot}.webp`;
+const selected = tensors.map(suffix => {
+  const name = prefix + suffix;
+  const tensor = records.tensors[model]?.[name];
+  if (!tensor || !src.header) throw new Error(`Missing header metadata: ${model}/${name}`);
+  return { name, suffix, ...tensor };
+});
+const links = [...new Set([...files, ...(capture?.file ? [capture.file] : []),
+  ...(tensors.length && src.files.includes('model.safetensors.index.json') ? ['model.safetensors.index.json'] : [])])];
+for (const file of links) if (!src.files.includes(file)) throw new Error(`Unverified source: ${model}/${file}`);
+---
+<aside class="file-evidence" data-evidence={model}>
+  <div class="source-line">
+    <a href={src.tree}><strong>{src.repo}</strong></a>
+    {links.map(file => <a href={src.blob+file}>{file.split(/(?<=\/)/).map(segment => <>{segment}<wbr /></>)}</a>)}
+  </div>
+  {capture && <figure data-capture={shot}>
+    <div class="scan" role="region" aria-label={alt}>
+      <a href={image} aria-label={`查看原尺寸截图：${alt}`}>
+        <img src={image} alt={alt} width={capture.width} height={capture.height} loading="lazy" decoding="async" style={`--scan-width:${capture.width/2}px`} />
+      </a>
+    </div>
+    <div class="scan-tools">
+      <span>左右滑动查看完整截图</span>
+      <a href={image} aria-label={`查看原图：${alt}`}>查看原图</a>
+    </div>
+    <figcaption>{caption}</figcaption>
+  </figure>}
+  {selected.length > 0 && <div class="tensors" data-tensors={model}>
+    {prefix && <div class="prefix">张量名前缀 <code>{prefix}</code></div>}
+    <dl>{selected.map(t => <div data-tensor={t.name}>
+      <dt>{t.suffix}</dt><dd>[{t.shape.join(', ')}]</dd><dd>{t.dtype}</dd>
+    </div>)}</dl>
+    <div class="metadata">文件头：{src.header!.file} · <a href={observationRoot+'records.json'}>元数据记录</a></div>
+  </div>}
+  <details>
+    <summary>来源与版本 · {src.tag ?? src.sha.slice(0, 8)}</summary>
+    <div class="source-line"><a href={src.tree}>{src.sha}</a><a href={src.blob+src.licenseFile}>{src.license}</a>
+    <span>获取于 {src.date}</span></div>
+    {capture && <div>Hugging Face 原页截图 · {capture.first ? `第 ${capture.first}–${capture.last} 行` : '文件目录'} · <time datetime={capture.captured}>{capture.captured.slice(0,19).replace('T',' ')} UTC</time></div>}
+    {selected.length > 0 && <div>仅解析 Safetensors 的长度前缀和 JSON 文件头（{src.header!.length} 字节），未读取张量数值。</div>}
+    <div class="source-line">
+      <a href={observationRoot+'sources.json'}>文件路径与 SHA-256 清单</a>
+      <a href={observationRoot+'NOTICE.txt'}>转载与许可说明</a>
+    </div>
+  </details>
+</aside>
+<style>
+  .file-evidence { container-type: inline-size; margin: 1.65rem 0; overflow-wrap: anywhere; font-size: var(--t-ui); line-height: 1.75; }
+  .source-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: .05rem 1rem; }
+  .source-line > * { min-width: 0; }
+  figure { margin: .65rem 0; }
+  .scan { overflow-x: auto; border-block: 1px solid var(--line); padding-block: .6rem; }
+  .scan a { display: block; width: fit-content; margin: auto; }
+  .scan a:focus-visible { outline-offset: -2px; }
+  .scan img { display: block; width: clamp(calc(.88 * var(--scan-width)), 100cqw, var(--scan-width)); max-width: none; height: auto; }
+  .scan-tools { display: flex; justify-content: flex-end; align-items: baseline; color: var(--soft); font-size: var(--t-small); }
+  .scan-tools span { display: none; margin-right: auto; }
+  .scan[data-overflow] + .scan-tools span { display: block; }
+  .scan-tools a { padding-block: .6rem; }
+  figcaption { width: fit-content; margin: 0 auto; text-align: justify; color: var(--soft); font-size: var(--t-small); }
+  .tensors { margin-top: 1rem; }
+  .prefix, .metadata { color: var(--soft); }
+  dl { margin: .4rem 0; font: 500 .85rem/1.65 var(--font-code); color: var(--ink); border-bottom: 1px solid var(--line); }
+  dl > div { display: grid; grid-template-columns: minmax(0,1fr) 8rem 5rem; align-items: baseline; gap: .15rem 1rem; padding: .55rem 0; border-top: 1px solid var(--line); }
+  dd { margin: 0; white-space: nowrap; text-align: right; }
+  dd:last-child { color: var(--brand); }
+  @container (max-width: 35rem) {
+    dl > div { grid-template-columns: 1fr auto; }
+    dt { grid-column: 1 / -1; }
+    dd { text-align: left; }
+  }
+  summary { cursor: pointer; padding-block: .55rem; color: var(--brand); }
+  details { color: var(--soft); }
+</style>

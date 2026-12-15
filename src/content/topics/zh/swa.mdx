@@ -1,5 +1,7 @@
 ---
 title: 滑动窗口注意力：局部掩码与跨层感受野
+navTitle: 滑动窗口
+prerequisites: [zh/attention]
 question: 每层只能读最近几个 token，叠加多层后，最远能读到哪个位置的信息？
 takeaway: 若窗口宽度包含自身，每多一层最多再向前传播一个窗口宽度减一个位置；存在路径不保证信息无损。
 ---
@@ -49,6 +51,17 @@ $W$ 较大时这约等于 $k \times W$，Mistral 7B 论文（Jiang 等 2023，ar
 <TraceFigure locale="zh" id="swa" caption="图 1　从位置 7 沿局部因果注意力向前回溯。每层最多向左扩展两个位置。" />
 
 一般地，若层间没有其他跨位置连接，从位置 $i$ 逆推 $L$ 层，最早可达的是 $\max(1,i-L(W-1))$。这里序列从 $1$ 计起；实际若混入全局注意力层，范围就不能再按这个式子计算。可达只说明存在计算路径，并不保证沿途权重足够大。
+
+<p class="python-note" id="python-example"><strong>教学简化版</strong>　逐层回溯直接可见的索引，重叠区只算一次。这里不混入全局层或常驻前缀。</p>
+
+```python
+window = 3
+reach = {7}
+for _ in range(2):
+    reach = {j for i in reach
+             for j in range(max(1, i-window+1), i+1)}
+assert reach == {3, 4, 5, 6, 7}
+```
 
 ## 设计取舍
 

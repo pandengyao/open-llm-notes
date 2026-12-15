@@ -51,3 +51,13 @@ Third article of the attention-variant merge (plan: `.planning/attention-merge.m
 **Where.** [**MQA、GQA 与 MLA：共享 KV 头还是压缩表示**](https://pandengyao.github.io/open-llm-notes/kv-sharing/#worked-example), **同组查询头的不同输出**; **MLA 的投影吸收** · [MLA](https://pandengyao.github.io/open-llm-notes/kv-sharing/#mla-example). See the [edition ledger](reader-edition.md) for title history and shared browser checks.
 
 **Status: Resolved.** The revised essence remains pending human review.
+
+## 2026-12-15 · Illustrated atlas
+
+**Question.** How do we distinguish sharing from low-rank compression in code and in a real checkpoint?
+
+**Answer.** Four query heads use two different value groups; an independent non-square projection checks absorption. Compare the MLA branch dimensions and scale grid with the DeepSeek-V3 source and header.
+
+**Where.** [**MQA、GQA 与 MLA：键值共享与潜表示压缩**](../../src/content/topics/zh/kv-sharing.mdx) · **同组查询头的不同输出** and `#python-example`. Trace: `kv-sharing` · `mla-example`.
+
+**Status: Resolved.** [Shared checks and scope](atlas-edition.md). This is not an essence verification.

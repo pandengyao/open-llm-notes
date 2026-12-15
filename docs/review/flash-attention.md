@@ -11,3 +11,13 @@ Page: `src/content/topics/zh/flash-attention.mdx`
 **Where.** [**FlashAttention：在线 Softmax 与显存读写**](https://pandengyao.github.io/open-llm-notes/flash-attention/#worked-example), **跨块更新最大值与加权和**. See the [edition ledger](reader-edition.md) for title history and shared browser checks.
 
 **Status: Resolved.** The revised essence remains pending human review.
+
+## 2026-12-15 · Illustrated atlas
+
+**Question.** What needs rescaling when the maximum rises in the second tile?
+
+**Answer.** Both the exponential sum and the unnormalized value accumulator change basis. Compare the final division with the full-row weighted result.
+
+**Where.** [**FlashAttention：在线 Softmax 与显存读写**](../../src/content/topics/zh/flash-attention.mdx) · **跨块更新最大值与加权和** and `#python-example`. Trace: `flash-attention`.
+
+**Status: Resolved.** [Shared checks and scope](atlas-edition.md). This is not an essence verification.

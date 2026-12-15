@@ -1,5 +1,7 @@
 ---
 title: RMSNorm：不做中心化的均方根归一化
+navTitle: RMSNorm
+prerequisites: [zh/residual]
 question: 去掉 LayerNorm 的中心化步骤后，向量的均值、方向和尺度分别怎样变化？
 takeaway: RMSNorm 不减均值，统一缩放本身保留方向；逐维增益仍可改变方向，稳定项也使尺度不变性只近似成立。
 ---
@@ -80,6 +82,18 @@ newstest2014 上的 BLEU（Zhang 和 Sennrich 2019）：
 <TraceFigure locale="zh" id="rmsnorm" caption="图 1　中心化改变第一维的符号；均方根缩放保持方向，逐维增益再次改变方向。" />
 
 再乘逐维增益 $\gamma=(1,2,1/2)$，输出是 $(1,4,1)/\sqrt3$，均方根变为 $\sqrt2$，不再是 $1$。实际沿隐藏维度逐 token 计算，并保留正的稳定项，以处理接近零的输入。
+
+<p class="python-note" id="python-example"><strong>教学简化版</strong>　归一化后再施加增益。这里选非零向量并省略稳定项；零向量不能照此相除。</p>
+
+```python
+from math import sqrt, isclose
+
+x, gain = [1, 2, 2], [1, 2, 0.5]
+rms = sqrt(sum(v*v for v in x) / len(x))
+y = [v*g / rms for v, g in zip(x, gain)]
+assert isclose(rms, sqrt(3))
+assert [round(v, 3) for v in y] == [.577, 2.309, .577]
+```
 
 ## 归一化的位置：Pre-Norm 与 Post-Norm
 

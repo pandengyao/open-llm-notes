@@ -1,8 +1,13 @@
 ---
 title: GPTQ：逐列量化与二阶误差补偿
+navTitle: GPTQ
+keywords: [quantize_config.json, quantization_config, qweight, g_idx]
+prerequisites: [zh/quantization]
 question: 权重逐个舍入最接近原值，为什么线性层的输出反而可能偏得更远？
 takeaway: GPTQ 用校准输入的二阶信息把已量化列造成的输出误差分摊给剩余列；补偿效果取决于输入相关性。
 ---
+import FileEvidence from '../../../components/common/FileEvidence.astro';
+import ConfigSample from '../../../components/common/ConfigSample.astro';
 import TraceFigure from '../../../components/common/TraceFigure.astro';
 import GptqSteps from '../../../components/widgets/GptqSteps.svelte';
 import Predict from '../../../components/common/Predict.svelte';
@@ -57,6 +62,22 @@ $H_F$ 是 $H$ 只留 $F$ 里那些行和列的子矩阵。$\delta_F$ 在第 $q$ 
 <TraceFigure locale="zh" id="gptq" caption="图 1　固定第一列后，第二列的最优连续值越过舍入分界。第三行还不是可部署的离散权重。" />
 
 固定第一列为 $0$，第二列暂取连续值 $t$，输出变成 $(t,t)$。令损失导数 $2(t-0.95)+2(t-0.65)=0$，得到 $t=0.8$。如图 1，再量化为 $1$，总平方误差降到 $0.05^2+0.35^2=0.125$。这里用两列手解无阻尼问题；大矩阵按块更新，无法保证贪心顺序得到全局最优离散解。
+
+<p class="python-note" id="python-example"><strong>教学简化版</strong>　固定第一列后，把剩余残差投影到第二行校准输入，再做一次离散舍入。这里不求大矩阵的逆。</p>
+
+```python
+from math import isclose
+
+a, b = [2, 1], [1, 1]
+target = [.3*x + .35*y for x, y in zip(a, b)]
+t = sum(v*y for v, y in zip(target, b)) / sum(y*y for y in b)
+
+def error(w):
+    return sum((v-w*y)**2 for v, y in zip(target, b))
+
+assert isclose(t, .8) and isclose(error(0), 1.325)
+assert isclose(error(round(t)), .125)
+```
 
 ### 扩展到 1750 亿参数
 
@@ -118,6 +139,20 @@ OPT-175B，WikiText2 困惑度（越低越好；GPTQ 论文表 3、表 5）。�
 - **只量化权重，乘法照样是 16 位**。论文写明，主流硬件没有 FP16 × INT4 的混合精度乘法，GPTQ 不加速乘法本身（第 1 节）。快在少读字节：生成时一次只算一个 token，矩阵乘向量受显存带宽限制。论文表 6：3 位 OPT-175B 在一张 A100 上每个 token 71 ms，16 位要 5 张 A100、230 ms。大批量或长输入的预填充是算力瓶颈，这时省下的读取时间占比就小了。
 - **结果和顺序有关**。下一节的例子就是这样。
 - **只管一层的输出**。每一层各自最小化自己的重建误差，层与层之间的误差靠“用量化后的前一块算下一块的输入”来部分照顾，不保证整个模型最优。
+
+## 同一种算法的两种配置入口
+
+<FileEvidence model="gptq" shot="gptq" alt="GPTQ 量化配置第 20 行是 4 位，第 25 行关闭激活排序，第 29 行每组 128 个元素，第 35–36 行是 GPTQ 与对称量化。" caption="图 2　Qwen2.5-7B-Instruct-GPTQ-Int4 的量化参数嵌在 config.json 里。第 23 行的阻尼和第 25 行的列排序是求解设置，不是运行时的采样开关。" />
+
+图 2 中 `bits=4`、`group_size=128`、`sym=true`。`desc_act=false` 表示不按激活重要性降序排列列；`damp_percent=0.01` 是阻尼设置，不代表最后的量化误差为 1%。对照另一个公开发布者提供的独立文件：
+
+<ConfigSample model="sidecar" file="quantize_config.json" fields={['bits','group_size','desc_act','damp_percent','sym','true_sequential']} />
+
+这是 TheBloke 发布的 Mistral 量化版本，不是 Mistral 官方原始权重。它同为四位、组大小 128，却启用了激活排序。两份文件互为对照，不能把独立文件叠加到第一份模型上。仅有 `bits` 也无法确定张量布局。
+
+<FileEvidence model="gptq" prefix="model.layers.0.self_attn.q_proj." tensors={['qweight','qzeros','scales','g_idx','bias']} />
+
+`qweight` 的存储类型是 I32，按四位打包，一个整数可放八项。原矩阵的 $3584$ 个输入通道压成 $448$ 行，尺度沿输入按组共享，故有 $3584/128=28$ 行。`g_idx` 为每个输入位置留一个组索引；它的存在本身不能证明开启了列排序。对照 <PartLink id="awq" /> 的打包轴。
 
 ## 思考题
 

@@ -1,5 +1,7 @@
 ---
 title: MoE 路由：专家选择偏置与负载均衡
+navTitle: MoE 路由
+prerequisites: [zh/moe]
 question: 用偏置平衡专家负载时，为什么选专家的分数和加权输出的系数要分开计算？
 takeaway: 在带负载偏置的路由中，偏置可以改变入选集合，混合权重仍由入选专家的原始亲和度决定。
 ---
@@ -81,6 +83,20 @@ $$
 <TraceFigure locale="zh" id="moe-routing" caption="图 1　偏置使专家 3 取代专家 2，输出权重仍从原分数计算。" />
 
 入选的是专家 $1,3$。用**原分数**归一化得到 $(0.8,0.4)/1.2=(2/3,1/3)$。若误把偏置也带入输出，比例会变成 $(4/7,3/7)$。实际路由还可能对权重整体乘一个系数，更新负载偏置要统计整个批次，不能只看这个 token。
+
+<p class="python-note" id="python-example"><strong>教学简化版</strong>　用校正后的分数选集合，再回到原分数求权重。这里未加入设备约束、路由缩放因子和共享专家。</p>
+
+```python
+from math import isclose
+
+s, bias = [.8, .6, .4], [0, -.15, .2]
+order = sorted(range(3), key=lambda i: s[i] + bias[i],
+               reverse=True)
+chosen = order[:2]
+z = sum(s[i] for i in chosen)
+assert chosen == [0, 2]
+assert isclose(s[0] / z, 2/3) and isclose(s[2] / z, 1/3)
+```
 
 ## 设计取舍
 

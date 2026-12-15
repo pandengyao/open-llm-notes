@@ -18,6 +18,19 @@ export interface Essence {
 
 // 2026-12-15: the post-training entries and the revised article leads are pending human review.
 export const essence: Record<string, Essence> = {
+  // 2026-12-15: modality, systems and post-training additions pending human review.
+  'request-scheduling': { text: '连续批处理决定每轮有哪些请求，分块预填充决定这一轮分给长提示多少 token，两者共同决定等待时间。' },
+  'vlm': { text: '在拼接式视觉语言模型中，处理器把图像占位符展开成一段位置，视觉编码器与连接器为这些位置提供连续向量。' },
+  'omni': { text: 'Qwen2.5-Omni 把音视频特征按时间段交错送入 Thinker，再由 Talker 根据理解结果生成语音码。' },
+  'serving-metrics': { text: '推理服务要同时衡量开始输出的等待时间、后续生成节奏和单位时间内满足约束的请求数。' },
+  'parallelism': { text: '并行策略决定哪一维由设备分担，也决定哪一步必须交换激活、部分和或梯度。' },
+  'training-memory': { text: 'ZeRO 沿数据并行组拆分冗余状态，激活重计算则用额外前向换取更少的中间结果保存。' },
+  'reward-model': { text: '奖励模型把同一提示下的回答偏好转为标量分数差的监督信号。' },
+  'ppo-gae': { text: 'GAE 用价值预测和未来奖励估计逐步优势，PPO 再用裁剪代理目标更新策略。' },
+  'rloo': { text: 'RLOO 用同一提示的其余回答估计当前回答的奖励基线，把整条生成序列视为一次动作。' },
+  'rlvr-prm': { text: '结果验证器判断终点是否达标，过程奖励模型为中间步骤提供局部证据，两者都不能自动确定每一步的因果贡献。' },
+  'agent-rl': { text: '智能体强化学习把模型动作与环境反馈交替组成轨迹，只对策略实际采样的动作分配更新信号。' },
+  'on-policy-distillation': { text: '在策略蒸馏让学生访问自己的前缀，再由教师提供局部目标；推理轨迹蒸馏则把解题过程本身纳入监督。' },
   sft: { text: '监督微调用示范回答训练条件生成；仅监督回答时，提示仍参与前向计算，但提示 token 不作为损失目标。' },
   dpo: { text: 'DPO 把同一提示下的偏好判断转成二分类，让选中回答相对参考策略的对数概率增量高于落选回答。' },
   grpo: { text: '结果监督下的 GRPO 用同一提示下多份回答的相对奖励估计优势，不另训练价值模型。' },

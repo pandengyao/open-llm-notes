@@ -1,5 +1,7 @@
 ---
 title: DPO：偏好对与参考策略的对数概率比
+navTitle: DPO 偏好优化
+prerequisites: [zh/reward-model]
 question: 两个回答的概率都下降时，偏好损失也可能下降吗？
 takeaway: DPO 比较偏好对相对于参考策略的对数概率差；增大相对优势不保证选中回答的绝对概率上升。
 ---
@@ -42,6 +44,21 @@ $$
 
 图 2 的新间隔为 $\ln(0.3/0.4)-\ln(0.1/0.2)=\ln(3/2)$，偏好概率提高到 $3/5$，损失降到 $\ln(5/3)$。其他回答接收了转移出的概率质量。这是两份可行分布的对照，不是一次梯度更新的保证。实际比较的是整条回答的对数概率之和，而非单个 token 的概率。
 
+<p class="python-note" id="python-example"><strong>教学简化版</strong>　输入是整条回答的对数概率。分段计算对数和，避免在负间隔很大时直接取指数上溢。</p>
+
+```python
+from math import exp, log, log1p, isclose
+
+def loss(chosen, rejected, ref_c, ref_r, beta):
+    d = beta * ((chosen - ref_c) - (rejected - ref_r))
+    return max(0, -d) + log1p(exp(-abs(d)))
+
+ref = log(.4), log(.2)
+a = loss(*ref, *ref, 1)
+b = loss(log(.3), log(.1), *ref, 1)
+assert isclose(b, log(5/3)) and b < a
+```
+
 ## 实现与取舍
 
 对 $B$ 对样本，可以把两组回答沿批维拼成 $2B$ 条序列。若补齐长度为 $S$，词表大小为 $V$，模型输出形状为 $[2B,S,V]$。沿词表做 `log_softmax`，用移位后的回答 ID 取值，屏蔽提示与填充，再沿序列**求和**得到 $2B$ 个序列对数概率。先对每个回答求平均会改变原始目标的长度权重。
@@ -49,6 +66,8 @@ $$
 参考策略不更新，可在提示模板、分词、截断和参考权重都固定的前提下预计算其分数。若截断抹去了两个回答的唯一区别，这一对的间隔恒为零，梯度也相互抵消。离线偏好对并不自动覆盖更新后模型会生成的错误。
 
 **推导依据：Rafailov 等，2023，arXiv 2305.18290，§3–4，式 3–7。** 这里讨论原始成对目标，不把论文在摘要和对话任务中的比较推广到其他数据集。
+
+与先学一个<PartLink id="reward-model" />再用 <PartLink id="ppo-gae" /> 更新策略不同，DPO 把偏好误差直接传给策略。比较只约束同一提示内的差，不能从隐式奖励的绝对值推断不同提示的难度。
 
 ## 思考题
 

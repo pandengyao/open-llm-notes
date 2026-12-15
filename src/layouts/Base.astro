@@ -13,7 +13,7 @@ const aliases: Record<string, string> = {
   'kv-cache': '缓存 键值缓存', 'attention-scaling': '根号 缩放 除以根号d √d 缩放因子 sdpa scaled_dot_product_attention', gqa: '分组 分组查询', mqa: '多查询 共用', mha: '多头', mla: '潜在 压缩',
   rope: '旋转 位置编码', yarn: '长上下文 外推', nope: '无位置编码', swa: '滑动窗口', moe: '专家 混合专家', 'expert-parallel': '专家并行',
   rmsnorm: '残差 归一化', 'qk-norm': '归一化', tokenizer: '分词 切词', embedding: '词向量 嵌入', sampling: '采样 温度',
-  'flash-attention': '算子 显存', 'paged-attention': '分页', 'radix-attention': '前缀缓存 基数树', quantization: '量化 低精度',
+  'flash-attention': '算子 显存', 'paged-attention': '分页', 'radix-attention': '前缀缓存 基数树',
   'speculative-decoding': '投机 草稿', 'continuous-batching': '批处理 调度', 'gated-deltanet': '线性注意力', kda: '线性注意力',
 };
 import { t, type Locale } from '../i18n';
@@ -23,7 +23,7 @@ import { parts } from '../data/parts';
 import { experiments, experimentAnchor, type ExperimentId } from '../data/experiments';
 import { articles, pathOf, writtenParts } from '../data/articles';
 import { models, familyName } from '../data/models';
-import { getCollection } from 'astro:content';
+import { articleIndex } from '../lib/titles';
 
 interface Props { title?: string; description?: string; section?: SectionId | null; toc?: boolean; sidebarLabel?: string; lang?: Locale; altHref?: string }
 const { title, description, section = null, sidebarLabel = title, lang = 'zh', altHref } = Astro.props;
@@ -39,15 +39,25 @@ const hasStripOutline = Astro.slots.has('strip');
 const hasToc = Astro.props.toc ?? Astro.slots.has('toc');
 
 // The search index is generated at build time from each section's content data.
-const topics = (await getCollection('topics')).filter((e: any) => e.id.startsWith('zh/'));
-const readyIds = writtenParts(topics.map((e: any) => e.id.replace(/^zh\//, '')));
-const mergedArticles = articles.map((a) => ({ article: a, entry: topics.find((e: any) => e.id === `zh/${a.id}`) })).filter((x) => x.entry);
-const titles = new Map(topics.map((entry) => [entry.id.slice(3), entry.data.title] as const));
+const index = await articleIndex();
+const readyIds = writtenParts(index.keys());
 const searchIndex = [
   // Search the same leads readers see in the article, plus short names and aliases.
   // A component explained inside a merged article links to its section there; the article itself gets an entry of its own
-  ...parts.map((p) => ({ title: titles.get(p.id) ?? p.name, sub: p.full ?? '', q: p.question, extra: `${p.name} ${essence[p.id]?.text ?? ''} ${aliases[p.id] ?? ''}`, href: base + pathOf(p.id), kind: '组件', ready: readyIds.has(p.id) })),
-  ...mergedArticles.map(({ article, entry }: any) => ({ title: entry.data.title, sub: article.short, q: entry.data.question, extra: article.parts.map((id: string) => aliases[id] ?? '').join(' '), href: `${base}${article.id}/`, kind: '组件', ready: true })),
+  ...parts.map((p) => {
+    const entry = index.get(p.id);
+    return {
+      title: entry?.title ?? p.name, sub: p.full ?? '', q: entry?.question ?? p.question,
+      extra: [entry?.navTitle, entry?.takeaway, ...(entry?.keywords ?? []), p.name, essence[p.id]?.text, aliases[p.id]].filter(Boolean).join(' '),
+      href: base + pathOf(p.id), kind: '组件', ready: readyIds.has(p.id),
+    };
+  }),
+  ...articles.flatMap(article => {
+    const entry = index.get(article.id);
+    return entry ? [{ title: entry.title, sub: entry.navTitle, q: entry.question,
+      extra: [entry.takeaway, ...entry.keywords, ...article.parts.map(id => aliases[id])].filter(Boolean).join(' '),
+      href: `${base}${article.id}/`, kind: '组件', ready: true }] : [];
+  }),
   ...(Object.keys(experiments) as ExperimentId[]).map((id) => {
     const item = experiments[id];
     return { title: item.title, sub: '', q: item.action, extra: `${item.topic} ${item.observe}`, href: base + pathOf(item.topic, experimentAnchor(id)), kind: '实验' };

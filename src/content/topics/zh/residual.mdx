@@ -1,5 +1,7 @@
 ---
 title: 残差连接：恒等路径与梯度传播
+navTitle: 残差连接
+prerequisites: [zh/embedding]
 question: 给子层输出加回输入，为什么能改变深层网络的梯度传播，却不能保证梯度始终稳定？
 takeaway: 残差连接在局部雅可比中保留恒等项；其他分支的导数仍可能与它相消，或在多层累积时放大。
 ---
@@ -60,6 +62,15 @@ $$
 <TraceFigure locale="zh" id="residual" caption="图 1　恒等路径原样传回上游梯度，分支梯度与它相加后可以抵消，也可以放大。" />
 
 图 1 的两个方向分别出现相消与放大。真实网络的雅可比通常不是对角矩阵，而且随输入和层变化。恒等路径提供直接通道，但不能为总梯度范数给出严格的正下界。
+
+<p class="python-note" id="python-example"><strong>教学简化版</strong>　分别计算恒等分支和残差分支的梯度，选用对角雅可比省去矩阵转置。一般情形不能直接逐元素相乘。</p>
+
+```python
+g, diagonal = [2, -3], [-1, 0.5]
+branch = [x*d for x, d in zip(g, diagonal)]
+grad = [a+b for a, b in zip(g, branch)]
+assert branch == [-2, -1.5] and grad == [0, -4.5]
+```
 
 ### Transformer 里的残差流
 

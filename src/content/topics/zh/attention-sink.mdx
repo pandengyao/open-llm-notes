@@ -1,5 +1,7 @@
 ---
 title: Attention Sink：归一化约束与输出门控
+navTitle: Attention Sink
+prerequisites: [zh/attention-scaling]
 question: 保留开头几个 token、增加一个虚拟分数、给输出加门控，三种做法改变的是同一个量吗？
 takeaway: 保留真实 token 会保留它的值，虚拟 sink 只改变归一化分母，输出门则直接缩放聚合结果。
 ---
@@ -64,6 +66,18 @@ $s_j$ 是对第 $j$ 个词的分数，$b$ 是这个头的一个可学习的数�
 <TraceFigure locale="zh" id="attention-sink" caption="图 1　虚拟分数按同一比例缩小所有分量；逐维门控还可以改变向量方向。" />
 
 若不增加位置，直接逐维乘门值 $(1/2,1/4)$，则得到 $(2,1/2)$。图 1 的第一维恰好相同，第二维却不同。这里固定一头的两个分量；真实门值由输入决定，标量门只能统一缩放，不能产生这次转向。
+
+<p class="python-note" id="python-example"><strong>教学简化版</strong>　用指数权重计算，虚拟位置只增加分母；通道门则直接乘到聚合结果上。</p>
+
+```python
+values = [(1, 5), (5, 1)]
+num = [a + 3*b for a, b in zip(*values)]
+y = [x / 4 for x in num]
+sink = [x / (4 + 4) for x in num]
+gate = [x*g for x, g in zip(y, [0.5, 0.25])]
+assert y == [4, 2] and sink == [2, 1]
+assert gate == [2, 0.5]
+```
 
 ## 设计取舍
 

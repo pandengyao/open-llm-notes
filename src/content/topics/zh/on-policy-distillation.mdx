@@ -1,0 +1,72 @@
+---
+title: 推理蒸馏：学生前缀分布与教师轨迹监督
+navTitle: 在策略与推理蒸馏
+keywords: [On-Policy Distillation, Reasoning Distillation, 推理蒸馏]
+prerequisites: [zh/distillation, zh/rlvr-prm]
+question: 教师示范里从未出现的错误前缀，学生如何获得纠错信号？
+takeaway: 采样策略决定在哪些前缀上学习，蒸馏目标决定匹配哪些事件。教师推理轨迹的硬标签监督与学生前缀的软分布匹配可以组合。
+---
+import TraceFigure from '../../../components/common/TraceFigure.astro';
+import MechanismPlate from '../../../components/common/MechanismPlate.astro';
+import PartLink from '../../../components/common/PartLink.astro';
+
+学生在第二步就把正号写成负号，教师示范则从未犯过这个错误。即使学生在所有示范前缀上都能预测下一步，部署时一旦走错，它也可能不知道该怎样修正。蒸馏数据里，谁来决定教师要批改哪些前缀？
+
+## 采样策略与监督目标
+
+**推理蒸馏**关心迁移什么：例如用教师生成并筛选过的推导和答案做<PartLink id="sft" label="监督微调" />，学生在每个位置学习一个硬目标。它能利用中间步骤，不需要教师完整词表分布；代价是同一前缀下其他合理续写的概率没有直接交给学生。仅按最终答案筛选，仍可能留下中间步骤错误的轨迹，见 <PartLink id="rlvr-prm" />。
+
+**在策略蒸馏**（on-policy distillation）关心在哪些状态学习：用当前学生生成前缀，再让冻结教师读这些前缀，给出下一步的监督。它既可以用于推理，也可以用于普通续写。反过来，教师生成整条推理路径再交给学生模仿，并不自动成为在策略训练。
+
+<MechanismPlate locale="zh" id="on-policy-distillation" caption="图 1　首步产生两类前缀。教师更常走到正确分支，学生更常偏离。每一列独立归一化，表示访问频率而非下一步的词表概率。" />
+
+## 固定前缀上的分布匹配
+
+设 $h$ 是提示加已生成的前缀，教师和学生在同一组 $V$ 个候选上给出 $p(\cdot\mid h)$ 与 $q_\theta(\cdot\mid h)$。先取温度为一的前向 KL，要求在教师有正质量的地方学生概率非零。以 $d$ 表示训练时选取前缀的分布：
+
+$$
+\begin{aligned}
+D(h)&=\sum_{v:p_v>0}p_v\log\frac{p_v}{q_{\theta,v}},\\
+L(d)&=\mathbb E_{h\sim d}\,D(h).
+\end{aligned}
+$$
+
+这里 $p_v,q_{\theta,v}$ 都以 $h$ 为条件。固定前缀时，学生 logits 的梯度为 $q_\theta-p$，推导见 <PartLink id="distillation" />。把 $d$ 从教师换成学生，并不会把 KL 的方向也反过来。反向 KL 改变的是每个前缀内的候选权重。
+
+<h3 id="worked-example">固定两条分支的误差，只改变采样权重</h3>
+
+图 1 只考虑第一步的两种可能。现在固定**第二步**的条件分布，每个前缀有两个候选。正确分支上教师为 $(0.5,0.5)$、学生为 $(0.8,0.2)$，于是 $D_1=\frac12\ln(0.5/0.8)+\frac12\ln(0.5/0.2)=\ln1.25\approx0.2231$。偏离分支上教师为 $(0.9,0.1)$、学生为 $(0.1,0.9)$，得到 $D_2=0.8\ln9\approx1.7578$。
+
+<TraceFigure locale="zh" id="on-policy-distillation" caption="图 2　每行先列条件 KL，再分别乘以教师和学生访问该前缀的概率。各加权列向下求和，单位为 nat。" />
+
+按教师采样，第二步期望损失为 $0.75D_1+0.25D_2\approx0.6068$；按学生采样则为 $0.25D_1+0.75D_2\approx1.3741$。差异完全来自访问频率，**不是学生在这两步之间变差了**。这里没有把第一步本身的分布差异加进来。
+
+<p class="python-note" id="python-example"><strong>教学简化版</strong>　枚举所有前缀，消除采样噪声。两行对应两个已知前缀，列对应对齐后的候选，不把首步访问频率混入行内归一化。</p>
+
+```python
+from math import log, isclose
+
+def kl(p, q):
+    return sum(a*log(a/b) for a, b in zip(p, q) if a > 0)
+
+errors = [kl([.5, .5], [.8, .2]), kl([.9, .1], [.1, .9])]
+assert isclose(errors[0], log(1.25))
+assert isclose(errors[1], .8*log(9))
+for d, target in [([.75, .25], .6068), ([.25, .75], 1.3741)]:
+    loss = sum(w*e for w, e in zip(d, errors))
+    assert round(loss, 4) == target
+```
+
+## 训练循环与边界条件
+
+1. 用学生生成回答，保存实际采样到的 token 和前缀边界。若采样用了 Top-p 截断，访问分布就是截断后策略诱导的分布，不等于原始 Softmax 策略。
+2. 冻结教师，在相同前缀上重新计算条件分布。批大小 $B$、长度 $S$ 时，完整 logits 形状为 $[B,S,V]$。因果掩码允许一次并行打分，损失要排除提示和填充。词表或分词边界不一致时，不可直接逐列相减。
+3. 采样结果停止求导，只更新固定前缀上的学生预测，再刷新轨迹。若直接对 $\mathbb E_{h\sim d_\theta}D(h)$ 求全导数，还会出现 $\mathbb E[D(h)\nabla_\theta\log d_\theta(h)]$。上述局部更新**没有**这一项，不能宣称它是该期望的完整梯度。
+
+缓存教师分布可以少算几次前向，但学生更新后，旧前缀未必仍有代表性。只存教师 Top-k 则丢掉尾部质量，重归一化会改变目标。对真实长推理，除了生成和打分成本，还要检查教师在错误前缀上能否纠错；已无法挽回的上下文不一定有高质量局部目标。
+
+**来源：Agarwal 等，2023，arXiv 2306.13649，算法 1；DeepSeek-AI，2025，arXiv 2501.12948，附录 B.4.3。** 前者研究学生自生成序列上的教师监督与混合采样，后者报告用筛选数据微调较小模型。两者的监督对象不同；图 2 的二元分布是解析对照。
+
+## 思考题
+
+如果每批各取一半教师和学生前缀，期望是多少？在图 1 的单步、等权条件下，两个分支各占一半，结果约为 $0.9905$。若真实轨迹长度不同，按序列混合一半不保证按有效 token 统计也各占一半。

@@ -11,27 +11,31 @@
 ## 内容
 
 - **大模型结构**：主流模型家族采用了哪些有代表性的架构，各由哪些组件搭成，每个组件为什么这样设计。
-- **AI Infra**：推理服务里的缓存、调度、算子、解码加速和量化。
+- **AI Infra**：推理服务的指标、缓存、调度、算子与量化，以及分布式并行与训练显存。
 - **后训练**：监督微调、偏好对齐、强化学习、蒸馏。
 
 ## 已有内容
 
-42 篇中文文章均有手算示例，可从页首直接定位到图解和计算步骤。
+52 篇中文文章、62 个技术组件、[8 条学习路径](https://pandengyao.github.io/open-llm-notes/paths/)。首页按专题展示结构图与文章缩略图；每篇文章均可从页首跳至手算示例和 Python 复算代码。
 
-- **模型结构 23 页，覆盖 32 个组件**
-  - 输入：分词、Embedding、ViT
+- **模型结构 25 页，覆盖 34 个组件**
+  - 输入：分词、Embedding
   - 位置编码：RoPE、YaRN、M-RoPE、NoPE
   - 注意力：Attention、缩放点积、门控与 Attention Sink、MHA、MQA、GQA、MLA、SWA、DSA、CSA、HCA、Gated DeltaNet、KDA、Mamba-2
   - 前馈网络（FFN）：SwiGLU、MoE、MoE 路由、N-gram 查表
   - 残差与归一化：残差连接、RMSNorm、残差流加宽、QK-Norm
   - 输出：输出层、采样、MTP
-- **工程实现 15 页**
-  - 调度：连续批处理、分块预填充、PD 分离、专家并行
+  - 多模态：ViT、VLM 图文对齐、Omni 音视频时间坐标与语音输出
+- **工程实现 17 页，覆盖 18 个组件**
+  - 性能与调度：首 token 时延与有效吞吐、连续批处理与分块预填充、PD 分离
+  - 并行与训练显存：DP、TP、PP、专家并行、ZeRO 与激活重计算
   - KV cache 管理：KV cache、PagedAttention、RadixAttention、HiCache
   - 算子与解码：FlashAttention、投机解码
   - 量化：量化基础、GPTQ、AWQ、SmoothQuant、QAT
 - **22 个热门模型**：Qwen4、DeepSeek、Kimi、GLM、Amazon Ergo、gpt-oss 等，逐层梳理模型结构及其组件，支持并排比较。
-- **后训练 4 页**：监督微调、DPO、GRPO、蒸馏，配有训练流程图和损失推导。
+- **后训练 10 页**：SFT 与 LoRA、奖励建模、DPO、PPO 与 GAE、RLOO、GRPO、RLVR 与 PRM、Agentic RL、知识蒸馏、在策略与推理蒸馏。
+
+从[分词与对话模板](https://pandengyao.github.io/open-llm-notes/tokenizer/)到[视觉投影的分片索引](https://pandengyao.github.io/open-llm-notes/vlm/)和[音视频预处理](https://pandengyao.github.io/open-llm-notes/omni/)，可核对真实仓库截图、配置节选、张量元数据和 Python 输出。**[来源清单](public/observations/sources.json)** 固定仓库与提交；本组案例不下载模型权重，不将容量推算当作性能实测。
 
 ## 一起完善
 
@@ -47,3 +51,5 @@ npm ci && npm run dev
 ```
 
 然后打开 http://localhost:4321/open-llm-notes/。
+
+`npm test` 离线检查内容、数值、Python 算例和来源摘要。提交前还需运行 `npm run check`、`npm run build` 和 `python3 scripts/check-pages.py`。可选的 PyTorch 复算、上游核对与浏览器检查见[贡献指南](CONTRIBUTING.md#checks)。

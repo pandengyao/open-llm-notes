@@ -147,7 +147,7 @@
       <small>{s.model}</small>
     </div>
     {#if extent}
-      <div class="map-scroll" bind:this={chart} bind:clientWidth={chartWidth} role="region" aria-label={s.mapRegion} tabindex="0">
+      <div class="map-scroll" bind:this={chart} bind:clientWidth={chartWidth} role="region" aria-label={s.mapRegion} use:overflow={{ focusable: true }}>
         <div class="map" class:dense={units.length>18} style:--columns={map.columns} style:min-width={map.minimum+'px'}>
           <div class="original" aria-label={s.original}>
             {#each units as u}<span style:grid-column={'span '+(u.end-u.start)} class:active={highlighted && u.start < highlighted.end && u.end > highlighted.start}>{display(u.text)}</span>{/each}
@@ -183,7 +183,7 @@
           <div><dt>{s.byteRange}</dt><dd>[{token.start}, {token.end})</dd></div>
           <div><dt>{s.byteList}</dt><dd>{formatBytes(token.hex)}</dd></div>
         </dl>
-        <div class="byte-ruler" bind:this={ruler} role="region" aria-label={s.ruler} tabindex="0">
+        <div class="byte-ruler" bind:this={ruler} role="region" aria-label={s.ruler} use:overflow={{ focusable: true }}>
           {#each octets as octet, i}
             <span class="byte" class:active={i>=token.start && i<token.end}>{octet}</span>
           {/each}
@@ -257,7 +257,7 @@
   .unit-note { margin:0 0 .55rem; font-size:.8125rem; line-height:1.6; color:var(--soft); }
   .related { padding:0 .6rem; color:var(--brand); text-decoration:underline; text-underline-offset:.17rem; }
   .byte-ruler { position:relative; display:flex; gap:.15rem; overflow-x:auto; overscroll-behavior-inline:contain; scrollbar-width:thin; padding:2px 2px .7rem; }
-  .byte { border-bottom:2px solid var(--line); padding:.22rem .3rem; font:.78rem var(--font-code); color:var(--soft); }
+  .byte { flex:none; white-space:nowrap; border-bottom:2px solid var(--line); padding:.22rem .3rem; font:.82rem var(--font-code); color:var(--soft); }
   .byte.active { border-color:var(--fig-ink); color:var(--ink); background:var(--fig-fill); }
   dl { display:flex; gap:.45rem 1.25rem; flex-wrap:wrap; margin:0 0 .5rem; }
   dd { margin:.2rem 0; font:.85rem var(--font-code); overflow-wrap:anywhere; }

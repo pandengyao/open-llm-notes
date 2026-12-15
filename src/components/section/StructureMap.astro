@@ -21,6 +21,7 @@ import Icon from '../common/Icon.astro';
     <Icon name="ArrowRight" size={16} />
     <a class="end" href="#output"><strong>输出</strong><span>投影与采样</span></a>
   </div>
+  <div class="extensions"><a href="#efficient-attention">注意力的存储与计算</a><a href="#multimodal">多模态输入与语音生成</a></div>
 </nav>
 <style>
   .map { margin: var(--space-6) 0 var(--space-4); padding: var(--space-4) clamp(1rem, 2vw, 2rem); background: var(--surface); border-top: 1px solid var(--rule); }
@@ -28,6 +29,7 @@ import Icon from '../common/Icon.astro';
   h2 { margin: 0; font-size: 1.05rem; }
   header span, .caption, .flow a span { font-size: .78rem; color: var(--soft); }
   .flow { display: grid; grid-template-columns: minmax(4.5rem, 1fr) auto minmax(15rem, 2.3fr) auto minmax(4.5rem, 1fr); align-items: center; gap: clamp(.4rem, 1vw, 1rem); margin-top: 1rem; color: var(--soft); text-align: center; }
+  .extensions { display: flex; gap: .4rem 1.5rem; flex-wrap: wrap; justify-content: center; margin-top: 1rem; color: var(--brand); font-size: var(--t-ui); }
   .end, .branches a { display: grid; padding: .45rem; border-radius: var(--r-sm); }
   .end { border: 1px solid var(--line); background: var(--bg); }
   strong { color: var(--ink); font-size: .92rem; }

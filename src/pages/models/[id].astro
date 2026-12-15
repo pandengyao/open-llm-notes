@@ -10,7 +10,7 @@ import { partById } from '../../data/parts';
 import layerPatterns from '../../data/layer-patterns.json';
 import { tone, toneLabel, kindAlias, byKind } from '../../data/tones';
 import { kvModels, kvBytes, fmtBytes } from '../../data/kv';
-import { pathOf } from '../../data/articles';
+import { pathOf, writtenParts } from '../../data/articles';
 import { modelEvidence } from '../../data/model-evidence';
 import { connectionIds } from '../../data/learning';
 
@@ -19,7 +19,7 @@ export function getStaticPaths() {
 }
 const { m } = Astro.props as { m: Model };
 const base = import.meta.env.BASE_URL;
-const ready = (await getCollection('topics')).map((e: any) => e.id.replace(/^zh\//, ''));
+const ready = [...writtenParts((await getCollection('topics', e => e.id.startsWith('zh/'))).map(e => e.id.slice(3)))];
 const layers = (layerPatterns as Record<string, string[]>)[m.id] ?? [];
 const counts = [...new Set(layers)].sort(byKind).map((l) => [l, layers.filter((x) => x === l).length] as const);
 const name = (id: string) => kindAlias[id]?.name ?? partById[id]?.name ?? id;
@@ -137,7 +137,7 @@ const overLen = kvm ? kvm.maxLen < 131072 : false;
     <section class="slot">
       <h2>{m.name} 用了哪些组件</h2>
       <p class="slot-note">点进去看每个组件为什么这样设计。</p>
-      <Catalog groups={slots} ready={ready} cols={4} markGeneric long />
+      <Catalog groups={slots} ready={ready} model locale="zh" />
     </section>
     <PrevNext section="models" id={m.id} />
   </main>

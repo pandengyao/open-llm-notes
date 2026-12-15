@@ -20,7 +20,9 @@ Start from [`docs/templates/topic.mdx`](docs/templates/topic.mdx), which shows t
 
 A page is one MDX file in `src/content/topics/zh/`. To get it into the site you also add two data entries: `src/data/parts.ts` describes the component itself (id, name, the one-line question, its relations to other components), and `src/data/catalog.ts` says which family it belongs to and where in that family. `scripts/check-content.mjs` names each one that is missing, and fails if the two questions differ.
 
-Reading pages before writing one is the fastest way to match the house style: open [the tokenizer page](src/content/topics/zh/tokenizer.mdx) for prose and formulas, and [the GQA page](src/content/topics/zh/gqa.mdx) for a page built around interactive figures.
+Use a unique formal `title` and short `navTitle`. The Chinese title separates the technical object and mechanism with `：`. `prerequisites` lists other article IDs (e.g. `zh/mha`), never redirect slugs. Use optional `keywords` for names such as `merges.txt` not in the title. A merged article also sets `preview` to one of its component IDs; add the ordered group to `src/data/articles.ts` and keep old fragment targets. Add an essence pending human review and a thumbnail, not another copy of the article title in a navigation file.
+
+See [the tokenizer page](src/content/topics/zh/tokenizer.mdx) for prose, formulas and file evidence, [GQA](src/content/topics/zh/kv-sharing.mdx) for interactive figures and [RLOO](src/content/topics/zh/rloo.mdx) for a compact derivation. Add a numerical trace with locale resources and a caption; check the displayed numbers independently in `scripts/tests/`. Show a non-degenerate worked example and a runnable Python example with assertions, not bare pseudocode. Mark teaching simplifications. The example checker validates the syntax, math delimiters and allowed operations; keep examples self-contained and review any extensions to that list.
 
 ### Preview without installing anything
 
@@ -78,11 +80,23 @@ Every pull request runs the same checks as the deploy workflow: unit tests, cont
 
 - an article's `question` differing from the same component in `parts.ts`
 - a duplicate component id, or a catalog entry with no entry in `parts.ts`
-- a catalog entry with no article, or an article missing from the catalog (four post-training placeholders are exempt)
+- a catalog entry with no article, an invalid article group or an article missing from the catalog
+- a duplicate title, invalid preview, missing worked example or a cycle in prerequisites
+- a missing, unknown or unused calculation trace, or a broken Python example
 - a `<PartLink>` to an unknown component, or a component used but not imported
 - a `<TkFigure>` id that `TkFigure` does not render
 
-They warn, without failing, about missing illustrations and a short list of colloquial terms.
+The regular tests need Node 24 and Python 3.10+ with no Python packages. Numerical examples run offline except for the optional PyTorch example, which is compiled but requires PyTorch to execute. The built-page checker validates page references, fragments, SVG view boxes, article thumbnails and recorded outputs. For additional checks in appropriate virtual environments:
+
+```bash
+python3 -I scripts/check-examples.py --torch
+python3 -I scripts/model-snapshots.py --upstream
+python3 -I scripts/inspect-model-files.py --upstream
+# After a build, run npm run preview in another terminal. Use the actual port.
+python3 scripts/check-reading.py http://localhost:4321/open-llm-notes/ --channel chrome
+```
+
+The browser check requires Python Playwright and Chrome (omit `--channel chrome` for bundled Chromium). It exercises search, file viewers, code copy, recorded outputs, JSON excerpts and historical bookmarks at three widths in both themes. Include `--widths 375 390 1024 1440` for the extra phone width. See the [evidence and review notes](docs/review/atlas-edition.md) for dependencies, upstream boundaries and the distinction between reading a header and downloading tensor data.
 
 ## Pull requests
 

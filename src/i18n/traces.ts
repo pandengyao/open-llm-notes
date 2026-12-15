@@ -46,6 +46,18 @@ const zh: Record<TraceId, Legend> = {
   "dpo": {rows: ["参考策略", "更新前", "更新后"], columns: ["选中回答", "落选回答", "其他回答"]},
   "grpo": {rows: ["回答 A", "回答 B", "回答 C", "回答 D"], columns: ["奖励", "优势", "概率比", "目标"]},
   "distillation": {rows: ["教师", "学生", "概率差"], columns: ["A", "B", "C"]},
+  "vlm": {rows: ["原宽", "双倍宽"], columns: ["块数", "视觉行", "总长"]},
+  "omni": {rows: ["第1段", "第2段"], columns: ["视频", "音频", "合计"]},
+  "serving-metrics": {rows: ["A", "B", "C"], columns: ["TTFT", "TPOT", "最长间隔"]},
+  "parallelism": {rows: ["卡0", "卡1", "归约"], columns: ["通道1", "通道2", "通道3"]},
+  "pipeline-steps": {rows: ["阶段1", "阶段2", "阶段3"], columns: ["1", "2", "3", "4", "5", "6"]},
+  "training-memory": {rows: ["DP", "ZeRO-1", "ZeRO-2", "ZeRO-3"], columns: ["参数", "梯度", "优化器", "合计"]},
+  "reward-model": {rows: ["拟合", "同加5", "用票数"], columns: ["A分数", "B分数", "选A概率"]},
+  "ppo-gae": {rows: ["动作1", "动作2", "动作3"], columns: ["奖励", "价值", "残差", "优势", "目标"]},
+  "rloo": {rows: ["A", "B", "C", "D"], columns: ["奖励", "基线", "中心化", "留一差"]},
+  "rlvr-prm": {rows: ["A", "B", "C"], columns: ["通过", "乘积", "最小值", "过滤后"]},
+  "agent-rl": {rows: ["查询1", "查询2", "回答"], columns: ["奖励", "回报", "比特数"]},
+  "on-policy-distillation": {rows: ["正确", "偏离"], columns: ["条件KL", "教师加权", "学生加权"]},
 };
 
 export const traceText = widgetText('TraceFigure', { zh });

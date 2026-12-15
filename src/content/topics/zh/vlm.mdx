@@ -1,0 +1,104 @@
+---
+title: 视觉语言模型：图像占位展开与跨模态对齐
+navTitle: VLM 图文对齐
+keywords: [视觉语言模型, Qwen2.5-VL, safetensors, model.safetensors.index.json, weight_map, 视觉投影]
+prerequisites: [zh/vit, zh/position-encoding]
+question: 一张图在对话模板里只占一个标记，为什么进入语言主干后却要占几十个位置？
+takeaway: 图像占位符标记插入点，视觉网格与合并倍率决定特征行数；行数对齐、通道投影和语义对齐分别解决不同的问题。
+---
+import FileEvidence from '../../../components/common/FileEvidence.astro';
+import FileRun from '../../../components/common/FileRun.astro';
+import TraceFigure from '../../../components/common/TraceFigure.astro';
+import MechanismPlate from '../../../components/common/MechanismPlate.astro';
+import PartLink from '../../../components/common/PartLink.astro';
+import ConfigSample from '../../../components/common/ConfigSample.astro';
+
+在 Qwen2.5-VL-7B-Instruct 的对话模板中，图片内容写作 `<|vision_start|><|image_pad|><|vision_end|>`。只看模板，会以为一张图片固定占三个位置。可是把输入图像的宽度翻倍，语言模型预填充时需要处理的位置也可能增加。变化发生在哪里？
+
+## 从文本序列到图文序列
+
+文本模型先用模板串起角色和消息，再做<PartLink id="tokenizer" label="分词" />。每个 token ID 索引<PartLink id="embedding" label="嵌入矩阵" />的一行。视觉语言模型（vision-language model，VLM）还需要传递图像内容。若把每张图片都换成同一个 ID，并且只查同一行嵌入，模型就无法区分两张尺寸相同、内容不同的图。
+
+Qwen2.5-VL 采用**在语言模型输入处拼接特征**的方案。处理器同时准备像素块、网格形状和展开后的 ID 序列；视觉编码器处理像素，连接器生成语言主干所需宽度的特征；随后用这些特征替换图像占位行。边界标记仍然查表。横跨这两条路径的约束是：**特征的行数、顺序、宽度，三者都要对齐。**
+
+<MechanismPlate locale="zh" id="vlm" caption="图 1　把相邻四块合成一个视觉位置。底部深色为两个前缀位置和一个结束标记，中间六个位置由视觉特征填入。" />
+
+## 网格、投影与位置坐标
+
+读配置时，先分清 `vision_config.hidden_size` 和顶层 `hidden_size`。前者是视觉编码器内部宽度，后者是这份配置的语言主干宽度。`out_hidden_size` 必须与后者相同。
+
+<ConfigSample model="vl" fields={['hidden_size','image_token_id','vision_config.hidden_size','vision_config.patch_size','vision_config.spatial_merge_size','vision_config.out_hidden_size','rope_scaling.mrope_section']} />
+
+设处理器返回**合并前**的网格 $(T,H,W)$，三个正整数分别代表时间块、行、列。$T$ 已计入时间方向的切块，不能再除一次 `temporal_patch_size`。若空间合并边长为 $m$，且 $H,W$ 均为它的整数倍，则
+
+$$
+N_{\rm raw}=THW,\qquad N_{\rm image}=T(H/m)(W/m).
+$$
+
+每个空间组的四行视觉向量先按邻接关系排列，再展平。这里 $m=2$，视觉宽度 $D_v=1280$，连接器输入为 $[N_{\rm image},5120]$。两层感知机将它变为 $[N_{\rm image},3584]$。直接把普通行优先的长序列每四行强行拼在一起可能跨错空间区域；必须使用处理器和编码器约定的分组顺序。
+
+<h3 id="worked-example">一处占位与六行特征</h3>
+
+图 1 中处理后的静态图像高 $56$、宽 $84$ 像素，块边长 $14$，时间方向按一个块计，网格为 $(1,4,6)$。模板简化为「文本、视觉起点、占位、视觉终点」四个位置。展开后不是 $4+6$，而是 $4-1+6=9$。图 2 保持另外三个位置不变，只增加图像宽度。
+
+<TraceFigure locale="zh" id="vlm" caption="图 2　视觉编码器接收的块数与语言主干接收的行数相差四倍。总长度还包含未被替换的文本和边界。" />
+
+对这九个位置，文本和视觉起点的三轴坐标分别为 $(0,0,0)$、$(1,1,1)$。从 $2$ 起算，合并后的视觉网格有两行三列，最后一个图像位置坐标为 $(2,3,4)$。这一版 <PartLink id="mrope" /> 实现让后续文本从前段坐标最大值加一继续，故视觉终点用 $(5,5,5)$，不是序列下标 $8$。**缓存写入位置和旋转坐标并非同一量。** `mrope_section` 的三个数字分配旋转通道，不表示图像有多少行或列。
+
+<p class="python-note" id="python-example"><strong>教学简化版</strong>　只计算一幅静态图像的合并后坐标。真实输入应读取处理器给出的网格，而不是直接对原始像素做整除。</p>
+
+```python
+def positions(h, w, merge=2):
+    assert h % merge == w % merge == 0
+    return [(2, 2+i, 2+j) for i in range(h//merge)
+            for j in range(w//merge)]
+
+small = positions(4, 6)
+assert len(small) + 3 == 9 and small[-1] == (2, 3, 4)
+assert max(max(p) for p in small) + 1 == 5
+assert len(positions(4, 12)) + 3 == 15
+```
+
+实际图像可能先按像素预算缩放；多图还要核对**每幅图**的偏移和长度。若交换两张等尺寸图片的特征，形状检查全会通过，第一幅图的提问却读到了第二幅图的内容。工程测试应包含这种交换对照。
+
+## 从分片索引定位视觉投影
+
+<FileEvidence model="vl" shot="index" alt="分片索引显示语言头在第五个文件，输入嵌入和第零层的查询、键、值矩阵在第一个文件。" caption="图 3　Qwen2.5-VL 的索引。第 6–7 行指向不同分片；第 14、17、19 行分别定位 K、Q、V。索引只列名称和文件名。" />
+
+`model.safetensors.index.json` 中，`weight_map` 把张量名映射到分片。`metadata.total_size` 是总字节数，不是参数个数。要确认形状与类型，先读取分片开头的 8 字节小端整数 $N$，再只读取从字节偏移 $8$ 开始的 $N$ 字节 JSON。到此为止就是全部文件头，后面的张量数据不参与本例。
+
+<FileEvidence model="vl" tensors={['visual.merger.mlp.2.weight','model.layers.0.self_attn.k_proj.weight','model.layers.0.self_attn.q_proj.weight']} />
+
+<FileRun id="weights" />
+
+索引里有 $729$ 条映射。`visual.merger.mlp.2.weight` 的列数是 $4\times1280$，行数正是语言宽度 $3584$。这给图 1 中的空间合并提供了独立核对：每四块合成一行，投影后每行有 $3584$ 个分量。图 3 中的文件分片是**存储布局**，与推理时是否做 <PartLink id="parallelism" label="张量并行" /> 无关。
+
+<FileEvidence model="safe" files={['README.md']} />
+
+## 形状对齐与语义对齐
+
+宽度相同只说明向量能相加或拼接。设图文对的正确文本为 $y$，图像为 $I$，对话提示为 $x$。以生成式对齐为例，在标注的回答位置集合 $M$ 上最小化
+
+$$
+-\frac{1}{|M|}\sum_{t\in M}\log p_\theta(y_t\mid x,I,y_{<t}),\qquad |M|>0.
+$$
+
+当仅更新连接器时，梯度仍要穿过冻结的语言主干回传到视觉行。若回答只凭提示就能猜中，低损失无法证明模型使用了图像。可以固定问题、对换包含不同答案的图像，再比较答案概率。**Liu 等，2023，arXiv 2304.08485，§4** 给出了先对齐投影、再做视觉指令微调的一种实现；**Bai 等，2025，arXiv 2502.13923，§2.2.2** 另述了 Qwen2.5-VL 的视觉预训练与对齐阶段。两者的训练配方并不相同。
+
+## 三类输入与推理路径
+
+<p class="table-caption"><span class="cap-num">表 1</span>三个具体检查点的输入、位置与输出路径</p>
+
+| 检查点 | 进入主干的内容 | 位置与生成 |
+|---|---|---|
+| Qwen3-0.6B | 文本 ID 查表 | 一维 RoPE；语言头生成文本 |
+| Qwen2.5-VL-7B-Instruct | 文本与合并后的视觉行 | 时间、行、列三轴；语言头生成文本 |
+| Qwen2.5-Omni-7B | 文本、视觉与音频特征 | 时间对齐的多轴坐标；可另走语音分支 |
+
+表 1 的第二行采用序列内融合。预填充后，图像位置留下的 K、V 可随文本历史复用，不必每生成一个 token 重跑视觉编码器；代价是解码时仍要访问图像段。另一种设计是在语言层插入交叉注意力，让查询读取独立的视觉记忆。此时不能套用「插入几行就增加几个自注意力缓存位置」的公式。**Alayrac 等，2022，Flamingo，arXiv 2204.14198，§2** 采用后一种设计。
+
+**实现依据：Transformers v4.53.3 的 [图像占位展开](https://github.com/huggingface/transformers/blob/v4.53.3/src/transformers/models/qwen2_5_vl/processing_qwen2_5_vl.py) 和 [特征替换、位置索引与合并器](https://github.com/huggingface/transformers/blob/v4.53.3/src/transformers/models/qwen2_5_vl/modeling_qwen2_5_vl.py)。** 这里的长度公式只覆盖网格已确定的情况，不从配置推断其他检查点的预处理规则。
+
+## 思考题
+
+同一张图片的高度和宽度分别扩大一倍，语言主干总长度会变成四倍吗？若缩放确实保留、合并倍率不变，只有图像段变成四倍。图 1 的总长会从 $9$ 增至 $3+24=27$，只增长到三倍。视频带有声音时，还要决定两种流怎样排列，见 <PartLink id="omni" />。

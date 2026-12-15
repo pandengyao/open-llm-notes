@@ -1,111 +1,92 @@
 ---
 import Base from '../layouts/Base.astro';
 import ModelDiagram from '../components/home/ModelDiagram.svelte';
+import SectionPlate from '../components/home/SectionPlate.astro';
+import ArticleAtlas from '../components/home/ArticleAtlas.astro';
 import { parts } from '../data/parts';
 import { models } from '../data/models';
 import { sections } from '../data/nav';
-import { writtenParts, pathOf } from '../data/articles';
-import { articleTitles } from '../lib/titles';
-import { richTitle } from '../lib/rich';
+import { writtenParts } from '../data/articles';
+import { articleIndex } from '../lib/titles';
 
 const base = import.meta.env.BASE_URL;
-const titles = await articleTitles();
-const ready = [...writtenParts(titles.keys())];
-const volumes = sections.filter((s) => s.id !== 'models');
-const questions = [
-  ['attention-scaling', '平移和缩放分数，哪一种会改变注意力权重？'],
-  ['gqa', '两个查询头共享 K、V，为什么还能读出不同的结果？'],
-  ['flash-attention', '分块计算时，后一块出现更大的分数怎么办？'],
-  ['grpo', '一组回答全部正确，策略还能从奖励中学到什么？'],
-];
+const index = await articleIndex();
+const ready = [...writtenParts(index.keys())];
+const volumes = sections.flatMap(s => s.id === 'models' ? [] : [{...s, id: s.id, count: s.groups.flatMap(g => g.items).length}]);
 ---
 <Base title="开源大模型笔记">
   <main class="home">
     <header class="masthead">
       <h1>开源大模型笔记</h1>
-      <p>从一个 token 的计算路径出发，理解模型结构、推理瓶颈与训练目标。</p>
       <nav aria-label="阅读入口">
-        <a href="#contents">文章目录 <span>{titles.size}</span></a>
+        <a href="#contents">图解目录 <span>{index.size}</span></a>
         <a href={`${base}models/`}>模型档案 <span>{models.length}</span></a>
         <a href={`${base}paths/`}>学习路径</a>
         <a href={`${base}compare/`}>模型对比</a>
       </nav>
     </header>
+    <nav class="plates" aria-label="专题图解">
+      {volumes.map((s, i) => <a href={'#wall-'+s.id}>
+        <div class="label"><span>0{i+1}</span><strong>{s.label}</strong><small>{s.count} 篇</small><b aria-hidden="true">↓</b></div>
+        <SectionPlate section={s.id} locale="zh" />
+      </a>)}
+    </nav>
     <section id="transformer" aria-labelledby="site-title">
       <ModelDiagram client:load locale="zh" parts={parts} models={models} base={base} ready={ready} />
     </section>
-    <section id="question-atlas" class="questions" aria-labelledby="asked-title">
-      <header><h2 id="asked-title">从问题入手</h2><a href={`${base}questions/`}>全部问题 →</a></header>
-      <ul>{questions.map(([id, q]) => <li><a href={base + pathOf(id)}>{q}</a></li>)}</ul>
-    </section>
     <div id="contents">
-      {volumes.map((sec, index) => (
-        <section class="volume" id={`wall-${sec.id}`} aria-labelledby={`wall-${sec.id}-title`}>
-          <header>
-            <h2 id={`wall-${sec.id}-title`}><span>0{index + 1}</span>{sec.label}</h2>
-            <p>{sec.tagline}</p>
-            <a href={base + sec.href}>{sec.label}总览 →</a>
-          </header>
-          <div>
-            {sec.groups.map((group) => (
-              <section class="group" id={group.id}>
-                <h3 id={`fam-${group.id}`}>{group.title}</h3>
-                <ul>{group.items.map((item) => (
-                  <li>
-                    {item.parts?.map((part) => <span id={`part-${part}`}></span>)}
-                    <a id={`part-${item.id}`} href={base + item.href} set:html={richTitle(titles.get(item.id) ?? item.label)} />
-                  </li>
-                ))}</ul>
-              </section>
-            ))}
-          </div>
-        </section>
-      ))}
+      {volumes.map((sec, i) => <section class="volume" id={`wall-${sec.id}`} aria-labelledby={`wall-${sec.id}-title`}>
+        <header>
+          <h2 id={`wall-${sec.id}-title`}><span>0{i+1}</span>{sec.label}</h2>
+          <a href={base + sec.href}>{sec.label}总览 →</a>
+        </header>
+        <ArticleAtlas groups={sec.groups} locale="zh" home />
+      </section>)}
     </div>
+    <section class="volume" id="question-atlas" aria-labelledby="asked-title">
+      <header><h2 id="asked-title">从问题入手</h2><a href={`${base}questions/`}>全部问题 →</a></header>
+      <div class="questions">{['attention-scaling','vlm','serving-metrics','grpo'].map(id => <a href={`${base}${id}/`}>{index.get(id)?.question}</a>)}</div>
+    </section>
   </main>
 </Base>
 <style>
   .home { max-width: var(--max-home); margin: auto; padding: 0 var(--gutter) 6rem; }
-  .masthead { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: .95rem 2rem; align-items: baseline; padding: clamp(2rem,4vw,4.5rem) 0 clamp(1.8rem,3.2vw,3rem); }
-  h1, h2 { font-family: var(--font-serif); margin: 0; font-weight: 700; line-height: 1.34; letter-spacing: 0; }
-  h1 { font-size: clamp(2.2rem,4vw,3.6rem); }
-  p { max-width: 72ch; line-height: 1.85; margin: 0; text-wrap: pretty; }
-  .masthead p { font-size: var(--t-body); grid-column: 1; }
-  .masthead nav { display: flex; flex-wrap: wrap; gap: .4rem clamp(.9rem,1.9vw,1.8rem); grid-column: 2; grid-row: 2; }
+  .masthead, .volume header, .label { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: .7rem; }
+  .masthead { padding: clamp(1.4rem,3.3vw,3rem) 0 clamp(1.1rem,2.7vw,2.2rem); }
+  h1, h2, strong { font-family: var(--font-serif); margin: 0; font-weight: 700; line-height: 1.35; letter-spacing: 0; }
+  h1 { font-size: clamp(2.05rem,3.7vw,3.2rem); }
+  h2 { font-size: clamp(1.45rem,2vw,1.8rem); }
+  .masthead nav { display: flex; flex-wrap: wrap; gap: .1rem clamp(.9rem,1.9vw,1.8rem); }
   header a { color: var(--brand); font-weight: 600; font-size: var(--t-ui); padding-block: .5rem; }
-  header a:hover { text-decoration: underline; text-underline-offset: .35em; }
-  nav span, h2 span { font-family: var(--font-code); font-weight: 500; color: var(--soft); }
-  h2 { font-size: clamp(1.4rem,2.1vw,1.8rem); }
-  h2 span { display: block; font-size: .88rem; margin-bottom: .6rem; color: var(--brand); }
-  .volume, .questions { display: grid; grid-template-columns: minmax(13rem,1fr) minmax(0,2.8fr); gap: 6%; margin-top: 4rem; padding-top: 1.6rem; border-top: 1px solid var(--ink); }
-  .volume header { position: sticky; top: calc(var(--header) + 1.75rem); align-self: start; }
-  header p { margin: .85rem 0; color: var(--soft); }
-  .masthead p { margin: 0; color: var(--text); }
-  ul { list-style: none; padding: 0; margin: 0; }
-  .questions > ul { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); column-gap: 2rem; }
-  .questions h2 { margin-bottom: .85rem; }
-  .questions li a { font-family: var(--font-serif); font-size: var(--t-body); line-height: 1.8; }
-  li a { display: block; padding: .8rem 0; color: var(--ink); text-wrap: pretty; }
-  li a:hover, li a:focus-visible { color: var(--brand); text-decoration: underline; text-underline-offset: .3em; }
-  .group { display: grid; grid-template-columns: minmax(8rem, 1fr) minmax(0,3fr); gap: 1rem; }
-  .group + .group { border-top: 1px solid var(--rule); padding-top: 1rem; margin-top: 1rem; }
-  h3 { margin: 0; padding: .85rem 0; font-size: .92rem; color: var(--soft); }
-  li + li { border-top: 1px solid var(--hair); }
-  @media (min-width: 42.01rem) {
-    .questions li:nth-child(2) { border-top: 0; }
+  header a:hover, .questions a:hover { text-decoration: underline; text-underline-offset: .3em; }
+  .masthead span, .label span, h2 span { font: 500 var(--t-ui)/1 var(--font-code); color: var(--brand); }
+  h2 span { margin-right: 1rem; }
+  .masthead span { color: var(--soft); }
+  .plates { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); border-top: 1px solid var(--ink); padding: 1.5rem 0 1.7rem; }
+  .plates a { padding-inline: clamp(1rem,2.5vw,2.35rem); }
+  .plates a + a { border-left: 1px solid var(--rule); }
+  .plates a:first-child { padding-left: 0; }
+  .plates a:last-child { padding-right: 0; }
+  .label { justify-content: start; align-items: center; margin-bottom: 1.1rem; }
+  .label strong { font-size: clamp(1.2rem,1.7vw,1.45rem); color: var(--ink); }
+  .label small { margin-left: auto; font: 500 var(--t-ui)/1.4 var(--font-ui); color: var(--soft); }
+  .label b { font: 500 1.2rem/1 var(--font-ui); color: var(--brand); }
+  .plates a:is(:hover,:focus-visible) strong { color: var(--brand); text-decoration: underline; text-underline-offset: .3em; }
+  .volume { margin-top: clamp(2rem,4vw,4.5rem); padding-top: 1.25rem; border-top: 1px solid var(--ink); }
+  .questions { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); column-gap: 2rem; margin-top: 1.5rem; }
+  .questions a { font: 500 var(--t-body)/1.8 var(--font-serif); border-top: 1px solid var(--line); padding-block: .9rem; }
+  @media (max-width: 62rem) {
+    .plates { grid-template-columns: minmax(0,1fr); padding: 0; }
+    .plates a { display: grid; grid-template-columns: minmax(0,1fr) minmax(18rem,1.3fr); align-items: center; padding: 1.1rem 0; gap: 1rem; }
+    .plates a + a { border-left: none; border-top: 1px solid var(--line); }
+    .label { margin: 0; }
   }
-  @media (max-width: 67rem) {
-    .masthead { display: block; }
-    .masthead p { margin: .75rem 0; }
-    .masthead nav { gap: .25rem 1rem; }
-    .volume, .questions { grid-template-columns: minmax(0,1fr); gap: 1.25rem; }
-    .volume header { position: static; }
-  }
-  @media (max-width: 42rem) {
-    .questions > ul, .group { display: block; }
-    .masthead nav { justify-content: space-between; gap: .1rem .35rem; }
+  @media (max-width: 40rem) {
+    .plates a { display: block; padding-block: 1.1rem 1rem; }
+    .label { margin-bottom: .65rem; }
+    .masthead nav { width: 100%; gap: .2rem .42rem; justify-content: space-between; }
     .masthead nav a { font-size: .84rem; }
-    .volume, .questions { margin-top: 2.5rem; }
-    h3 { padding-block: .25rem; color: var(--brand); }
+    .questions { display: block; }
+    .questions a { display: block; }
   }
 </style>

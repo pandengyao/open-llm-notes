@@ -1,8 +1,12 @@
 ---
-title: KV cache：因果复用与显存开销
+title: KV cache：因果复用与逐层存储开销
+navTitle: KV cache
+prerequisites: [zh/mha]
 question: 生成下一个 token 时，为什么只缓存前文的 K、V 而不缓存 Q？一次追加究竟需要多少字节？
 takeaway: 因果掩码使前文的键值在追加时保持不变，缓存免去旧位置的重算，但标准全局注意力每步仍要读取不断增长的历史。
 ---
+import ConfigSample from '../../../components/common/ConfigSample.astro';
+import MechanismPlate from '../../../components/common/MechanismPlate.astro';
 import TraceFigure from '../../../components/common/TraceFigure.astro';
 import Experiment from '../../../components/common/Experiment.astro';
 import KvSteps from '../../../components/widgets/KvSteps.svelte';
@@ -82,7 +86,7 @@ import PartLink from '../../../components/common/PartLink.astro';
   <KvCalc client:visible={{ rootMargin: "400px" }} />
 </Experiment>
 
-把几个模型都点一遍，能看到三种节省缓存的办法：
+按每层保留的历史状态，缓存优化可以分为三类：
 
 - **少存一点**：GQA、MQA 让几个 query 头共用一组 K、V；MLA 把 K、V 压成一个小向量，生成时把展开矩阵并进 q 和输出投影，直接拿压缩向量来算。Qwen3-0.6B 只省了一半，DeepSeek-V3 省到 1/57。
 - **只存一部分**：滑动窗口层只存最近一段，存满就不再变大；V4 的 CSA、HCA 把远处几个 token 压成一条再存。
@@ -101,15 +105,45 @@ BF16 检查点约 55.6 GB，扣掉生成文字时用不到的输入表（2.54 GB
 
 一条序列经过两层全局注意力，每层有两个 KV 头，每头四维，K 和 V 都用每元素两字节的 BF16。长度为 $3$ 时，每层单个 K 张量形状为 $[1,2,3,4]$，占 $48$ 字节；V 同形。两层合计 $192$ 字节。
 
-<TraceFigure locale="zh" id="kv-cache" caption="图 1　按字节计。追加时只多写一行键值，当前查询仍要访问含新位置在内的全部可见行。" />
+<MechanismPlate locale="zh" id="kv-layout" caption="图 1　单层的逻辑布局。上下分别为 K、V，每个小矩阵是一个位置的两个头；轮廓标出新增位置。" />
 
-追加一个位置后，每层分别多写 $16$ 字节的 K 和 $16$ 字节的 V，两层增长 $64$ 字节。图 1 中新查询逻辑上用到 $256$ 字节的键值，而不是只用新增的 $64$ 字节。这里没有把逻辑载荷等同于显存总线流量；实际还受分页、缓存命中、量化和头间复用影响。
+<TraceFigure locale="zh" id="kv-cache" caption="图 2　按字节计。追加时只多写一行键值，当前查询仍要访问含新位置在内的全部可见行。" />
+
+追加一个位置后，每层分别多写 $16$ 字节的 K 和 $16$ 字节的 V，两层增长 $64$ 字节。图 2 中新查询逻辑上用到 $256$ 字节的键值，而不是只用新增的 $64$ 字节。这里没有把逻辑载荷等同于显存总线流量；实际还受分页、缓存命中、量化和头间复用影响。
+
+<p class="python-note" id="python-example"><strong>教学简化版</strong>　形状按批、KV 头、位置、头维度排列。分别计算单个 K 张量与全层载荷，不把读取量和新增量混在一起。</p>
+
+```python
+from math import prod
+
+def payload(length):
+    k = prod((1, 2, length, 4)) * 2
+    return k, 2 * 2 * k
+
+assert payload(3) == (48, 192)
+assert payload(4) == (64, 256)
+assert payload(4)[1] - payload(3)[1] == 64
+```
+
+## 从检查点计算缓存增量
+
+<ConfigSample model="text" fields={['hidden_size','num_hidden_layers','num_attention_heads','num_key_value_heads','head_dim','use_sliding_window']} />
+
+这里核对的是 `Qwen/Qwen3-0.6B`，不带 `-Base` 后缀。配置显式给出每头维度 $128$，而不是将隐藏宽度除以查询头数得到的 $1024/16=64$。按这个检查点的全局层数、KV 头数和 BF16 存储，单条序列每增加一个 token，净载荷为
+
+$$
+2\times28\times8\times128\times2=114688\ \mathrm{B}=112\ \mathrm{KiB}.
+$$
+
+第一个因子计 K、V，最后一个是每元素字节数。查询有 $16$ 个头，但只缓存 $8$ 组 K、V。若错用查询头数，又错用 $64$ 维，两处错误会**恰好抵消**。核对实现应分别检查张量形状与总字节数。这个估算不含页内空位、多卡复制或共享前缀的去重。
+
+**实现依据：[Transformers v4.53.3 · Qwen3Attention 的投影和分头](https://github.com/huggingface/transformers/blob/v4.53.3/src/transformers/models/qwen3/modeling_qwen3.py)。** 同族检查点也需要逐份核对。
 
 ## 思考题
 
 两个请求开头的 3000 个词完全一样（同一份系统提示），后面才不同。前 3000 个词的 $k$、$v$ 能不能只算一次，两个请求共用？
 
-能。因果注意力下，第 $i$ 个词每一层的 $k$、$v$ 只取决于第 1 到第 $i$ 个词，和后面接什么无关。两个请求的前 3000 个词一样，这部分缓存也就一样。线性注意力层要多一步：它只存一个随时被覆盖的状态，要共享就得在前缀结尾处另存一份状态快照。这就是很多 API 对“缓存命中”的 token 打折的原因，<PartLink id="radix-attention" /> 讲怎么在服务器上找出这些共同的开头。
+可以，前提是模型权重、适配器、token ID、位置索引、其他输入特征和注意力掩码等都相同。因果注意力下，第 $i$ 个词每一层的 $k$、$v$ 只取决于第 1 到第 $i$ 个词，和后面接什么无关。两个请求的前 3000 个词一样，这部分缓存也就一样。线性注意力层要多一步：它只存一个随时被覆盖的状态，要共享就得在前缀结尾处另存一份状态快照。这就是很多 API 对“缓存命中”的 token 打折的原因，<PartLink id="radix-attention" /> 讲怎么在服务器上找出这些共同的开头。
 
 如果中间改了一个词呢？它前面的词全部还能用，从它开始往后都要重算。换成双向注意力，前面的词也能看到改掉的那个词，它们的缓存也都作废了。
 

@@ -10,11 +10,11 @@
 //     its own MDX file, or a covered component without its own `## <name>…` heading or <PartEssence>
 //   - a catalog entry has no article
 //   - an article has a missing/duplicate title, a dangling example link or an invalid trace
+//   - missing thumbnails, broken prerequisites, duplicate navigation labels or dead shortcuts
 //   - a <PartLink> target does not exist in parts.ts
 //   - a <TkFigure> id has no figure
 //   - a component used in the prose of an article is not imported in that file
 // Warnings (printed, exit 0):
-//   - a component has no thumbnail in src/figures/parts.ts (the “待写” placeholder shows)
 //   - a component id or figure id is computed rather than written literally
 //   - the terminology blacklist matches
 //
@@ -91,6 +91,8 @@ function importedNames(source) {
 const files = (await readdir(TOPICS)).filter((f) => f.endsWith('.mdx'));
 const pages = new Map();
 const titleOwners = new Map();
+const navOwners = new Map();
+const usedTraces = new Set();
 
 for (const name of files) {
   const file = path.join(TOPICS, name);
@@ -102,6 +104,18 @@ for (const name of files) {
   if (!title) errors.push(`${rel(file)}: missing article title`);
   else if (titleOwners.has(title)) errors.push(`${rel(file)}: same title as ${titleOwners.get(title)}`);
   else titleOwners.set(title, rel(file));
+  if (!/^[^：]+：[^：]+$/u.test(title)) errors.push(`${rel(file)}: expected an object and a specific claim separated by ：`);
+  const nav = typeof fm.navTitle === 'string' ? fm.navTitle.trim() : '';
+  if (!nav || navOwners.has(nav)) errors.push(`${rel(file)}: missing or duplicate short title “${nav}”`);
+  navOwners.set(nav, file);
+  if (!fm.takeaway?.trim()) errors.push(`${rel(file)}: missing takeaway`);
+  if (!Array.isArray(fm.prerequisites) || new Set(fm.prerequisites).size !== fm.prerequisites.length) {
+    errors.push(`${rel(file)}: prerequisites must be a list of unique routes`);
+  }
+  if (tagsOf(prose, 'p').filter(tag => attributesOf(tag, 'p').get('id')?.value === 'python-example').length !== 1) {
+    errors.push(`${rel(file)}: expected a single Python example shortcut`);
+  }
+  if (!tagsOf(prose, 'TraceFigure').length) errors.push(`${rel(file)}: no calculation diagram`);
   // Topic.astro links to this target on every complete article.
   if (tagsOf(prose, 'h3').filter((tag) => attributesOf(tag, 'h3').get('id')?.value === 'worked-example').length !== 1) {
     errors.push(`${rel(file)}: expected one <h3 id="worked-example"> for the article shortcut`);
@@ -109,11 +123,34 @@ for (const name of files) {
   for (const tag of tagsOf(prose, 'TraceFigure')) {
     const attrs = attributesOf(tag, 'TraceFigure');
     const key = attrs.get('id')?.value;
+    if (usedTraces.has(key)) errors.push(`${rel(file)}: duplicate trace “${key}”`);
+    usedTraces.add(key);
     if (!key || !Object.hasOwn(traces, key)) errors.push(`${rel(file)}: unknown calculation trace “${key}”`);
     if (!attrs.get('caption')?.value?.trim()) errors.push(`${rel(file)}: missing calculation caption`);
   }
   pages.set(id, { file, fm, prose, imports: importedNames(source) });
 }
+
+for (const key of Object.keys(traces)) if (!usedTraces.has(key)) errors.push(`Unused diagram: ${key}`);
+
+// Validate the graph at the article level: component URLs may redirect, but a
+// prerequisite must be a first-class MDX route, not a redirect or a fragment.
+const done = new Set();
+function visit(id, trail) {
+  if (done.has(id)) return;
+  if (trail.includes(id)) {
+    errors.push(`Prerequisite cycle: ${[...trail, id].join(' -> ')}`);
+    return;
+  }
+  const { file, fm } = pages.get(id);
+  for (const name of Array.isArray(fm.prerequisites) ? fm.prerequisites : []) {
+    if (typeof name !== 'string' || !name.startsWith('zh/') || !pages.has(name.slice(3))) {
+      errors.push(`${rel(file)}: no prerequisite route for ${name}`);
+    } else visit(name.slice(3), [...trail, id]);
+  }
+  done.add(id);
+}
+for (const id of pages.keys()) visit(id, []);
 
 // 0. Merged articles: one page explaining several components (src/data/articles.ts).
 const articleById = new Map();
@@ -195,7 +232,7 @@ for (const id of catalogIds) {
   seen.add(id);
 }
 
-// 3. Thumbnails: every component should have an illustration; the placeholder is a warning.
+// 3. Both legacy figures and localized mechanism plates are first-class illustrations.
 const figuresSource = await readFile(path.join(ROOT, 'src/figures/parts.ts'), 'utf8');
 const figuresStart = figuresSource.indexOf('const figs');
 const figuresEnd = figuresSource.indexOf('function pending');
@@ -203,8 +240,20 @@ const figureBlock = figuresStart === -1 || figuresEnd === -1 ? '' : figuresSourc
 if (!figureBlock) errors.push('src/figures/parts.ts: could not locate the `const figs` table');
 const figureIds = new Set([...figureBlock.matchAll(/^ {2}(["']?)([\w-]+)\1:\s*\(/gm)].map((m) => m[2]));
 if (figureBlock && figureIds.size === 0) errors.push('src/figures/parts.ts: `const figs` exists but no ids could be read from it');
+const platesSource = await readFile(path.join(ROOT, 'src/figures/plates.ts'), 'utf8');
+const plates = new Set([...platesSource.matchAll(/^ {2}(["']?)([\w-]+)\1:\s*\(/gm)].map(m => m[2]));
 for (const part of parts) {
-  if (!figureIds.has(part.id)) warnings.push(`src/figures/parts.ts: no thumbnail for “${part.id}” (shows the “待写” placeholder)`);
+  if (!figureIds.has(part.id) && !plates.has(part.id)) errors.push(`No illustration for ${part.id}`);
+}
+for (const [id, page] of pages) {
+  const members = articleById.get(id)?.parts ?? [id];
+  const preview = page.fm.preview;
+  if ((members.length > 1 || preview != null) && !members.includes(preview)) errors.push(`${id}: invalid preview “${preview}”`);
+  for (const tag of tagsOf(page.prose, 'MechanismPlate')) {
+    const attrs = attributesOf(tag, 'MechanismPlate');
+    const name = attrs.get('id')?.value;
+    if (!plates.has(name) || !attrs.get('caption')?.value?.trim()) errors.push(`${id}: missing plate or caption for ${name}`);
+  }
 }
 
 // 4. TkFigure ids, read from the component's own branches so the list has one home.
@@ -256,7 +305,7 @@ for (const key of ['cuts', 'bytes', 'train', 'encode', 'pretok', 'rules', 'facts
 const templateFile = path.join(ROOT, 'docs/templates/topic.mdx');
 const template = await readFile(templateFile, 'utf8');
 const templateFrontmatter = readFrontmatter(template, templateFile);
-for (const key of ['title', 'question', 'takeaway', 'prerequisites']) {
+for (const key of ['title', 'navTitle', 'question', 'takeaway', 'prerequisites']) {
   if (!(key in templateFrontmatter)) errors.push(`docs/templates/topic.mdx: frontmatter has no “${key}”`);
 }
 if (template.includes('<!--')) errors.push('docs/templates/topic.mdx: uses an HTML comment; MDX needs {/* … */}');

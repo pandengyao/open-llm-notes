@@ -1,5 +1,7 @@
 ---
 title: Prefill 与 Decode 分离：调度隔离与 KV 传输
+navTitle: PD 分离
+prerequisites: [zh/request-scheduling, zh/kv-cache]
 question: 将预填充与解码分开部署，节省的排队时间能否抵消 KV cache 跨设备传输的开销？
 takeaway: 阶段隔离允许分别配置资源，但只有排队与干扰的收益超过新增传输和等待，端到端时延才会下降。
 ---
@@ -72,6 +74,17 @@ PD 分离（prefill–decode disaggregation）把一份模型权重放在两类�
 <TraceFigure locale="zh" id="pd-disaggregation" caption="图 1　单位为毫秒，只比较发生变化的时延项。慢链路抵消了隔离带来的排队收益。" />
 
 有效带宽为 $20\,\mathrm{GB/s}$ 时，搬运用 $8\,\mathrm{ms}$，新增部分合计 $6+2+8=16\,\mathrm{ms}$；带宽减半后合计 $24\,\mathrm{ms}$。图 1 的临界带宽是 $160\,\mathrm{MB}/(12-2)\,\mathrm{ms}=16\,\mathrm{GB/s}$。这些是假设值，不是硬件标称性能；逐层流水传输时只应计入关键路径上未被隐藏的部分。
+
+<p class="python-note" id="python-example"><strong>教学简化版</strong>　按十进制单位，兆字节除以每秒吉字节，结果恰为毫秒。固定链路启动成本，改变有效带宽即可翻转收益。</p>
+
+```python
+def handoff(gb_per_sec):
+    return 6 + 2 + 160 / gb_per_sec
+
+assert handoff(20) == 16 < 18
+assert handoff(10) == 24 > 18
+assert handoff(16) == 18
+```
 
 ## 设计取舍
 

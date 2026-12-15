@@ -1,0 +1,99 @@
+{
+  "text": {
+    "repo": "Qwen/Qwen3-0.6B",
+    "sha": "c1899de289a04d12100db370d81485cdf75e47ca",
+    "fetched": "2026-12-15T11:23:30+00:00",
+    "license": "Apache-2.0",
+    "licenseFile": "LICENSE",
+    "cardLicense": "apache-2.0",
+    "files": {
+      "config.json": "660db3b73d788119c04535e48cf9be5f55bc3100841a718637ae695b442f27dd",
+      "generation_config.json": "2325da0f15bb848e018c5ae071b7943332e9f871d6b60e2ed22ca97d4cb993d2",
+      "tokenizer_config.json": "d5d09f07b48c3086c508b30d1c9114bd1189145b74e982a265350c923acd8101"
+    }
+  },
+  "vl": {
+    "repo": "Qwen/Qwen2.5-VL-7B-Instruct",
+    "sha": "cc594898137f460bfe9f0759e9844b3ce807cfb5",
+    "fetched": "2026-12-15T11:23:30+00:00",
+    "license": "Apache-2.0",
+    "licenseFile": "README.md",
+    "cardLicense": "apache-2.0",
+    "files": {
+      "chat_template.json": "ad60d90252ed0b0705ba14e2d0ad0fec0beac1ea955642b54059b36052d8bc96",
+      "config.json": "77d9ec7321cc572e3579e2c84799c9cadaded63c49ce93b101733349fc330c43",
+      "generation_config.json": "0a3aea82869fe29f20dc95ccf3e2bcff380eca1f5ad6447a4a4b37110b08e43e",
+      "preprocessor_config.json": "f2058c716eef96ccaed1cc1e2d0c08306b62586d535b28d9d08e691b2fab7ca0",
+      "tokenizer_config.json": "4abd3520120e266da84c0864fee064d1fb10806f02225911a47253dd38dc5f56",
+      "model.safetensors.index.json": "73b333b0b16e5286ddba615d2caebcd495cf7e616f52eb217a81781393d79de9"
+    },
+    "extraFetch": {
+      "model.safetensors.index.json": "2026-12-15T11:50:19+00:00"
+    }
+  },
+  "omni": {
+    "repo": "Qwen/Qwen2.5-Omni-7B",
+    "sha": "ae9e1690543ffd5c0221dc27f79834d0294cba00",
+    "fetched": "2026-12-15T11:23:30+00:00",
+    "license": "Apache-2.0",
+    "licenseFile": "LICENSE",
+    "cardLicense": "other",
+    "files": {
+      "chat_template.json": "1933f7ca08e6503460e981d9037ddc0b851196abfa3aceea52d6ee0c0fdfd9f0",
+      "config.json": "f85f5a078951471e32d6ce5dd169acf619e3480c83daf195e5016ef3eb89b1a9",
+      "generation_config.json": "b9acf52072249e0e1850541d51ca4c85a30b9d7e23c2f2093ec0fb4139059ac7",
+      "preprocessor_config.json": "b47055ce61463ce143e9aab741d55c0aa520801a0a5d63be73c5b17cecb6bc69",
+      "tokenizer_config.json": "569aa7a9171e36dfff80f0a7550ab0c9c09e46ac840fea5030641417394fb0d2",
+      "added_tokens.json": "e81a2cc3bd867a1217019eed202d1d8a07e1063ece716f22060dda14f6cc07d8",
+      "special_tokens_map.json": "dc241604d085780a33f760f69c47e6622451104c20eee3cd3a12b6e884b43f44"
+    },
+    "extraFetch": {
+      "added_tokens.json": "2026-12-15T11:50:19+00:00",
+      "special_tokens_map.json": "2026-12-15T11:50:19+00:00"
+    }
+  },
+  "gptq": {
+    "repo": "Qwen/Qwen2.5-7B-Instruct-GPTQ-Int4",
+    "sha": "e9c932ac1893a49ae0fc497ad6e1e86e2e39af20",
+    "license": "Apache-2.0",
+    "licenseFile": "LICENSE",
+    "cardLicense": "apache-2.0",
+    "files": {
+      "config.json": "b369e58aa34e19e76ea67455c6386c60f220e5cf57068ebd0b6a6449b41853d5"
+    },
+    "fetched": "2026-12-15T11:50:23+00:00"
+  },
+  "awq": {
+    "repo": "Qwen/Qwen2.5-7B-Instruct-AWQ",
+    "sha": "b25037543e9394b818fdfca67ab2a00ecc7dd641",
+    "license": "Apache-2.0",
+    "licenseFile": "LICENSE",
+    "cardLicense": "apache-2.0",
+    "files": {
+      "config.json": "ec0c1f5f875ad8bc1f78c5140c22dbdde1b55478442ad358e7a4d9ecf947a327"
+    },
+    "fetched": "2026-12-15T11:50:23+00:00"
+  },
+  "bnb": {
+    "repo": "unsloth/Qwen2.5-7B-Instruct-bnb-4bit",
+    "sha": "bdd404162d94997f390efbfa660eb3f21cbbc81d",
+    "license": "Apache-2.0",
+    "licenseFile": "README.md",
+    "cardLicense": "apache-2.0",
+    "files": {
+      "config.json": "c9b481809ae2e99227ac323b77a9da0b5387a0a21f46329327132273435fa3f7"
+    },
+    "fetched": "2026-12-15T11:50:24+00:00"
+  },
+  "sidecar": {
+    "repo": "TheBloke/Mistral-7B-Instruct-v0.2-GPTQ",
+    "sha": "7532d6bc89ef9300fb39d2d94ed4414ec534b72a",
+    "license": "Apache-2.0",
+    "licenseFile": "README.md",
+    "cardLicense": "apache-2.0",
+    "files": {
+      "quantize_config.json": "63ee0b7e7666c745211a6c95390abd3cb8fc55625abeada8836fa1461bacf612"
+    },
+    "fetched": "2026-12-15T11:50:22+00:00"
+  }
+}

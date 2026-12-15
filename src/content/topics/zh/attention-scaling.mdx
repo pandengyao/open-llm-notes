@@ -1,5 +1,7 @@
 ---
 title: 缩放点积注意力：分数方差与 Softmax 饱和
+navTitle: 缩放点积
+prerequisites: [zh/attention]
 question: 为什么按头维度的平方根缩放点积？减去最大值也能让数字变小，两者能否互相替代？
 takeaway: 缩放改变分数差和概率分布，减去同一个最大值只改善数值稳定性；二者解决的是不同问题。
 ---
@@ -29,7 +31,7 @@ import Predict from '../../../components/common/Predict.svelte';
 
 以示例 A 为例：维度到 64，最大的权重就超过 95%；到 128，接近 99%。常见模型每个头的维度是 64 到 256，也有更大的，比如 DeepSeek-V4 是 512。
 
-第二个读数是权重对分数的敏感度：某个词的分数变一点，它自己的权重能跟着变多少。某个词的权重正好是 50% 时最大，记作 100%；定义是 $\max p(1-p)$ 除以上限 0.25（八个词完全平分时是 43.75%；它是均匀分布时的取值，不是下界）。它不是完整的训练梯度，但能说明 Softmax 饱和到了什么程度：训练靠梯度调分数，梯度从权重传回分数时要经过 Softmax，Softmax 越饱和，传回去的梯度越小。d=4 时它接近上限，到 128 只剩上限的 4% 左右：权重几乎被一个词占满，分数稍微调一调，权重基本不动。
+第二个读数是权重对分数的敏感度：某个词的分数变一点，它自己的权重能跟着变多少。某个词的权重正好是 50% 时最大，记作 100%；定义是 $\max p(1-p)$ 除以上限 0.25（八个词完全平分时是 43.75%；它是均匀分布时的取值，不是下界）。它不是完整的训练梯度，但能说明 Softmax 饱和到了什么程度：训练靠梯度调分数，梯度从权重传回分数时要经过 Softmax，Softmax 越饱和，传回去的梯度越小。在示例的分数设置下，$d=4$ 时它接近上限，$d=128$ 时 只剩上限的 4% 左右：权重几乎被一个词占满，分数稍微调一调，权重基本不动。
 
 这个数不用到 100%。除以 $\sqrt{d}$ 时，示例 A 一直停在 87% 左右；要担心的是掉到个位数，本演示把 10% 以下算作饱和。d 很小时缩不缩放差别不大，问题出在 d 大的时候。
 
@@ -69,25 +71,24 @@ $$
 
 ### 一行权重的代码实现
 
-**教学简化版**：用普通数组演示单头的一行，省略批处理和内核融合。把当前 token 的查询向量传给 `scaledWeights`，`keys` 只包含它可以看的位置。先缩放每个点积，再从所有分数里减去同一个最大值，避免指数上溢。减去共同的常数会让分子分母乘同一个因子，所以权重保持不变。
+<p class="python-note" id="python-example"><strong>教学简化版</strong>　传入同一行的查询和可见键。先按头维度缩放各点积，再减去最大值。这里用四维向量复现图 1，不含批处理和内核融合。</p>
 
-```js
-function scaledWeights(query, keys) {
-  if (!query.length || !keys.length || keys.some(k => k.length !== query.length)) {
-    throw new RangeError("Expected nonempty keys matching the query dimension");
-  }
-  const scale = Math.sqrt(query.length);
-  const scores = keys.map((key) =>
-    query.reduce((sum, q, i) => sum + q * key[i], 0) / scale
-  );
+```python
+from math import exp, sqrt
 
-  const max = scores.reduce((largest, score) => Math.max(largest, score), -Infinity);
-  const weights = scores.map((score) => Math.exp(score - max));
-  const total = weights.reduce((sum, weight) => sum + weight, 0);
-  return weights.map((weight) => weight / total);
-}
+def scaled_weights(q, keys):
+    if not q or not keys or any(len(k) != len(q) for k in keys):
+        raise ValueError("Expected nonempty, matching dimensions")
+    s = [sum(a*b for a, b in zip(q, k)) / sqrt(len(q))
+         for k in keys]
+    peak = max(s)
+    w = [exp(x-peak) for x in s]
+    return [x/sum(w) for x in w]
 
-scaledWeights([1, 0], [[1, 0], [0, 1]]); // 约 [0.670, 0.330]
+q = [1, 2, -1, 3]
+keys = [[997, i, 0, 1] for i in range(3)]
+w = scaled_weights(q, keys)
+assert [round(x, 4) for x in w] == [.09, .2447, .6652]
 ```
 
 ## 思考题

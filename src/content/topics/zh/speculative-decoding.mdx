@@ -1,5 +1,7 @@
 ---
 title: 投机解码：接受概率与拒绝后的分布校正
+navTitle: 投机解码
+prerequisites: [zh/sampling, zh/kv-cache]
 question: 草稿模型与目标模型给出的概率不同，怎样验证和重采样，才能保持目标分布？
 takeaway: 先保留两个分布重叠的概率质量，被拒时再从目标分布多出的部分采样，合起来恰好恢复目标分布。
 ---
@@ -78,6 +80,21 @@ $$
 <TraceFigure locale="zh" id="speculative-decoding" caption="图 1　直接接受的质量取逐项较小值，目标分布缺少的两部分由拒绝后的重采样补齐。" />
 
 直接接受的总质量为 $0.65$，拒绝概率是 $0.35$。被拒后只从 C、D 采样，条件概率分别为 $0.20/0.35=4/7$、$0.15/0.35=3/7$。例如 C 的总概率为 $0.15+0.35\times4/7=0.35$，恰好还原目标。真实多步草稿在首次拒绝后要丢弃后续候选；若两分布相同，则根本不会进入重采样分支。
+
+<p class="python-note" id="python-example"><strong>教学简化版</strong>　直接核算四个候选的概率质量，不用有限次采样近似。两分布完全相同时不会发生拒绝，无需构造残差分布。</p>
+
+```python
+from math import isclose
+
+q, p = [.5, .3, .15, .05], [.2, .25, .35, .2]
+accepted = [min(x, y) for x, y in zip(p, q)]
+reject = 1 - sum(accepted)
+assert isclose(reject, .35)
+r = [(x-a)/reject for x, a in zip(p, accepted)]
+assert isclose(r[2], 4/7) and isclose(r[3], 3/7)
+for a, v, x in zip(accepted, r, p):
+    assert isclose(a + reject*v, x)
+```
 
 ## 设计取舍
 

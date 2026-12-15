@@ -1,8 +1,12 @@
 ---
-title: 监督微调：因果移位与回答损失掩码
+title: 监督微调：回答掩码与低秩参数更新
+navTitle: 监督微调与 LoRA
+keywords: [SFT, LoRA, QLoRA, 参数高效微调]
+prerequisites: [zh/attention, zh/lm-head]
 question: 提示词不计入损失，模型为什么仍然能学会按指令作答？
 takeaway: 回答掩码选择哪些目标参与交叉熵，不切断回答对提示词的依赖；移位后首个回答由最后一个提示位置预测。
 ---
+import MechanismPlate from '../../../components/common/MechanismPlate.astro';
 import TraceFigure from '../../../components/common/TraceFigure.astro';
 import PartLink from '../../../components/common/PartLink.astro';
 import ObjectiveFlow from '../../../components/common/ObjectiveFlow.astro';
@@ -40,9 +44,10 @@ $$
 
 ## 实现与取舍
 
-**教学简化版**：输入 `logits`、`ids` 和布尔数组 `supervised`，后两者形状均为 $[B,S]$。这里显式移位；若模型接口已处理标签移位，就不能再做一次。
+<p class="python-note" id="python-example"><strong>教学简化版</strong>　输入 `logits`、`ids` 和布尔数组 `supervised`，后两者形状均为 $[B,S]$。这里显式移位；若模型接口已处理标签移位，就不能再做一次。</p>
 
 ```python
+import torch
 import torch.nn.functional as F
 
 def response_loss(logits, ids, supervised):
@@ -51,6 +56,13 @@ def response_loss(logits, ids, supervised):
     if not keep.any():
         raise ValueError("No supervised tokens after shifting")
     return F.cross_entropy(logits[:, :-1, :][keep].float(), target[keep])
+
+p = torch.tensor([[.8, .5, .25, .125, .6]])
+logits = torch.stack([1-p, p], dim=-1).log()
+ids = torch.tensor([[0, 0, 1, 1, 1]])
+mask = torch.tensor([[False, False, True, True, True]])
+loss = response_loss(logits, ids, mask)
+assert torch.isclose(loss, torch.tensor(4.).log())
 ```
 
 - 多轮对话要决定监督所有助手轮次还是仅最后一轮；结束标记是否参与损失也要与推理模板一致。截断可能删掉整个回答，需在预处理时逐条检查。代码只拦截全批没有有效目标的情况。
@@ -58,6 +70,45 @@ def response_loss(logits, ids, supervised):
 - 训练损失下降不能区分学会指令与记住答案。可按问题来源去重并留出未见的改写和条件反转样本，检查回答是否随输入变化。
 
 **实现依据：** [**Hugging Face TRL 的 SFTTrainer 文档**](https://huggingface.co/docs/trl/sft_trainer) 区分整段序列、仅补全和仅助手消息的损失；图 1 采用其中的回答监督情形，并非所有 SFT 都必须屏蔽提示。
+
+## 低秩更新与量化主干
+
+损失掩码决定哪些位置提供监督，低秩适配（LoRA）决定哪些参数可以更新。给定列向量 $x\in\mathbb R^d$ 和冻结的 $W\in\mathbb R^{f\times d}$，只训练 $A\in\mathbb R^{r\times d}$、$B\in\mathbb R^{f\times r}$，取缩放系数 $s=\alpha/r$，忽略偏置与随机失活：
+
+$$
+y=Wx+sB(Ax)=(W+sBA)x.
+$$
+
+更新的秩至多为 $r$，不是要求原矩阵也低秩。参数量从 $fd$ 个可训练数变成 $r(d+f)$，只有 $r<fd/(d+f)$ 时才节省。反向传播仍需要冻结层对输入的导数，不能把有上游可训练参数的整条主干从计算图里切断。
+
+<MechanismPlate locale="zh" id="lora" caption="图 3　输入同时经过冻结矩阵和低秩分支。两条路径的输出宽度相同；只有下路的两个矩阵更新。" />
+
+取 $d=5,f=4,r=2,\alpha=1$，可训练数为 $18$，基准为 $20$。令 $x=(2,-1,3,1,2)^\top$，主干已算出 $Wx=(3,-1,2,4)^\top$，取
+
+$$
+A=\begin{bmatrix}1&0&-1&2&0\\0&1&1&0&1\end{bmatrix},\qquad
+B=\begin{bmatrix}1&0\\-2&1\\0&1\\2&-1\end{bmatrix}.
+$$
+
+先得 $Ax=(1,4)^\top$，再得 $BAx=(1,2,4,-2)^\top$。乘以 $1/2$ 并加回主干，输出为 $(3.5,0,4,3)^\top$。算例刻意保留两个独立方向；实际若 $d=f=4096,r=8$，可训练比例才降到 $1/256$。
+
+<p class="python-note"><strong>教学简化版</strong>　只计算附加分支。部署时若权重精度允许，可把增量合并回主干；合并再量化通常会改变结果。</p>
+
+```python
+def mv(matrix, x):
+    return [sum(u*v for u, v in zip(row, x)) for row in matrix]
+
+a = [[1, 0, -1, 2, 0], [0, 1, 1, 0, 1]]
+b = [[1, 0], [-2, 1], [0, 1], [2, -1]]
+z = mv(a, [2, -1, 3, 1, 2])
+assert z == [1, 4]
+y = [v + u/2 for v, u in zip([3, -1, 2, 4], mv(b, z))]
+assert y == [3.5, 0, 4, 3]
+```
+
+QLoRA 还把冻结主干压缩存储。若用 $Q$ 表示量化、$D$ 表示解量化，计算时的主干项变成 $D(Q(W))x$。这减少的是基座存储，不是把激活、梯度和优化器全改成四位。和<PartLink id="qat" />不同，这里的量化基座本身不接受更新。
+
+**来源：Hu 等，2021，arXiv 2106.09685，§4；Dettmers 等，2023，arXiv 2305.14314，§3。** QLoRA 论文还讨论 NF4、双重量化与分页优化器，图 3 只画两种方法共有的前向路径。
 
 ## 思考题
 

@@ -11,17 +11,19 @@ Sound in the math, faithful to the code, confirmed by experiments, clear in the 
 ## Scope
 
 - **LLM architecture**: which representative architectures the major model families adopted, what components each is built from, and why each is designed the way it is.
-- **AI infrastructure**: caching, scheduling, kernels, faster decoding and quantization in inference serving.
+- **AI infrastructure**: serving metrics, caching, scheduling, kernels, quantization, distributed parallelism and training memory.
 - **Post-training**: supervised fine-tuning, preference alignment, reinforcement learning and distillation.
 
 ## What's there now
 
-All 42 Chinese articles include worked examples, with a direct link from the page header to the diagram and calculation.
+52 Chinese articles cover 62 components, with [eight learning paths](https://pandengyao.github.io/open-llm-notes/paths/). Browse the illustrated index or jump from any article header to its worked example and Python calculation.
 
-- **23 architecture pages covering 32 components**: tokenization, embedding, ViT; RoPE, YaRN, M-RoPE, NoPE; attention and its variants (MHA, MQA, GQA, MLA, SWA, DSA, CSA, HCA, Gated DeltaNet, KDA, Mamba-2); SwiGLU, MoE, MoE routing, n-gram lookup; residual connections, RMSNorm, hyper-connections, QK-Norm; output layer, sampling, MTP.
-- **15 systems pages**: continuous batching, chunked prefill, PD disaggregation, expert parallelism; KV cache, PagedAttention, RadixAttention, HiCache; FlashAttention, speculative decoding; quantization basics, GPTQ, AWQ, SmoothQuant, QAT.
+- **25 architecture pages covering 34 components**: tokenization and embedding; RoPE, YaRN, M-RoPE, NoPE; attention and its variants (MHA, MQA, GQA, MLA, SWA, DSA, CSA, HCA, Gated DeltaNet, KDA, Mamba-2); SwiGLU, MoE, MoE routing, n-gram lookup; residual connections, RMSNorm, hyper-connections, QK-Norm; output layer, sampling, MTP; ViT, VLM alignment, Omni synchronization and speech output.
+- **17 systems pages covering 18 components**: TTFT and goodput, continuous batching and chunked prefill, PD disaggregation, data/tensor/pipeline and expert parallelism, ZeRO and activation recomputation; KV cache, PagedAttention, RadixAttention, HiCache; FlashAttention, speculative decoding; quantization basics, GPTQ, AWQ, SmoothQuant, QAT.
 - **22 popular models**: Qwen4, DeepSeek, Kimi, GLM, Amazon Ergo, gpt-oss and others, with layer-by-layer structure, their components, and side-by-side comparison.
-- **4 post-training pages**: supervised fine-tuning, DPO, GRPO and distillation, with training diagrams and loss derivations.
+- **10 post-training pages**: SFT and LoRA, reward modeling, DPO, PPO and GAE, RLOO, GRPO, RLVR and PRMs, agentic RL, knowledge distillation, on-policy and reasoning distillation.
+
+Inspect actual repository screenshots, configuration excerpts, tensor metadata and Python output for [tokenization and chat templates](https://pandengyao.github.io/open-llm-notes/tokenizer/), [visual projection shards](https://pandengyao.github.io/open-llm-notes/vlm/) and [audio/video preprocessing](https://pandengyao.github.io/open-llm-notes/omni/). The **[source manifest](public/observations/sources.json)** pins repositories and revisions. These examples do not download weight payloads or present capacity estimates as performance measurements.
 
 ## Help improve it
 
@@ -37,3 +39,5 @@ npm ci && npm run dev
 ```
 
 Then open http://localhost:4321/open-llm-notes/.
+
+`npm test` checks content, numbers, Python examples and provenance offline. Before committing, run `npm run check`, `npm run build` and `python3 scripts/check-pages.py` as well. The [contributing guide](CONTRIBUTING.md#checks) describes optional PyTorch, upstream and browser checks.

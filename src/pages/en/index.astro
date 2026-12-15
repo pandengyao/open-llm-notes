@@ -4,6 +4,7 @@
 // of the Chinese home: the English edition is written page by page, under the same standards.
 import Base from '../../layouts/Base.astro';
 import Icon from '../../components/common/Icon.astro';
+import SectionPlate from '../../components/home/SectionPlate.astro';
 import { getCollection } from 'astro:content';
 
 const base = import.meta.env.BASE_URL;
@@ -13,10 +14,10 @@ const translated = (await getCollection('topics', (e: any) => e.id.startsWith('e
   .sort((a, b) => a.id.localeCompare(b.id));
 
 const areas = [
-  { title: 'Model architecture', text: 'Tokenization, embeddings, attention, MoE, and the choices behind each model family.', href: `${base}structure/` },
-  { title: 'Inference systems', text: 'KV cache, scheduling, quantization, parallelism, speculative decoding.', href: `${base}systems/` },
-  { title: 'Post-training', text: 'Fine-tuning, alignment, distillation and reinforcement learning.', href: `${base}post-training/` },
-];
+  { id: 'structure', title: 'Model architecture', text: 'From token IDs to attention heads, visual patches and audio features.' },
+  { id: 'systems', title: 'AI infrastructure', text: 'KV cache, request budgets, parallelism, quantization and training memory.' },
+  { id: 'post-training', title: 'Post-training', text: 'How preferences, verifiers and teacher distributions shape policy updates.' },
+] as const;
 ---
 <Base title="English" description="Notes that explain how large language models actually work: architecture, inference systems and post-training." lang="en">
   <main class="page en-home">
@@ -28,8 +29,9 @@ const areas = [
 
     <section class="areas" aria-label="What the notes cover">
       {areas.map((a) => (
-        <a class="area" href={a.href}>
+        <a class="area" href={`${base}${a.id}/`}>
           <h2>{a.title}</h2>
+          <SectionPlate section={a.id} locale="en" />
           <p>{a.text}</p>
           <span class="go">Read in Chinese <Icon name="ArrowRight" size={13} /></span>
         </a>
@@ -60,14 +62,14 @@ const areas = [
   .page-head .eyebrow a { color: var(--soft); }
   .page-head .eyebrow a:hover { color: var(--brand); }
 
-  .areas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
-  .area { display: flex; flex-direction: column; gap: 0.5rem; min-width: 0; padding: 1.2rem 1.25rem 1.1rem; border-top: 1px solid var(--rule); }
+  .areas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.5rem; }
+  .area { display: flex; flex-direction: column; gap: 1rem; min-width: 0; padding-block: 1.2rem; border-top: 1px solid var(--rule); }
   .area:hover { border-color: var(--soft); }
   .area h2 { margin: 0; font-size: 1.05rem; font-family: var(--font-display); color: var(--ink); }
   .area p { margin: 0; font-size: 0.9rem; line-height: 1.7; color: var(--text); }
   .area .go { margin-top: auto; display: inline-flex; align-items: center; gap: 0.3rem; padding-top: 0.6rem; font-size: 0.82rem; color: var(--brand); }
 
-  .status { margin-top: 3.5rem; padding: 1.6rem 1.75rem 1.4rem; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--wash); }
+  .status { margin-top: 2rem; padding-block: 1.6rem; border-top: 1px solid var(--rule); }
   .status h2 { margin: 0 0 0.6rem; font-size: 1.15rem; font-family: var(--font-display); }
   .status p { margin: 0 0 0.8rem; max-width: 44rem; font-size: 0.95rem; line-height: 1.8; color: var(--text); }
   .status .soon { color: var(--soft); }
@@ -77,8 +79,7 @@ const areas = [
   .status .links a { color: var(--brand); font-weight: 550; }
   .status .links a:hover { text-decoration: underline; text-underline-offset: 0.2em; }
 
-  @media (max-width: 46rem) {
+  @media (max-width: 56rem) {
     .areas { grid-template-columns: minmax(0, 1fr); }
-    .status { padding: 1.25rem 1.25rem 1.1rem; }
   }
 </style>

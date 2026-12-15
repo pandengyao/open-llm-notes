@@ -1,0 +1,75 @@
+---
+title: Agentic RL：多轮轨迹、动作掩码与延迟回报
+navTitle: Agentic RL
+prerequisites: [zh/ppo-gae, zh/rlvr-prm]
+question: 工具返回的内容改变了后续决策，为什么不能把这些 token 也当作策略动作训练？
+takeaway: 环境观察进入后续状态但不计入策略对数概率。多轮回报要遵守决策边界，区分成功终止、失败与采样超时。
+---
+import TraceFigure from '../../../components/common/TraceFigure.astro';
+import MechanismPlate from '../../../components/common/MechanismPlate.astro';
+import PartLink from '../../../components/common/PartLink.astro';
+
+助手要比较两份订单的运费。它先查询第一份订单，读到运费，再查询第二份，最后写出差额。两次数值都来自工具。把整段对话直接当作助手输出训练，模型就被要求在收到查询结果之前预测数据库里存的数字。
+
+## 动作与观察的边界
+
+在智能体强化学习（Agentic RL）中，把模型第 $t$ 次决策前实际看到的上下文记作 $h_t$，一次完整工具调用或最终回答记作动作 $a_t$。环境接收动作，返回新观察 $o_{t+1}$ 和奖励 $r_t$。上下文包含提示、历史动作与可见观察，未必包含环境的全部内部状态。
+
+设环境转移分布 $P$ 不显式依赖策略参数，固定初始条件。对含 $T$ 个决策的轨迹 $\tau$，把终止指示并入观察，便有
+
+$$
+\begin{aligned}
+p_\theta(\tau\mid h_0)&=\prod_{t=0}^{T-1}\pi_\theta(a_t\mid h_t)P(o_{t+1},r_t\mid h_t,a_t),\\
+\nabla_\theta\log p_\theta(\tau\mid h_0)&=\sum_{t=0}^{T-1}\nabla_\theta\log\pi_\theta(a_t\mid h_t).
+\end{aligned}
+$$
+
+第二行对已采到的轨迹求导。环境项没有直接梯度，但下一次决策会条件于观察。**去掉观察的损失项，不等于从注意力上下文删掉观察。** 若另一个可训练策略也参与决策，要按参数归属重新分解。
+
+<MechanismPlate locale="zh" id="agent-rl" caption="图 1　三段动作之间插入两段工具观察。下排只标出策略损失的有效范围；后续动作仍能读取此前的观察。" />
+
+## 多 token 动作的对齐
+
+一次调用若由 $L_t$ 个 token 组成，其对数概率为 $\ell_t=\sum_{j=1}^{L_t}\log\pi_\theta(a_{t,j}\mid h_t,a_{t,<j})$。只有实际由策略采样的部分进入求和，框架强制插入的模板不算动作。把一批轨迹拼成形状 $[B,S]$ 的 token ID 和来源掩码时，目标掩码必须与目标一起向左移一位，与 <PartLink id="sft" label="回答掩码" /> 的对齐方式相同。
+
+<h3 id="worked-example">三次决策与两段工具返回</h3>
+
+省略提示后，五段长度依次为 $(2,3,1,2,2)$，即十个目标。令 $-\log_2 p$ 依次为 $(1,2;4,1,3;2;3,2;1,3)$，分号分隔来源。保留第 $1,2,6,9,10$ 个目标，三次动作的负对数概率是 $(3,2,4)$ 比特。错误地保留观察会把合计从 $9$ 增至 $22$。其中第六个目标由第五个位置预测，那个位置恰好来自观察。
+
+每次查询成本为 $1$，最后回答正确得 $8$，奖励为 $(-1,-1,8)$。以**决策**为折扣单位，取 $\gamma=1/2$，从终止处令 $G_3=0$，按 $G_t=r_t+\gamma G_{t+1}$ 递推。第三步得到 $8$，第二步为 $-1+4=3$，第一步为 $-1+1.5=0.5$。
+
+<TraceFigure locale="zh" id="agent-rl" caption="图 2　只对三次决策折扣。最后一列是各动作的负对数概率，单位为比特；观察长度不参与回报递推。" />
+
+<p class="python-note" id="python-example"><strong>教学简化版</strong>　给每个目标标注所属决策，观察用空值表示。假设每个动作至少含一个采样目标，首个目标已有提示位置可用来预测。</p>
+
+```python
+owner = [0, 0, None, None, None, 1, None, None, 2, 2]
+bits = [1, 2, 4, 1, 3, 2, 3, 2, 1, 3]
+loss = [0, 0, 0]
+for i, b in zip(owner, bits):
+    if i is not None:
+        loss[i] += b
+assert loss == [3, 2, 4] and sum(bits) == 22
+
+def returns(rewards, gamma, tail=0):
+    out = []
+    for r in reversed(rewards):
+        tail = r + gamma*tail
+        out.append(tail)
+    return out[::-1]
+
+assert returns([-1, -1, 8], .5) == [.5, 3, 8]
+assert returns([-1, -1, 0], .5) == [-1.5, -1, 0]
+```
+
+## 信用分配与执行成本
+
+图 2 的负对数概率不是训练损失本身。以起点折扣回报为目标，一次在策略采样的蒙特卡洛梯度估计可以写成 $\sum_t\gamma^t(G_t-b(h_t))\nabla_\theta\ell_t$，基线 $b$ 不依赖当前动作，系数停止求导。自然对数与图中的比特相差因子 $\ln 2$。按动作内部 token 数平均会另行降低长动作的权重。若改用逐 token 的 <PartLink id="ppo-gae" />，就要另定时间单位与价值位置，逐 token 裁剪也不等于先乘概率比再裁剪一次。
+
+若查询超时是任务定义的失败，可按终止计分；若只是采集窗口结束，需要保留可恢复的上下文和自举边界。长轨迹还要记录采样时的策略版本、当时看到的工具结果和截断位置。拿更新后的数据库重放历史查询，可能得到另一个状态，旧动作的概率比也就失去原来的条件。
+
+**来源：Luo 等，2025，Agent Lightning，arXiv 2508.03680。** 该工作把执行轨迹分解成训练转移，支持多种工具任务。这里用拼接序列和目标掩码推导同一决策边界，不是该框架的代码实现；三次决策的成本与折扣仅为教学设置。
+
+## 思考题
+
+工具返回多了十行无关文字，是否应多折扣十次？按决策计时不应。若任务对实际等待时间敏感，可以按持续时间定义折扣或单列延迟成本；文字行数不是可靠的时钟。

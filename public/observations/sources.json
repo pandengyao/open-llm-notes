@@ -1,0 +1,438 @@
+{
+  "sources": {
+    "text": {
+      "repo": "Qwen/Qwen3-0.6B",
+      "sha": "c1899de289a04d12100db370d81485cdf75e47ca",
+      "license": "Apache-2.0",
+      "licenseFile": "LICENSE",
+      "date": "2026-12-15",
+      "host": "hf",
+      "files": {
+        "tokenizer.json": "aeb13307a71acd8fe81861d94ad54ab689df773318809eed3cbe794b4492dae4",
+        "vocab.json": "ca10d7e9fb3ed18575dd1e277a2579c16d108e32f27439684afa0e10b1440910",
+        "merges.txt": "8831e4f1a044471340f7c0a83d7bd71306a5b867e95fd870f74d0c5308a904d5",
+        "config.json": "660db3b73d788119c04535e48cf9be5f55bc3100841a718637ae695b442f27dd",
+        "generation_config.json": "2325da0f15bb848e018c5ae071b7943332e9f871d6b60e2ed22ca97d4cb993d2",
+        "tokenizer_config.json": "d5d09f07b48c3086c508b30d1c9114bd1189145b74e982a265350c923acd8101"
+      },
+      "members": [
+        ".gitattributes",
+        "LICENSE",
+        "README.md",
+        "config.json",
+        "generation_config.json",
+        "merges.txt",
+        "model.safetensors",
+        "tokenizer.json",
+        "tokenizer_config.json",
+        "vocab.json"
+      ],
+      "header": {
+        "file": "model.safetensors",
+        "sha256": "399d16f500e925c7e923fe05966c6df6862ab64da60916843119e802f1801bca",
+        "length": 35552,
+        "names": [
+          "model.embed_tokens.weight",
+          "model.layers.0.mlp.down_proj.weight",
+          "model.layers.0.mlp.gate_proj.weight",
+          "model.layers.0.mlp.up_proj.weight",
+          "model.layers.0.self_attn.k_norm.weight",
+          "model.layers.0.self_attn.k_proj.weight",
+          "model.layers.0.self_attn.o_proj.weight",
+          "model.layers.0.self_attn.q_norm.weight",
+          "model.layers.0.self_attn.q_proj.weight",
+          "model.layers.0.self_attn.v_proj.weight"
+        ]
+      }
+    },
+    "vl": {
+      "repo": "Qwen/Qwen2.5-VL-7B-Instruct",
+      "sha": "cc594898137f460bfe9f0759e9844b3ce807cfb5",
+      "license": "Apache-2.0",
+      "licenseFile": "README.md",
+      "date": "2026-12-15",
+      "host": "hf",
+      "files": {
+        "chat_template.json": "ad60d90252ed0b0705ba14e2d0ad0fec0beac1ea955642b54059b36052d8bc96",
+        "config.json": "77d9ec7321cc572e3579e2c84799c9cadaded63c49ce93b101733349fc330c43",
+        "generation_config.json": "0a3aea82869fe29f20dc95ccf3e2bcff380eca1f5ad6447a4a4b37110b08e43e",
+        "preprocessor_config.json": "f2058c716eef96ccaed1cc1e2d0c08306b62586d535b28d9d08e691b2fab7ca0",
+        "tokenizer_config.json": "4abd3520120e266da84c0864fee064d1fb10806f02225911a47253dd38dc5f56",
+        "model.safetensors.index.json": "73b333b0b16e5286ddba615d2caebcd495cf7e616f52eb217a81781393d79de9"
+      },
+      "indexEntries": 729,
+      "header": {
+        "file": "model-00001-of-00005.safetensors",
+        "sha256": "9b8af80923d85776ed1b7c9c2231dc32a66287705f91bacc6398f57970ad18a0",
+        "length": 47648,
+        "names": [
+          "model.embed_tokens.weight",
+          "model.layers.0.mlp.down_proj.weight",
+          "model.layers.0.mlp.gate_proj.weight",
+          "model.layers.0.mlp.up_proj.weight",
+          "model.layers.0.self_attn.k_proj.bias",
+          "model.layers.0.self_attn.k_proj.weight",
+          "model.layers.0.self_attn.o_proj.weight",
+          "model.layers.0.self_attn.q_proj.bias",
+          "model.layers.0.self_attn.q_proj.weight",
+          "model.layers.0.self_attn.v_proj.bias",
+          "model.layers.0.self_attn.v_proj.weight",
+          "visual.merger.mlp.0.bias",
+          "visual.merger.mlp.0.weight",
+          "visual.merger.mlp.2.bias",
+          "visual.merger.mlp.2.weight"
+        ]
+      }
+    },
+    "omni": {
+      "repo": "Qwen/Qwen2.5-Omni-7B",
+      "sha": "ae9e1690543ffd5c0221dc27f79834d0294cba00",
+      "license": "Apache-2.0",
+      "licenseFile": "LICENSE",
+      "date": "2026-12-15",
+      "host": "hf",
+      "files": {
+        "chat_template.json": "1933f7ca08e6503460e981d9037ddc0b851196abfa3aceea52d6ee0c0fdfd9f0",
+        "config.json": "f85f5a078951471e32d6ce5dd169acf619e3480c83daf195e5016ef3eb89b1a9",
+        "generation_config.json": "b9acf52072249e0e1850541d51ca4c85a30b9d7e23c2f2093ec0fb4139059ac7",
+        "preprocessor_config.json": "b47055ce61463ce143e9aab741d55c0aa520801a0a5d63be73c5b17cecb6bc69",
+        "tokenizer_config.json": "569aa7a9171e36dfff80f0a7550ab0c9c09e46ac840fea5030641417394fb0d2",
+        "added_tokens.json": "e81a2cc3bd867a1217019eed202d1d8a07e1063ece716f22060dda14f6cc07d8",
+        "special_tokens_map.json": "dc241604d085780a33f760f69c47e6622451104c20eee3cd3a12b6e884b43f44"
+      }
+    },
+    "deep": {
+      "repo": "deepseek-ai/DeepSeek-V3",
+      "sha": "e815299b0bcbac849fa540c768ef21845365c9eb",
+      "license": "DeepSeek License 1.0 · MIT (code)",
+      "licenseFile": "LICENSE-MODEL",
+      "date": "2026-12-15",
+      "host": "hf",
+      "files": {
+        "config.json": "cbf0b95dc614de208a109bb5fd4e7eed11385e9c68411d2c17db5319443035d9",
+        "configuration_deepseek.py": "d5126f7a82eaa5fe10c294af7a8f02d59e7145c2dc8837b83ae338c1b72001d2",
+        "modeling_deepseek.py": "eb6d535742061cf9da7a4232ecfe2f089d5ce20080afc5d2181e9d70ec4af8a4",
+        "README_WEIGHTS.md": "17b085cd286a4a13b7ed98797e8258813c4fa660f82606e5d126330f2ae5253b",
+        "model.safetensors.index.json": "a2c5d238ab1e8301a117336e9797e0d3551cb8f6dc9dc787318b23d8f54c9248",
+        "LICENSE-CODE": "1c8f573e830ca9b3ebfeb7ace1823146e22b66f99ee223840e7637c9e745e1c7",
+        "LICENSE-MODEL": "ccfee4895df06bcab524151c278e8dde88bbe76165a24ecbcbcf9fafd71fd2b3"
+      },
+      "indexEntries": 91991,
+      "header": {
+        "file": "model-00001-of-000163.safetensors",
+        "sha256": "1a61d5970d3deaa585bf8b95fbddf4f43f878ccbe88d25bd3cf40fded5b10a6b",
+        "length": 34119,
+        "names": [
+          "model.embed_tokens.weight",
+          "model.layers.0.self_attn.q_a_proj.weight",
+          "model.layers.0.self_attn.q_a_proj.weight_scale_inv",
+          "model.layers.0.self_attn.q_a_layernorm.weight",
+          "model.layers.0.self_attn.q_b_proj.weight",
+          "model.layers.0.self_attn.q_b_proj.weight_scale_inv",
+          "model.layers.0.self_attn.kv_a_proj_with_mqa.weight",
+          "model.layers.0.self_attn.kv_a_proj_with_mqa.weight_scale_inv",
+          "model.layers.0.self_attn.kv_a_layernorm.weight",
+          "model.layers.0.self_attn.kv_b_proj.weight",
+          "model.layers.0.self_attn.kv_b_proj.weight_scale_inv",
+          "model.layers.0.self_attn.o_proj.weight",
+          "model.layers.0.self_attn.o_proj.weight_scale_inv",
+          "model.layers.0.mlp.gate_proj.weight",
+          "model.layers.0.mlp.gate_proj.weight_scale_inv",
+          "model.layers.0.mlp.up_proj.weight",
+          "model.layers.0.mlp.up_proj.weight_scale_inv",
+          "model.layers.0.mlp.down_proj.weight",
+          "model.layers.0.mlp.down_proj.weight_scale_inv",
+          "model.layers.3.mlp.gate.weight",
+          "model.layers.3.mlp.gate.e_score_correction_bias",
+          "model.layers.3.mlp.shared_experts.gate_proj.weight",
+          "model.layers.3.mlp.shared_experts.gate_proj.weight_scale_inv",
+          "model.layers.3.mlp.shared_experts.up_proj.weight",
+          "model.layers.3.mlp.shared_experts.up_proj.weight_scale_inv",
+          "model.layers.3.mlp.shared_experts.down_proj.weight",
+          "model.layers.3.mlp.shared_experts.down_proj.weight_scale_inv",
+          "model.layers.3.mlp.experts.0.gate_proj.weight",
+          "model.layers.3.mlp.experts.0.gate_proj.weight_scale_inv",
+          "model.layers.3.mlp.experts.0.up_proj.weight",
+          "model.layers.3.mlp.experts.0.up_proj.weight_scale_inv",
+          "model.layers.3.mlp.experts.0.down_proj.weight",
+          "model.layers.3.mlp.experts.0.down_proj.weight_scale_inv"
+        ]
+      }
+    },
+    "gptq": {
+      "repo": "Qwen/Qwen2.5-7B-Instruct-GPTQ-Int4",
+      "sha": "e9c932ac1893a49ae0fc497ad6e1e86e2e39af20",
+      "license": "Apache-2.0",
+      "licenseFile": "LICENSE",
+      "date": "2026-12-15",
+      "host": "hf",
+      "files": {
+        "model.safetensors.index.json": "a6ac80547c7291a7e64f14e299f75263d30383e0737a881517eb0083255aca7d",
+        "config.json": "b369e58aa34e19e76ea67455c6386c60f220e5cf57068ebd0b6a6449b41853d5"
+      },
+      "indexEntries": 927,
+      "header": {
+        "file": "model-00001-of-00002.safetensors",
+        "sha256": "3ca8e5e6bb86b703bf06aabd650e479508a51a0a28c721409bcac835a73e8a04",
+        "length": 88224,
+        "names": [
+          "model.layers.0.mlp.down_proj.g_idx",
+          "model.layers.0.mlp.down_proj.qweight",
+          "model.layers.0.mlp.down_proj.qzeros",
+          "model.layers.0.mlp.gate_proj.g_idx",
+          "model.layers.0.mlp.gate_proj.qweight",
+          "model.layers.0.mlp.gate_proj.qzeros",
+          "model.layers.0.mlp.up_proj.g_idx",
+          "model.layers.0.mlp.up_proj.qweight",
+          "model.layers.0.mlp.up_proj.qzeros",
+          "model.layers.0.self_attn.k_proj.g_idx",
+          "model.layers.0.self_attn.k_proj.qweight",
+          "model.layers.0.self_attn.k_proj.qzeros",
+          "model.layers.0.self_attn.o_proj.g_idx",
+          "model.layers.0.self_attn.o_proj.qweight",
+          "model.layers.0.self_attn.o_proj.qzeros",
+          "model.layers.0.self_attn.q_proj.g_idx",
+          "model.layers.0.self_attn.q_proj.qweight",
+          "model.layers.0.self_attn.q_proj.qzeros",
+          "model.layers.0.self_attn.v_proj.g_idx",
+          "model.layers.0.self_attn.v_proj.qweight",
+          "model.layers.0.self_attn.v_proj.qzeros",
+          "model.embed_tokens.weight",
+          "model.layers.0.mlp.down_proj.scales",
+          "model.layers.0.mlp.gate_proj.scales",
+          "model.layers.0.mlp.up_proj.scales",
+          "model.layers.0.self_attn.k_proj.bias",
+          "model.layers.0.self_attn.k_proj.scales",
+          "model.layers.0.self_attn.o_proj.scales",
+          "model.layers.0.self_attn.q_proj.bias",
+          "model.layers.0.self_attn.q_proj.scales",
+          "model.layers.0.self_attn.v_proj.bias",
+          "model.layers.0.self_attn.v_proj.scales"
+        ]
+      }
+    },
+    "awq": {
+      "repo": "Qwen/Qwen2.5-7B-Instruct-AWQ",
+      "sha": "b25037543e9394b818fdfca67ab2a00ecc7dd641",
+      "license": "Apache-2.0",
+      "licenseFile": "LICENSE",
+      "date": "2026-12-15",
+      "host": "hf",
+      "files": {
+        "model.safetensors.index.json": "559b6859f37625080bf49eea80806ecc2f859a13b316b7fae2ff4432b6308e36",
+        "config.json": "ec0c1f5f875ad8bc1f78c5140c22dbdde1b55478442ad358e7a4d9ecf947a327"
+      },
+      "indexEntries": 731,
+      "header": {
+        "file": "model-00001-of-00002.safetensors",
+        "sha256": "83ed28bb429afb564603e6828c4571fc717065083ea4616d85dec56b62ebe454",
+        "length": 70456,
+        "names": [
+          "model.layers.0.mlp.down_proj.qweight",
+          "model.layers.0.mlp.down_proj.qzeros",
+          "model.layers.0.mlp.gate_proj.qweight",
+          "model.layers.0.mlp.gate_proj.qzeros",
+          "model.layers.0.mlp.up_proj.qweight",
+          "model.layers.0.mlp.up_proj.qzeros",
+          "model.layers.0.self_attn.k_proj.qweight",
+          "model.layers.0.self_attn.k_proj.qzeros",
+          "model.layers.0.self_attn.o_proj.qweight",
+          "model.layers.0.self_attn.o_proj.qzeros",
+          "model.layers.0.self_attn.q_proj.qweight",
+          "model.layers.0.self_attn.q_proj.qzeros",
+          "model.layers.0.self_attn.v_proj.qweight",
+          "model.layers.0.self_attn.v_proj.qzeros",
+          "model.embed_tokens.weight",
+          "model.layers.0.mlp.down_proj.scales",
+          "model.layers.0.mlp.gate_proj.scales",
+          "model.layers.0.mlp.up_proj.scales",
+          "model.layers.0.self_attn.k_proj.bias",
+          "model.layers.0.self_attn.k_proj.scales",
+          "model.layers.0.self_attn.o_proj.scales",
+          "model.layers.0.self_attn.q_proj.bias",
+          "model.layers.0.self_attn.q_proj.scales",
+          "model.layers.0.self_attn.v_proj.bias",
+          "model.layers.0.self_attn.v_proj.scales"
+        ]
+      }
+    },
+    "bnb": {
+      "repo": "unsloth/Qwen2.5-7B-Instruct-bnb-4bit",
+      "sha": "bdd404162d94997f390efbfa660eb3f21cbbc81d",
+      "license": "Apache-2.0",
+      "licenseFile": "README.md",
+      "date": "2026-12-15",
+      "host": "hf",
+      "files": {
+        "config.json": "c9b481809ae2e99227ac323b77a9da0b5387a0a21f46329327132273435fa3f7"
+      }
+    },
+    "sidecar": {
+      "repo": "TheBloke/Mistral-7B-Instruct-v0.2-GPTQ",
+      "sha": "7532d6bc89ef9300fb39d2d94ed4414ec534b72a",
+      "license": "Apache-2.0",
+      "licenseFile": "README.md",
+      "date": "2026-12-15",
+      "host": "hf",
+      "files": {
+        "quantize_config.json": "63ee0b7e7666c745211a6c95390abd3cb8fc55625abeada8836fa1461bacf612"
+      }
+    },
+    "gguf": {
+      "repo": "Qwen/Qwen2.5-7B-Instruct-GGUF",
+      "sha": "bb5d59e06d9551d752d08b292a50eb208b07ab1f",
+      "license": "Apache-2.0",
+      "licenseFile": "LICENSE",
+      "date": "2026-12-15",
+      "host": "hf",
+      "files": {
+        "README.md": "b813de546b5f0a1d8c49307d428582fd649be627d9b33a60ecf807a3381af05e"
+      },
+      "members": [
+        "qwen2.5-7b-instruct-q4_k_m-00001-of-00002.gguf",
+        "qwen2.5-7b-instruct-q4_k_m-00002-of-00002.gguf"
+      ]
+    },
+    "llava": {
+      "repo": "llava-hf/llava-1.5-7b-hf",
+      "sha": "b234b804b114d9e37bb655e11cbbb5f5e971b7a9",
+      "license": "Llama 2",
+      "licenseFile": "README.md",
+      "date": "2026-12-15",
+      "host": "hf",
+      "files": {
+        "processor_config.json": "fef918d6ba333f72a066877965bc4a162308568ba62aa90c806caedf7b45d64e",
+        "preprocessor_config.json": "a8d5e64ee5c07ff6d70142856d178ac39d0563da3612e32110fa824f5337b7a1"
+      }
+    },
+    "vllm": {
+      "repo": "vllm-project/vllm",
+      "sha": "01efc7ef781391e744ed08c3292817a773d654e6",
+      "license": "Apache-2.0",
+      "licenseFile": "LICENSE",
+      "date": "2026-12-15",
+      "host": "github",
+      "tag": "v0.10.2",
+      "files": {
+        "vllm/engine/arg_utils.py": "a2fb6e4befee73c2e92258cfa325a68b36a471c7f86d29a825f35f49045123ad",
+        "vllm/config/cache.py": "c5c897e97ad4e40d1f4fe8e481a0124ce1554b4d02c60b8ab68c40fec6a00400"
+      }
+    },
+    "sglang": {
+      "repo": "sgl-project/sglang",
+      "sha": "a4a3d8239365d2fc16e2dc707605373ea3f35ded",
+      "license": "Apache-2.0",
+      "licenseFile": "LICENSE",
+      "date": "2026-12-15",
+      "host": "github",
+      "tag": "v0.5.3",
+      "files": {
+        "python/sglang/srt/server_args.py": "a63b6332ceb69e7c8c21140c68bd7ad502831360d589ab7264dadf6d84a462e3"
+      }
+    },
+    "transformers": {
+      "repo": "huggingface/transformers",
+      "sha": "a5923d4de7df2fbd1f373dfcfe983216b79b6937",
+      "license": "Apache-2.0",
+      "licenseFile": "LICENSE",
+      "date": "2026-12-15",
+      "host": "github",
+      "tag": "v4.53.3",
+      "files": {
+        "src/transformers/models/qwen3/configuration_qwen3.py": "12bfdce91ba4f836a254755ef3e876678f41818b5e8c9b9232c36ebb53456320",
+        "src/transformers/models/qwen3/modeling_qwen3.py": "c12b4c4a34a06e887f3df399b1b09e9966c12d2a19769c258b7379066e585ea4",
+        "src/transformers/models/qwen2_5_vl/processing_qwen2_5_vl.py": "8b6b31276e18face06fe525b0057d388cd1e21d12603f045865c4d8b58136eb1",
+        "src/transformers/models/qwen2_5_vl/modeling_qwen2_5_vl.py": "2d4d5d1fead50d3adf1b2b7a9fb533d7753b3eed8ddbf5cc635bcd1cd7fcd67e",
+        "src/transformers/models/qwen2_5_omni/processing_qwen2_5_omni.py": "a92ecaa7ca5fd0f22c424ef900ea1f0d0aee6aaadca67c579fd57e51bba9c8c1",
+        "src/transformers/models/qwen2_5_omni/modeling_qwen2_5_omni.py": "0127772f490478d536fc135df7ab3a4d38f8eff603da040219e086448393707e",
+        "src/transformers/models/llava/processing_llava.py": "27d663599e7b2778b8ebc09f6ebcfa897934b1d812afd85b076b10b7be54ec8e"
+      }
+    },
+    "llama": {
+      "repo": "ggml-org/llama.cpp",
+      "sha": "622b7215475570b353851d3792e893f6656daabe",
+      "license": "MIT",
+      "licenseFile": "LICENSE",
+      "date": "2026-12-15",
+      "host": "github",
+      "tag": null,
+      "files": {
+        "src/llama-quant.cpp": "7ca59b21fa26fd301d4e18ed1fc14c83fe235fbb1315dfb12a5c111445b6bd9f"
+      }
+    },
+    "safe": {
+      "repo": "huggingface/safetensors",
+      "sha": "066773fe638fa62e79c704e25772520a00ea35e7",
+      "license": "Apache-2.0",
+      "licenseFile": "LICENSE",
+      "date": "2026-12-15",
+      "host": "github",
+      "tag": "v0.5.3",
+      "files": {
+        "README.md": "2d8e2ecd182d78d69e632a9db84d47869bd94de7d4b6e6567b0adb045e97422a"
+      }
+    }
+  },
+  "screenshots": {
+    "files": {
+      "model": "text",
+      "file": "",
+      "first": 0,
+      "last": 0,
+      "width": 2000,
+      "height": 1018,
+      "sha256": "abb8c7afbd646cbbfd277c06c6d570d60cd53bda9457e65aff794965a33dd2e8",
+      "captured": "2026-12-15T11:53:04+00:00"
+    },
+    "heads": {
+      "model": "text",
+      "file": "config.json",
+      "first": 8,
+      "last": 23,
+      "width": 868,
+      "height": 640,
+      "sha256": "6e83ff344f5698fc105dee79c293a34b65be6a34abbb684dbbbf532a74da18af",
+      "captured": "2026-12-15T11:53:08+00:00"
+    },
+    "mla": {
+      "model": "deep",
+      "file": "configuration_deepseek.py",
+      "first": 115,
+      "last": 136,
+      "width": 870,
+      "height": 880,
+      "sha256": "6a4cb1c7a22a004cd8736c251d0903f239eb90be06c76ff43316afcee59c4960",
+      "captured": "2026-12-15T11:53:12+00:00"
+    },
+    "index": {
+      "model": "vl",
+      "file": "model.safetensors.index.json",
+      "first": 5,
+      "last": 19,
+      "width": 1754,
+      "height": 600,
+      "sha256": "242c18460f4e0887f7c40b434a3ca549eac440be6708a4904ab3a2e007413db1",
+      "captured": "2026-12-15T11:53:16+00:00"
+    },
+    "gptq": {
+      "model": "gptq",
+      "file": "config.json",
+      "first": 18,
+      "last": 41,
+      "width": 960,
+      "height": 960,
+      "sha256": "c3fb7f6aa0fb8cc123b6c8644e5fba4c10b0e137ce826bebb32ccada6028f738",
+      "captured": "2026-12-15T11:53:20+00:00"
+    },
+    "audio": {
+      "model": "omni",
+      "file": "preprocessor_config.json",
+      "first": 18,
+      "last": 31,
+      "width": 904,
+      "height": 560,
+      "sha256": "207604452928a0e5fd1f0dc09757703978df92fd2c404e77a537473d5aaa64a0",
+      "captured": "2026-12-15T11:53:24+00:00"
+    }
+  }
+}

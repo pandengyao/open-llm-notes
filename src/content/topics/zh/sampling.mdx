@@ -1,8 +1,13 @@
 ---
 title: 解码采样：温度缩放与概率截断
+navTitle: 解码采样
+keywords: [generation_config.json, top_p, top_k, eos_token_id, do_sample]
+prerequisites: [zh/lm-head]
 question: 先调温度再做 top-p 截断，与先截断再调温度，可能得到不同的候选集合吗？
 takeaway: 温度改变概率集中度，top-p 按累计概率选集合；截断后再归一化，因此二者的执行顺序会改变可采样的 token。
 ---
+import ConfigSample from '../../../components/common/ConfigSample.astro';
+import FileRun from '../../../components/common/FileRun.astro';
 import TraceFigure from '../../../components/common/TraceFigure.astro';
 import SamplingLoop from '../../../components/widgets/SamplingLoop.svelte';
 import SamplingKnobs from '../../../components/widgets/SamplingKnobs.svelte';
@@ -73,6 +78,25 @@ Softmax 只依赖分数差。对 $T>0$，差距变为原来的 $1/T$。$T<1$ 时
 
 图 1 中排序始终没变，可选集合却变了。实际词表更大，复现实验时还需记录处理器顺序、最少保留数和并列分数的处理规则。
 
+<p class="python-note" id="python-example"><strong>教学简化版</strong>　输入已按概率降序排列，保留使累计质量首次达到阈值的候选。温度为二分之一，故可直接平方指数权重。</p>
+
+```python
+def nucleus(w):
+    kept = []
+    for x in w:
+        kept.append(x)
+        if sum(kept) >= .75 * sum(w):
+            break
+    return kept
+
+def sharpen(w):
+    return [x*x for x in w]
+
+w = [4, 2, 1]
+a, b = nucleus(sharpen(w)), sharpen(nucleus(w))
+assert a == [16] and [x/sum(b) for x in b] == [.8, .2]
+```
+
 ## 设计取舍
 
 **为什么不用固定的 k**。Holtzman 等（2019，§3.2，图 5）的理由就是上面那两个开头：有的上下文里，几十上百个词都说得通，$k$ 小了会把它们截掉，写出来的东西千篇一律；有的上下文里概率集中在一两个词上，$k$ 大了就把不合适的词也放了进来，而且重新归一化还会把它们的概率抬高。top-p 按累计概率截，留多少随分布伸缩。
@@ -103,6 +127,16 @@ Softmax 只依赖分数差。对 $T>0$，差距变为原来的 $1/T$。$T<1$ 时
 低温时两者差不多，高温时 min-p 好得多。这个结论有争议：Schaeffer 等（2025，arXiv 2506.13681）重新分析了 min-p 论文的证据，认为在控制超参数个数、对每种方法都调过参数以后，min-p 并没有在质量、多样性或两者的权衡上胜过 top-p 等方法，原论文的人工评测也有数据和统计上的问题。能确定的是表里这种机制：高温下 top-p 放进了大量尾巴，min-p 没有。实际值不值得开高温，取决于任务。
 
 **模型方给的推荐值**。几种截断可以组合使用。Qwen3 模型卡给思考模式的推荐是温度 0.6、top-p 0.95、top-k 20、min-p 0，非思考模式是 0.7、0.8、20、0，并写明思考模式不要用贪心，否则可能性能下降、无尽重复；如果仍然重复，可以把 presence penalty（对前文出现过的 token 扣分）调到 0 到 2 之间。Gemma 4 的模型卡推荐温度 1.0、top-p 0.95、top-k 64。这些设置都会让上面这种循环少很多，但上面的图里，采样也有一次陷入了循环（“从前有一座山”的第 2 次）：采样降低了陷入循环的可能，不能保证避免。
+
+## 检查点中的采样与停止条件
+
+<ConfigSample model="text" file="generation_config.json" fields={['do_sample','temperature','top_k','top_p','eos_token_id','pad_token_id']} />
+
+Qwen3-0.6B 在这份生成配置中启用采样，温度 $0.6$，Top-k 为 $20$，Top-p 为 $0.95$。这些是可覆盖的配置值，不是模型结构约束。配置同时列出两个可终止生成的 token ID：151645 与 151643。后者也是填充 ID；批内不能仅按 ID 判断哪些位置是输入填充，还要保留实际长度或注意力掩码。比较生成结果时，应记录调用方覆盖后的参数、停止条件和随机种子。
+
+<FileRun id="generation" />
+
+第一行依次来自架构配置 `config.json` 和生成配置 `generation_config.json`，第二行则是生成文件里的采样参数。脚本只解析文件，不会从这些默认值推断某次请求的实际采样设置。
 
 ## 思考题
 

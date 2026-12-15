@@ -14,19 +14,18 @@ export type Family = {
 
 // Model structure: the parts a token passes through, in order, from input to output
 export const structureFamilies: Family[] = [
-  { id: 'input', title: '输入', icon: 'TextCursor', question: '文字和图片怎么变成模型能算的向量',
-    items: ['tokenizer', 'embedding', 'vit'] },
-  { id: 'position', title: '位置', icon: 'Compass', question: '模型怎么知道词的先后和相隔多远',
+  { id: 'input', title: '输入', icon: 'TextCursor', question: '文本怎样变成一串向量',
+    items: ['tokenizer', 'embedding'] },
+  { id: 'attention', title: '注意力', icon: 'Grid3x3', question: '查询如何给前文分配权重',
+    items: ['attention', 'attention-scaling', 'attention-sink', 'mha'] },
+  { id: 'position', title: '位置编码', icon: 'Compass', question: '绝对位置如何变成相对相位',
     items: ['rope', 'yarn', 'mrope', 'nope'] },
-  { id: 'attention', title: '注意力', icon: 'Grid3x3', question: '每个词怎么从前文里取信息，又怎么让这一步更省',
-    // 6 columns in two rows: row 1 is “基础 + KV 共享与压缩” (basics + KV sharing and compression), row 2 is “局部与稀疏注意力 + 线性注意力” (local and sparse attention + linear attention)
-    items: ['attention', 'attention-scaling', 'attention-sink', 'mha', 'mqa', 'gqa', 'mla', 'swa', 'dsa', 'csa', 'hca', 'mamba', 'gated-deltanet', 'kda'],
-    // Subsection labels: before the colon is the technical name, after it a plain-language phrase
+  { id: 'efficient-attention', title: '注意力的存储与计算', icon: 'Grid3x3', question: '用多少状态表示历史，每一步读取哪些位置',
+    items: ['mqa', 'gqa', 'mla', 'swa', 'dsa', 'csa', 'hca', 'mamba', 'gated-deltanet', 'kda'],
     sub: [
-      { id: 'basics', label: '基础', start: 'attention' },
-      { id: 'kv-sharing', label: 'KV 共享与压缩：少存 K、V', start: 'mqa' },
-      { id: 'sparse', label: '局部、稀疏与压缩注意力：让参与计算的条目变少', start: 'swa' },
-      { id: 'linear', label: '线性注意力与状态空间：用固定大小的状态代替 KV cache', start: 'mamba' },
+      { id: 'kv-sharing', label: 'KV 共享与潜表示压缩', start: 'mqa' },
+      { id: 'sparse', label: '局部窗口、稀疏选择与压缩注意力', start: 'swa' },
+      { id: 'linear', label: '线性注意力与状态空间：固定容量的递推状态', start: 'mamba' },
     ] },
   { id: 'ffn', title: 'FFN', icon: 'Boxes', question: '每个位置上的加工：哪些要现算，哪些可以直接查表',
     items: ['swiglu', 'moe', 'moe-routing', 'ngram-embedding'] },
@@ -34,14 +33,18 @@ export const structureFamilies: Family[] = [
     items: ['residual', 'rmsnorm', 'hyper-connections', 'qk-norm'] },
   { id: 'output', title: '输出', icon: 'ChartNoAxesColumn', question: '最后一层的向量怎么变成下一个词',
     items: ['lm-head', 'sampling', 'mtp'] },
+  { id: 'multimodal', title: '多模态', icon: 'Layers', question: '像素、声音与文本如何共享语言主干',
+    items: ['vit', 'vlm', 'omni'] },
 ];
 
 // Engineering: the parts a request passes through, in order, from arrival to result
 export const systemsFamilies: Family[] = [
-  { id: 'schedule', title: '调度', icon: 'Workflow', question: '很多请求同时来，怎么排、怎么分到卡上',
-    items: ['continuous-batching', 'chunked-prefill', 'pd-disaggregation', 'expert-parallel'] },
-  { id: 'kv', title: 'KV cache 管理', icon: 'Database', question: '算过的 K、V 存在哪，怎么少存、怎么复用',
+  { id: 'kv', title: 'KV cache 管理', icon: 'Database', question: '从连续序列到物理地址与跨请求复用',
     items: ['kv-cache', 'paged-attention', 'radix-attention', 'hicache'] },
+  { id: 'schedule', title: '性能与调度', icon: 'Workflow', question: '怎样在首 token 等待时间与后续生成间隔之间分配预算',
+    items: ['serving-metrics', 'continuous-batching', 'chunked-prefill', 'pd-disaggregation'] },
+  { id: 'distributed', title: '并行与训练显存', icon: 'Layers', question: '设备之间切分哪些张量，又要交换哪些数据',
+    items: ['parallelism', 'expert-parallel', 'training-memory'] },
   { id: 'kernel', title: '算子', icon: 'Cpu', question: '同样的计算，怎么在 GPU 上跑得更快',
     items: ['flash-attention'] },
   { id: 'decode', title: '解码', icon: 'FastForward', question: '一次只出一个词太慢，能不能一次出几个',
@@ -67,12 +70,9 @@ export function segmentsOf<T extends { id: string; parts?: string[] }>(familyId:
 
 // Post-training: after pretraining, keep tuning the model with instructions, preferences and rewards
 export const postTrainingFamilies: Family[] = [
-  { id: 'sft', title: '监督微调', icon: 'MessageSquare', question: '怎么让只会接下一个词的模型学会按指令回答',
-    items: ['sft'] },
-  { id: 'preference', title: '偏好对齐', icon: 'HeartHandshake', question: '没有唯一答案时，怎么告诉模型哪种回答更好',
-    items: ['dpo'] },
-  { id: 'rl', title: '强化学习', icon: 'TrendingUp', question: '用可验证的奖励把策略往好的方向推',
-    items: ['grpo'] },
-  { id: 'distill', title: '蒸馏', icon: 'Copy', question: '怎么把大模型的行为搬到小模型上',
-    items: ['distillation'] },
+  { id: 'sft', title: '监督微调', icon: 'MessageSquare', question: '哪些位置提供监督，哪些参数参与更新', items: ['sft'] },
+  { id: 'preference', title: '偏好对齐', icon: 'HeartHandshake', question: '比较回答时，拟合奖励还是直接更新策略', items: ['reward-model', 'dpo'] },
+  { id: 'rl', title: '策略优化', icon: 'TrendingUp', question: '如何从轨迹或一组回答估计优势', items: ['ppo-gae', 'rloo', 'grpo'] },
+  { id: 'feedback', title: '验证与多轮决策', icon: 'Workflow', question: '信号来自哪一步，又应该分给谁', items: ['rlvr-prm', 'agent-rl'] },
+  { id: 'distill', title: '知识与推理蒸馏', icon: 'Copy', question: '谁生成前缀，谁提供监督', items: ['distillation', 'on-policy-distillation'] },
 ];

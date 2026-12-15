@@ -1,8 +1,13 @@
 ---
-title: 混合专家模型：稀疏激活与参数容量
+title: MoE：稀疏激活与专家容量
+navTitle: MoE 稀疏激活
+keywords: [DeepSeek-V3, n_routed_experts, num_experts_per_tok, first_k_dense_replace]
+prerequisites: [zh/swiglu]
 question: DeepSeek-V3 每个 token 只激活部分参数。未被选中的专家为什么仍会占用存储？
 takeaway: 稀疏路由降低单个 token 的专家计算量，但部署仍需容纳整个专家集合，吞吐还受负载与通信限制。
 ---
+import FileEvidence from '../../../components/common/FileEvidence.astro';
+import FileRun from '../../../components/common/FileRun.astro';
 import TraceFigure from '../../../components/common/TraceFigure.astro';
 import MoeSparse from '../../../components/widgets/MoeSparse.svelte';
 import Predict from '../../../components/common/Predict.svelte';
@@ -61,6 +66,20 @@ $$
 
 三个 token 共触发 $3\times2=6$ 次专家调用，覆盖全部四个专家。平均每位专家处理 $1.5$ 个 token，最忙的却处理了 $3$ 个。实际部署中，增加专家数并保持每个 token 的入选数不变，既不保证负载均匀，也不保证通信时间不变。
 
+<p class="python-note" id="python-example"><strong>教学简化版</strong>　按专家索引计数，不把路由权重之和误当成调用量。第二步只汇合第一个 token 的两份输出。</p>
+
+```python
+from collections import Counter
+
+routes = [{1: .75, 2: .25}, {2: .6, 3: .4}, {2: .2, 4: .8}]
+load = Counter(e for route in routes for e in route)
+assert [load[e] for e in range(1, 5)] == [1, 3, 1, 1]
+y = {1: (2, 1), 2: (-2, 5)}
+out = [sum(p*y[e][i] for e, p in routes[0].items())
+       for i in range(2)]
+assert out == [1, 2]
+```
+
 ### 未激活参数的作用
 
 同样的训练算力，参数多的稀疏模型学得更好。Switch Transformer 每个 token 只用 1 个专家，每个样本的计算量和 T5-Base 相同；64 个专家的 Switch-Base 达到 T5-Base 的困惑度，只用了 T5-Base 约 1/7 的训练时间（§3.2、图 5，32 个 TPUv3 核）。Engram 论文在所有模型都训 262B 个 token、每个 token 都用 3.8B 参数的条件下比过：稠密 4.1B 的 MMLU 是 48.6，总参数 26.7B 的 MoE 是 57.4（Cheng 等 2026，arXiv 2601.07372，表 1）。
@@ -100,6 +119,18 @@ $$
 ### 为什么不是每个 token 都用更多专家
 
 选的专家越多，每个 token 的计算越多，就离稠密模型越近。选得越少越省，但路由出错的代价也越大，负载也更难均衡。这是一个要按规模和硬件去调的取舍，本站收录的模型从 128 选 4（gpt-oss-120b）到 896 选 16（Kimi K3.1 Pro）都有。
+
+## 稠密层与专家层的索引边界
+
+<FileEvidence model="deep" files={['config.json','modeling_deepseek.py','README_WEIGHTS.md']} prefix="model.layers." tensors={['0.mlp.gate_proj.weight','3.mlp.gate.weight','3.mlp.experts.0.gate_proj.weight','3.mlp.shared_experts.gate_proj.weight']} />
+
+`first_k_dense_replace=3` 指层索引 $0,1,2$ 使用稠密 FFN。`moe_layer_freq=1` 表示从第 $3$ 层起每层都有专家。**实现依据：** `modeling_deepseek.py` 第 1154–1156 行同时检查层索引和间隔。按 `num_hidden_layers=61`，主干有 $61-3=58$ 个专家层；`num_nextn_predict_layers=1` 指单列的多 token 预测模块，不能把它也算进这 58 层。
+
+`gate.weight` 是路由打分矩阵，每行对应一个候选专家；`experts.0.gate_proj.weight` 却是专家内部 SwiGLU 的门投影，输出宽度是 $2048$。下列脚本分别统计第 2、3 层索引里互不相同的路由专家，而不是统计权重文件的数量。
+
+<FileRun id="experts" />
+
+最后一个数 $8$ 来自 `num_experts_per_tok`。当前 token 计算八个路由专家并经过一个共享专家，不意味着文件里只需存九个专家。索引证明哪些专家存在，具体某个 token 被路由到哪里还需要实际输入和权重。
 
 ## 思考题
 

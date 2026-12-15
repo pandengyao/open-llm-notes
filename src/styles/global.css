@@ -23,7 +23,7 @@
   --c-query: #235db2;
   --c-key: #d9822b;
   --c-value: #16a17a;
-  --c-residual: #7a5af0;
+  --c-residual: #356d66;
   --c-bad: #e0444f;
   --c-good: var(--c-value);
   /* “答对 / 答错” (correct / wrong) in the UI: named separately from the figures' V green and failure red so they can be tuned independently later */
@@ -42,7 +42,7 @@
   --c-key-ink: #934700;
   --c-value-ink: #07634d;
   --c-bad-ink: #ae293a;
-  --c-residual-ink: #604699;
+  --c-residual-ink: #225e53;
   /* Distinguishing colors: only for telling apart individuals of the same kind within one figure (different tokens, phrases, requests, experts, tiles, frequency bands, axes);
      they denote no concept. Fixed order: sky blue, amber, rose, yellow-green (any two adjacent ones remain distinguishable for color-vision-deficient readers, verified with the dataviz validation script).
      Large areas use a light tint (fill-opacity 0.2–0.3), dots and thin lines the full color; for text use the -ink step (contrast on white ≥ 4.8).
@@ -84,6 +84,11 @@
   --space-6: 1.5rem;
   --space-8: 2rem;
   --space-12: 3rem;
+  /* Fixed viewBox labels require a minimum readable plate, not a fixed column count. */
+  --atlas-min: 16.75rem;
+  --atlas-plate: 19.25rem;
+  --atlas-gap: clamp(1.1rem, 2.15vw, 2rem);
+  --reading-line: 72ch;
   --max-home: 83rem;
   --gutter: clamp(1.1rem, 3.5vw, 3.25rem);
   --topbar: 3.9rem;
@@ -145,7 +150,7 @@
   --c-query: #84b4ff;
   --c-key: #f0a64a;
   --c-value: #3cc79c;
-  --c-residual: #a08cf7;
+  --c-residual: #80bdb0;
   --c-bad: #f2727b;
   --ok: #3cc79c;
   --no: #f2727b;
@@ -159,7 +164,7 @@
   --c-key-ink: #f0b56e;
   --c-value-ink: #73d4ad;
   --c-bad-ink: #ff8a90;
-  --c-residual-ink: #bda4fc;
+  --c-residual-ink: #a0d3c8;
   --c-obj-1: #2a9fd2;
   --c-obj-2: #bb8812;
   --c-obj-3: #d95a92;
@@ -258,6 +263,7 @@ html[data-side='closed'] .page { margin-inline: auto; }
 .page-head .eyebrow { display: flex; align-items: center; gap: 0.6rem; margin: 0 0 0.85rem; font-family: var(--font-code); font-size: var(--t-micro); font-weight: 500; letter-spacing: 0.08em; color: var(--soft); }
 .page-head .eyebrow a { color: var(--soft); }
 .page-head .eyebrow a:hover { color: var(--brand); }
+.page-head .title-phrase { display: inline-block; max-width: 100%; vertical-align: top; }
 .page-head h1 { font-family: var(--font-serif); font-size: clamp(1.9rem, 3.1vw, 2.7rem); line-height: 1.4; text-wrap: balance; margin: 0 0 0.85rem; letter-spacing: 0; font-weight: 700; color: var(--ink); overflow-wrap: anywhere; }
 .page-head .lead { font-family: var(--font-serif); font-size: var(--t-lead); line-height: 1.85; color: var(--text); margin: 0; max-width: 34rem; text-wrap: pretty; }
 
@@ -276,6 +282,10 @@ html[data-side='closed'] .page { margin-inline: auto; }
 .prose :is(h2, h3, h4) { letter-spacing: 0; }
 .prose p, .prose li { text-wrap: pretty; }
 .prose :is(p, li, td) code { overflow-wrap: anywhere; }
+.prose > p:not(.table-caption) { max-inline-size: var(--reading-line); }
+.prose .python-note { margin-block: var(--space-6) .8rem; font-size: .94em; line-height: 1.82; }
+.prose .python-note strong { color: var(--brand); font-weight: 600; }
+.prose .python-note + :is(pre,.code-frame) { margin-top: 0; }
 .prose > p, .prose li { color: var(--text); }
 .prose p { margin: 0 0 1.15em; }
 .prose a { color: var(--ink); text-decoration: underline; text-decoration-color: var(--brand-line); text-decoration-thickness: 2px; text-underline-offset: 0.22em; }

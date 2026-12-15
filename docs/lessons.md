@@ -72,3 +72,12 @@ Judgments learned while reviewing and revising pages that apply beyond a single 
 - **Separate label orbits in direction diagrams:** equal vector directions are a valid state and must not cause two labels to cover each other.
 - **Check ID uniqueness as well as fragment existence:** rendering the same inline SVG twice can silently redirect its pattern or clipping references.
 - **Treat a scrollable inline formula and its closing punctuation as one wrapping unit:** Chinese line-breaking rules alone do not keep punctuation attached to an inline box.
+
+## Illustrated atlas (2026-12-15)
+
+- **Check the axis, not just the total.** Two mistaken factors can cancel in a byte estimate, and equal packed byte counts can hide opposite packing directions.
+- **Make measurements identifiable.** Record the exact checkpoint, processor versions, input construction and output, keeping derived slots and projected memory separate from actually produced tensors.
+- **Exercise the real worker.** A preset can work with no vocabulary loaded, so validate a non-preset input against the pinned tokenizer and inspect the selected byte range.
+- **Keep a byte atomic.** A horizontally scrolling ruler still needs non-shrinking cells, or inherited emergency wrapping can split every two-digit byte vertically.
+- **Validate a merge with the original bookmarks.** A target can exist but point to the wrong example if the original articles used identical heading IDs.
+- **Check a fresh development response after recording new evidence.** Reading a public file once at module load can leave stale data in the dev server even when a clean build succeeds.

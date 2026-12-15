@@ -8,6 +8,8 @@ import { sections, type SectionId } from '../../data/nav';
 import { pathOf, writtenParts } from '../../data/articles';
 import type { Locale } from '../../i18n';
 import { pipelineText } from '../../i18n/pipeline';
+import { pageOf } from '../../data/articles';
+import SectionPlate from '../home/SectionPlate.astro';
 import { articleTitles } from '../../lib/titles';
 
 interface Props { section: SectionId; locale?: Locale }
@@ -26,22 +28,29 @@ const stages = ['continuous-batching', 'radix-attention', 'chunked-prefill', 'sa
       <nav class="eyebrow" aria-label="知识路径"><a href={base}>首页</a><span aria-hidden="true">/</span><span>{sec.label}</span></nav>
       <h1>{sec.label}总览</h1>
       <p class="lead">{sec.tagline}</p>
-      {(section === 'structure' || section === 'systems') && (
-        <nav class="path-suggestions" aria-label="推荐学习路径">
-          <span>学习路径</span>
-          {section === 'systems' ? <><a href={base + 'paths/serving/'}>沿请求走一遍推理系统</a><a href={base + 'paths/distributed-cache/'}>学习分布式 KV cache</a></> : <><a href={base + 'paths/transformer/'}>从 token 走到下一个词</a><a href={base + 'paths/attention-cache/'}>从 Attention 看 KV cache</a></>}
-        </nav>
-      )}
+      <nav class="path-suggestions" aria-label="推荐学习路径">
+        <span>学习路径</span>
+        {section === 'systems' ? <><a href={base+'paths/serving/'}>推理调度</a><a href={base+'paths/distributed-cache/'}>分布式 KV cache</a><a href={base+'paths/distributed-training/'}>分布式训练</a></> : section === 'structure' ? <><a href={base+'paths/transformer/'}>Transformer</a><a href={base+'paths/attention-cache/'}>Attention 与 KV cache</a><a href={base+'paths/multimodal/'}>文本、图像与声音</a></> : <a href={base+'paths/alignment/'}>从回答监督到多轮策略学习</a>}
+      </nav>
     </header>
 
+    {section === 'post-training' && (
+      <figure class="map">
+        <SectionPlate section={section} locale={locale} />
+        <figcaption>同一提示的四条回答，奖励为 0、1、3、4。以组均值为基线，前两条负优势与后两条正优势的幅度成对相等。<a href={base+'grpo/#worked-example'}>复算 GRPO →</a></figcaption>
+      </figure>
+    )}
     {pipeline && (
       <section class="flow" aria-labelledby="pipeline-title">
-        <h2 id="pipeline-title">{pipeline.title}</h2>
-        <p>{pipeline.scenario}</p>
+        <div class="map">
+          <SectionPlate section="systems" locale={locale} />
+          <div><h2 id="pipeline-title">{pipeline.title}</h2>
+          <p>{pipeline.scenario}</p><p>示意中 A、B 先入批，B 完成后 C 补位。每个缓存块容纳两个位置，C 的尾块还有一个空位。</p></div>
+        </div>
         <ol>
           {stages.map((id, i) => (
             <li>
-              <a href={base + pathOf(id)} title={titles.get(id)}>
+              <a href={base + pathOf(id)} title={titles.get(pageOf(id))}>
                 <span class="f-index" aria-hidden="true">{String(i + 1).padStart(2, '0')}</span>
                 <span class="f-label">{pipeline[id].label}</span>
                 <span class="f-note">{pipeline[id].note}</span>
@@ -55,13 +64,17 @@ const stages = ['continuous-batching', 'radix-attention', 'chunked-prefill', 'sa
     {section === 'structure' ? <StructureMap /> : <nav class="overview-jumps" aria-label={sec.label + '分组'}>
       {sec.groups.map((group) => <a href={'#' + group.id}>{group.title}</a>)}
     </nav>}
-    <Catalog groups={sec.groups.map((g) => ({ ...g, items: (g.parts ?? g.items.map((i) => i.id)).map((id) => ({ id })) }))} ready={ready} cols={4} headingLevel="h2" />
+    <Catalog groups={sec.groups.map((g) => ({ ...g, items: (g.parts ?? g.items.map((i) => i.id)).map((id) => ({ id })) }))} ready={ready} locale={locale} headingLevel="h2" />
   </main>
 </Base>
 <style>
   .knowledge-overview .page-head { margin-bottom: var(--space-6); }
   .eyebrow > span { color: var(--soft); }
   .eyebrow a:hover { text-decoration: underline; text-underline-offset: 0.2em; }
+  .map { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1.25fr); align-items: center; gap: 2rem; padding-block: .75rem; margin: 0 0 1rem; }
+  .map figcaption { color: var(--soft); line-height: 1.9; font-size: var(--t-ui); }
+  .map figcaption a { color: var(--brand); }
+  @media (max-width: 52rem) { .map { grid-template-columns: minmax(0,1fr); gap: .75rem; } }
   .flow { container-type: inline-size; margin-bottom: var(--space-6); padding-top: var(--space-6); border-top: 1px solid var(--rule); }
   .flow h2 { margin: 0; font: 700 1.32rem/1.55 var(--font-serif); }
   .flow p { margin: .45rem 0 .85rem; max-width: 72ch; font-size: var(--t-ui); color: var(--soft); }

@@ -1,8 +1,13 @@
 ---
-title: MQA、GQA 与 MLA：共享 KV 头还是压缩表示
+title: MQA、GQA 与 MLA：键值共享与潜表示压缩
+navTitle: MQA · GQA · MLA
+keywords: [kv_lora_rank, configuration_deepseek.py, DeepSeek-V3, F8_E4M3]
+preview: gqa
+prerequisites: [zh/mha, zh/position-encoding]
 question: 减少 KV 头数和压缩每个 token 的表示，分别省掉哪些缓存？共享 K、V 是否意味着注意力权重相同？
 takeaway: MQA 和 GQA 在头之间共享 K、V；MLA 缓存低维表示及必要的位置分量，靠投影吸收避免逐步还原所有头。
 ---
+import FileEvidence from '../../../components/common/FileEvidence.astro';
 import TraceFigure from '../../../components/common/TraceFigure.astro';
 import Experiment from '../../../components/common/Experiment.astro';
 import MqaBatch from '../../../components/widgets/MqaBatch.svelte';
@@ -97,6 +102,19 @@ $$
 
 同组共享的不是 Softmax 权重。每层这条序列缓存 $2\times2\times2\times2=16$ 个元素；同宽 MHA 需要 $32$ 个，MQA 只需 $8$ 个。真实批次还要按序列长度、精度和跨设备复制方式折算字节。
 
+<p class="python-note" id="python-example"><strong>教学简化版</strong>　每行的两个指数权重来自独立查询，只共享读取来源。这里只取值向量的第一维，不实际复制 KV。</p>
+
+```python
+values = [(2, 6), (-1, 5)]
+weights = [(3, 1), (1, 3), (2, 1), (1, 4)]
+per_group = len(weights) // len(values)
+outputs = []
+for h, (a, b) in enumerate(weights):
+    x, y = values[h // per_group]
+    outputs.append((a*x + b*y) / (a + b))
+assert outputs == [3, 5, 1, 3.8]
+```
+
 **共用要在训练里学会**。既然组数越少越省，能不能把训练好的模型直接改成更少的组？下面用 Qwen3-0.6B-Base 实测：改动 KV 的组数，不再训练，在 WikiText-2 上量困惑度。困惑度是模型给真正下一个词的概率的几何平均的倒数，可以粗略想成“每一步像在多少个词里均匀地挑”：原模型是 16.6。
 
 <Predict
@@ -188,6 +206,20 @@ $$
 
 图 2 第一行按展开的键算得 $1-2+9=8$，第二行得 $3+1+6=10$。改为先计算一次 $U^\top q$，两次短点积是 $4+4=8$ 和 $12-2=10$。相等来自矩阵乘法结合律，不要求 $U$ 可逆。实际 MLA 的潜向量由多头共享，不要求比**单头**更窄；位置项还要另算。
 
+<p class="python-note" id="python-mla"><strong>教学简化版</strong>　直接展开键和先投影查询，必须得到同一组内容分数。这里只比较线性部分，未引入位置分支。</p>
+
+```python
+def dot(x, y):
+    return sum(a*b for a, b in zip(x, y))
+
+U = [(1, 0), (0, 1), (1, 1)]
+q = (1, -1, 3)
+compressed = [dot(col, q) for col in zip(*U)]
+for c, answer in [((1, 2), 8), ((3, -1), 10)]:
+    key = [dot(row, c) for row in U]
+    assert dot(q, key) == dot(compressed, c) == answer
+```
+
 ### 解耦 RoPE
 
 DeepSeek 想用 <PartLink id="rope" />。如果直接把 RoPE 加在展开出来的 $k_{j,i}$ 上，打分变成
@@ -212,6 +244,16 @@ $$
 有的模型的 MLA 层不加位置编码，词序交给别的层（例如 <PartLink id="kda" />）。这里有两个独立的条件：要不要旋转，有没有那条额外的 key。Kimi K3.1 Pro 的 config 写着 `mla_use_nope = true`，`qk_rope_head_dim` 仍是 64，权重 `kv_a_proj_with_mqa` 是 576 维：那 64 维不旋转，但照样存，每层每 token 还是 576 个数。GLM-5.3-Flash 的 config 里 `qk_rope_head_dim = 0`：没有这条额外的 key，主缓存只有 512 维（它所在的 DSA 层另存索引器的 key）。不旋转时内容部分本来就能吸收，额外那条 key 就不再是为了吸收而设。
 
 </details>
+
+### 从压缩投影到真实权重
+
+<FileEvidence model="deep" shot="mla" files={['config.json','modeling_deepseek.py','LICENSE-CODE']} alt="DeepseekV3Config 构造函数的参数：KV 压缩 512 维，位置键 64 维，每个头的非位置键与值各 128 维。" caption="图 3　DeepSeek-V3 配置类的构造参数。第 126 行控制潜向量宽度，128–130 行控制位置键、值与内容键，不能把三者相加当成缓存。" />
+
+构造函数写的是默认值，检查点可以覆盖。核对这个提交的 `config.json` 后，再看 `modeling_deepseek.py` 第 669–679 行：第一次投影把 $7168$ 维变成 $512+64=576$ 维。只有前 $512$ 维经归一化进入第二个投影，展开成 $128(128+128)=32768$ 维的内容键和值；另 $64$ 维走位置分支。下列形状来自同一提交第一个分片的 JSON 文件头，未读取参数值。
+
+<FileEvidence model="deep" prefix="model.layers.0.self_attn." tensors={['kv_a_proj_with_mqa.weight','kv_a_proj_with_mqa.weight_scale_inv','kv_a_layernorm.weight','kv_b_proj.weight']} />
+
+这个文件用 FP8 权重，`quantization_config.weight_block_size` 是 $[128,128]$。第一个矩阵的缩放网格是 $[\lceil576/128\rceil,\lceil7168/128\rceil]=[5,56]$，最后一个行块并未填满。归一化增益却是 BF16。**权重文件中的存储类型并不能决定服务端的 KV cache 精度**，也不能从投影形状断定推理内核一定使用压缩缓存。
 
 ## 三种做法的缓存与效果对比
 

@@ -28,7 +28,7 @@ const pages = (ids: string[]): NavItem[] => {
     if (items.some((item) => item.id === article.id)) continue;
     const missing = article.parts.filter((p) => !ids.includes(p));
     if (missing.length) throw new Error(`nav: article ${article.id} covers ${missing.join(', ')}, which are not in the same family`);
-    items.push({ id: article.id, label: article.short, href: `${article.id}/`, parts: article.parts });
+    items.push({ id: article.id, label: article.parts.map(id => part(id).label).join(' · '), href: `${article.id}/`, parts: article.parts });
   }
   return items;
 };
@@ -39,7 +39,7 @@ export const sections: Section[] = [
     id: 'structure',
     label: '模型结构',
     href: 'structure/',
-    tagline: '从输入表示到词表分布，追踪一个 token 在各层的变化。',
+    tagline: '从文本到图像与声音，追踪输入怎样变成下一步预测。',
     groups: structureFamilies.map(fromFamily),
   },
   {
@@ -53,14 +53,14 @@ export const sections: Section[] = [
     id: 'systems',
     label: '工程实现',
     href: 'systems/',
-    tagline: '沿推理请求的执行顺序，分析调度、显存和带宽的约束。',
+    tagline: '从推理到训练，核算显存、通信与时延。',
     groups: systemsFamilies.map(fromFamily),
   },
   {
     id: 'post-training',
     label: '后训练',
     href: 'post-training/',
-    tagline: '从标准回答、偏好对、组内奖励和教师分布构造训练信号。',
+    tagline: '从示范、偏好与环境反馈构造训练信号。',
     groups: postTrainingFamilies.map(fromFamily),
   },
 ];

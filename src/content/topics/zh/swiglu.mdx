@@ -1,5 +1,7 @@
 ---
 title: SwiGLU：双分支门控与 FFN 参数预算
+navTitle: SwiGLU
+prerequisites: [zh/embedding]
 question: 门控分支怎样逐通道改变输出？多一次投影后，中间维度为什么常缩到原来的三分之二？
 takeaway: 忽略偏置，SwiGLU 用三次线性投影换取逐通道乘法，等参数比较必须同时调整中间宽度。
 ---
@@ -65,6 +67,17 @@ $x$ 是一个 token 的 $d$ 维向量；$W$、$V$ 都是 $d \times d_\text{ff}$�
 <TraceFigure locale="zh" id="swiglu" caption="图 1　负的门输入经 SiLU 后仍为负，再与负的上投影分量相乘，输出转为正。" />
 
 逐元素相乘得到 $(2a,2a/3)$。若下投影的一列为 $(1,-1)^\top$，相应输出是 $4a/3$。图 1 的第二个通道没有像 ReLU 那样被清零；SiLU 也不是限制在零到一之间的概率门。生产 FFN 将这两个通道扩展到完整的中间维度，再由下投影混合。
+
+<p class="python-note" id="python-example"><strong>教学简化版</strong>　按通道计算 SiLU 后乘另一分支，省略输入投影和最后的降维投影。</p>
+
+```python
+from math import exp, log, isclose
+
+a = log(2)
+y = [x*v / (1 + exp(-x))
+     for x, v in zip([a, -a], [3, -2])]
+assert isclose(y[0], 2*a) and isclose(y[1], 2*a/3)
+```
 
 ### 2/3 的来历
 

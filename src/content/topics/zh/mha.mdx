@@ -1,8 +1,14 @@
 ---
 title: 多头注意力：独立权重与输出投影
+navTitle: 多头注意力
+keywords: [head_dim, num_attention_heads, num_key_value_heads, config.json, configuration_qwen3.py, q_proj, o_proj, Qwen3-0.6B]
+prerequisites: [zh/attention-scaling]
 question: 为什么一个宽头不能直接替代多个窄头？固定总宽度后，哪些计算成本仍会随头数变化？
 takeaway: 每个头独立归一化，输出投影再混合各头结果；固定总宽度不等于固定分数矩阵的元素数。
 ---
+import FileEvidence from '../../../components/common/FileEvidence.astro';
+import FileRun from '../../../components/common/FileRun.astro';
+import MechanismPlate from '../../../components/common/MechanismPlate.astro';
 import TraceFigure from '../../../components/common/TraceFigure.astro';
 import MhaHeads from '../../../components/widgets/MhaHeads.svelte';
 import MhaCost from '../../../components/widgets/MhaCost.svelte';
@@ -55,7 +61,7 @@ $W_O$ 是 $h d_h \times d_{\text{model}}$ 的输出矩阵。拼接再乘 $W_O$�
 
 总宽度固定时，头数从 1 拖到 32，缓存、投影参数、每对词的乘加次数三个数都不动，变的只是权重的套数和分数矩阵的个数。原文 §3.2.2 说的“总计算量和全维度的单头差不多”就是这个设定。分数矩阵每个头一个 $n \times n$，所以 Softmax 和分数矩阵的读写确实随头数增长；序列很长时这一项不小，<PartLink id="flash-attention" /> 处理的就是它的读写。
 
-每头宽度固定时，头数加倍，总宽度、缓存、参数和计算全部加倍。现在的大模型多是这样：Qwen3-0.6B 的宽度是 1024，却有 16 个头 × 128 维 = 2048 维的 $q$，$h d_h$ 不必等于 $d_{\text{model}}$。生成时每一步都要把前文所有头的 $k$、$v$ 从显存读一遍（<PartLink id="kv-cache" />），这笔开销后来成了瓶颈，于是有了让头共用 K、V 的 <PartLink id="mqa" /> 和 <PartLink id="gqa" />。
+在标准 MHA 中，固定输入宽度和每头宽度，同时把 Q、K、V 头数加倍，四个注意力投影的矩阵参数量、注意力主计算量与 KV 缓存载荷都加倍。这个结论不适用于整个模型，也不适用于只增加查询头的 <PartLink id="gqa" />。逐步生成时，每一层都要读取可见位置的 K、V（<PartLink id="kv-cache" />）；<PartLink id="mqa" /> 和 GQA 通过共享 K、V 减少这部分存储和潜在的读流量。
 
 <h3 id="worked-example">两个头独立归一化</h3>
 
@@ -64,6 +70,17 @@ $W_O$ 是 $h d_h \times d_{\text{model}}$ 的输出矩阵。拼接再乘 $W_O$�
 <TraceFigure locale="zh" id="mha" caption="图 1　两个头读取相同的两个位置，各自归一化后才拼接；不能把四个分数一起归一化。" />
 
 按行拼接成 $z=(3,1,0,3)$。若输出矩阵 $W_O\in\mathbb R^{4\times4}$ 的第一列为 $(1,2,0,-1)^\top$，写回的第一个分量就是 $3+2-3=2$。生产模型通常一次批量计算所有头；即使总宽度不变，长度为 $S$ 的单条序列仍有 $H$ 张逻辑上的 $S\times S$ 分数矩阵，$H$ 为头数。
+
+<p class="python-note" id="python-example"><strong>教学简化版</strong>　各头先独立归一化再拼接。这里只计算投影输出的第一个分量，不含偏置。</p>
+
+```python
+heads = [[(4, 0), (0, 4)], [(4, -1), (-1, 4)]]
+z = []
+for (a, b), (u, v) in zip(heads, [(3, 1), (1, 4)]):
+    z.extend((u*x + v*y) / (u + v) for x, y in zip(a, b))
+assert z == [3, 1, 0, 3]
+assert sum(v*w for v, w in zip(z, [1, 2, 0, -1])) == 2
+```
 
 ## 设计取舍
 
@@ -91,6 +108,24 @@ $W_O$ 是 $h d_h \times d_{\text{model}}$ 的输出矩阵。拼接再乘 $W_O$�
 |---|---|
 | 只用一个宽头，换更复杂的打分函数 | 每个词仍只有一套权重，取回的仍是一种加权平均 |
 | 每个头看输入的不同几维（直接切开 $h$，不投影） | 每个头只看得到输入的一部分；投影让每个头都能用全部输入，只是投到自己的子空间 |
+
+## 检查点中的投影形状
+
+在 Transformer 的等宽例子里，查询头数乘每头维度恰好等于隐藏宽度。Qwen3-0.6B 则是一个反例：它把多头查询与 <PartLink id="gqa" label="分组共享的 K、V" /> 结合起来。以下检查的是 `Qwen/Qwen3-0.6B`，不是模型档案中用于早期实验的 `Qwen3-0.6B-Base`。
+
+<FileEvidence model="text" shot="heads" alt="配置第 9 行显式指定每头 128 维，第 11 行隐藏宽度 1024，第 17 到 19 行分别为 16 个查询头、28 层与 8 个 KV 头。" caption="图 2　从第 9、11、17–19 行读出四个不同的轴。第 22 行是 RoPE 的频率基数，不是头宽或序列长度。" />
+
+输入 $X$ 的形状为 $[B,S,1024]$。线性层按 $XW^\top$ 计算，权重按「输出、输入」存储。图 2 的查询宽度是 $16\times128=2048$，K 和 V 各为 $8\times128=1024$。分头后 Q 为 $[B,16,S,128]$，K、V 各为 $[B,8,S,128]$。输出层又把拼接的 $2048$ 维送回 $1024$ 维，才能与残差相加。
+
+<MechanismPlate locale="zh" id="projections" caption="图 3　一格代表一个 128 维的头，格宽仅表示共享关系。相邻两个 Q 头共用一组 K、V，聚合后仍各有一份输出。" />
+
+<FileEvidence model="text" prefix="model.layers.0.self_attn." tensors={['q_proj.weight','k_proj.weight','v_proj.weight','o_proj.weight','q_norm.weight']} />
+
+文件头中的 `q_norm.weight` 只有 $128$ 个增益参数，归一化发生在单个头的最后一个维度。**实现依据：** `modeling_qwen3.py` 第 167–186 行优先读取 `head_dim`，然后分别创建这几条投影。配置中的 `rope_theta` 决定 <PartLink id="rope" label="RoPE 各维度对的角频率" />；它不会改变投影的行数。
+
+<FileEvidence model="transformers" files={['src/transformers/models/qwen3/configuration_qwen3.py','src/transformers/models/qwen3/modeling_qwen3.py']} />
+
+<FileRun id="heads" />
 
 ## 思考题
 

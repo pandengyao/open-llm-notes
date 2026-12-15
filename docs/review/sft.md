@@ -13,3 +13,13 @@ Page: `src/content/topics/zh/sft.mdx`
 **Status: Resolved.** The revised essence remains pending human review.
 
 **Source checked on 2026-12-15:** [**Hugging Face TRL, SFTTrainer: completion-only and assistant-only loss**](https://huggingface.co/docs/trl/sft_trainer).
+
+## 2026-12-15 · Illustrated atlas
+
+**Question.** Does an answer mask control which parameters are trainable?
+
+**Answer.** No. Verify the shifted cross-entropy separately from the low-rank update and distinguish QLoRA’s frozen quantized base from the trainable factors.
+
+**Where.** [**监督微调：回答掩码与低秩参数更新**](../../src/content/topics/zh/sft.mdx) · **首个回答由哪个位置预测** and `#python-example`. Trace: `sft`.
+
+**Status: Resolved.** [Shared checks and scope](atlas-edition.md). This is not an essence verification.

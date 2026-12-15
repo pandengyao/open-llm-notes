@@ -1,0 +1,73 @@
+---
+title: 奖励建模：成对偏好、分数差与可辨识性
+navTitle: 奖励建模
+keywords: [Reward Modeling, RLHF, 偏好, 奖励模型, Bradley-Terry]
+prerequisites: [zh/sft]
+question: 比较数据能确定两个回答相差多少，能否确定其中一个回答值几分？
+takeaway: 同一提示下的成对比较约束奖励差，不约束共同偏移；跨提示分数、置信度和真实任务成功率不能混用。
+---
+import TraceFigure from '../../../components/common/TraceFigure.astro';
+import MechanismPlate from '../../../components/common/MechanismPlate.astro';
+import PartLink from '../../../components/common/PartLink.astro';
+
+同一道问题，两份回答由四名标注者独立比较，三人偏好 A，一人偏好 B。把 A 记为 $3$ 分、B 记为 $1$ 分，看似忠实于计数，但分数之差 $2$ 到底代表多大的偏好概率？
+
+## 从比较标签到标量分数
+
+监督微调使用示范文本，而成对偏好数据只告诉我们在给定提示 $x$ 下哪一份回答更受偏好。奖励模型（reward model，RM）用同一组参数 $\phi$ 对两份回答分别评分。这里选择一种实现：从最后一个有效回答位置取隐藏向量 $h\in\mathbb R^d$，用共享的标量头 $r_\phi(x,y)=w^\top h+b$ 得分。$w\in\mathbb R^d$，$b$ 是标量。位置选择和结束标记约定要一致，右侧填充时不能直接取张量最后一列。
+
+<MechanismPlate locale="zh" id="reward-model" caption="图 1　两个候选通过同一个打分器，再对标量作差。训练时知道哪份被选中，打分器本身不接收胜负标签。" />
+
+在 Bradley–Terry 模型下，令 $d_r=r_A-r_B$，用自然对数，A 被偏好的概率为
+
+$$
+p=\sigma(d_r)=\frac{e^{r_A}}{e^{r_A}+e^{r_B}},\qquad
+\log\frac{p}{1-p}=d_r.
+$$
+
+分数差是**对数胜算**，不是胜率差。若把每一对都按选中、落选排列，单对损失为 $-\log\sigma(r_+-r_-)$。一批 $B$ 对候选可展为 $2B$ 条序列，共享编码器产生 $[2B,d]$ 的末位表示。将标量头输出还原到 $[B,2]$，沿候选维取差，对每个差值分别计算损失，最后才对 $B$ 个损失求平均。
+
+## 共同偏移与有限最优值
+
+<h3 id="worked-example">三次胜出与一次落选</h3>
+
+这四次比较保留固定的 A、B 顺序，目标频率 $q=3/4$。平均负对数似然和一阶导数为
+
+$$
+L=-q\log p-(1-q)\log(1-p),\qquad
+\frac{\partial L}{\partial d_r}=p-q.
+$$
+
+因为 $\partial p/\partial d_r=p(1-p)$，二阶导数在有限间隔下为正。最小值在 $p=3/4$，因此 $d_r=\ln 3\approx1.099$。计数直接当分数得到 $\sigma(2)\approx0.881$，高于观测频率。
+
+<TraceFigure locale="zh" id="reward-model" caption="图 2　前两行把两个分数同时加 5，偏好概率不变。末行把票数当成分数，预测概率反而偏高。" />
+
+图 2 前两行中的常数偏移可以推广为任意与提示相关的偏移 $c(x)$。同一提示的差分会消去它，故仅凭成对标签无法确定每个提示的绝对零点。共同乘以正数虽保持排序，却会改变 Sigmoid 的置信度。若四人全选 A，在无约束单对模型里，损失随间隔增大而下降，不再有有限最优间隔。实际训练共享参数、存在冲突样本，也可能使用正则化，不能把这对的精确解当成模型必然输出。
+
+<p class="python-note" id="python-example"><strong>教学简化版</strong>　只拟合一对候选，显式保留落选标签。用稳定的对数形式核对共同偏移与过度自信。</p>
+
+```python
+from math import log, exp, log1p, isclose
+
+q = 3/4
+def loss(a, b):
+    d = a - b
+    return max(d, 0) + log1p(exp(-abs(d))) - q*d
+
+d = log(q/(1-q))
+assert isclose(d, log(3))
+assert isclose(loss(d, 0), loss(d+5, 5))
+assert loss(d, 0) < loss(3, 1)
+```
+
+## 从离线拟合到策略训练
+
+分类正确率只能判断方向，不能判断置信度。应按提示或任务划分训练与验证集，避免同一提示的不同候选对跨集合泄漏；若一个提示产生许多比较，还要说明是每对等权还是每个提示等权。模型可能借助篇幅或格式预测偏好，应固定内容、对换样式做对照。
+
+在 RLHF 中，策略优化会改变候选分布。若打分器在新分布上系统性偏好冗长答案，策略可以提高预测奖励而不改善任务表现。应另用留出的人类比较或<PartLink id="rlvr-prm" label="可验证的结果" />评估。<PartLink id="dpo" />用相对于参考策略的对数概率差直接参数化偏好间隔；<PartLink id="ppo-gae" />则可以把冻结打分器的分数作为轨迹末端奖励。奖励头评分已经生成的回答，价值头预测一个前缀往后的预期回报，两者不能互换。
+
+**来源：Ouyang 等，2022，InstructGPT，arXiv 2203.02155，§3.5；Rafailov 等，2023，arXiv 2305.18290，§3。** 这里以二元、无平局的重复比较推导可辨识性，四次投票为教学数据，不是论文中的标注记录。
+
+## 思考题
+
+在相同提示下，给两份回答各加同一个偏置，标量头的这个偏置能从成对损失获得非零梯度吗？不能。两条路径对偏置的导数一正一负、恰好抵消。若要报告绝对分数，必须另行说明基准分布或校准条件。

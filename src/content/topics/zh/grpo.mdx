@@ -1,5 +1,7 @@
 ---
 title: GRPO：组内优势估计与策略裁剪
+navTitle: GRPO
+prerequisites: [zh/ppo-gae, zh/rloo]
 question: 同一提示生成多份回答后，如何把奖励变成训练信号？如果整组都答对，还能学到什么？
 takeaway: 结果监督下的 GRPO 用组内相对奖励估计优势；同分组没有相对信号，策略裁剪和参考策略约束又分别限制不同的偏移。
 ---
@@ -48,6 +50,24 @@ $$
 
 图 2 显示的是代理目标，不含 KL 项。若四份奖励都为 $4$，中心化结果全为零，按这里的稳定项约定，优势和奖励梯度均为零；其他组及 KL 项仍可能更新参数。真实回答还要对所有有效 token 归约，不能用一整段的联合概率比替代逐位置比值。
 
+<p class="python-note" id="python-example"><strong>教学简化版</strong>　每份回答只观察一个有效位置，用总体标准差。把四个奖励改成相同值后，再检查分母稳定项是否生效。</p>
+
+```python
+from statistics import mean, pstdev
+
+def objective(rewards):
+    mu, sd = mean(rewards), pstdev(rewards)
+    terms = []
+    for r, ratio in zip(rewards, [.6, 1.4, .7, 1.5]):
+        a = (r-mu) / (sd + 1e-8)
+        clipped = min(1.2, max(.8, ratio))
+        terms.append(round(min(ratio*a, clipped*a), 3))
+    return terms
+
+assert objective([0, 1, 3, 4]) == [-1.012, -.885, .443, 1.518]
+assert objective([4]*4) == [0]*4
+```
+
 ## 参考策略与训练开销
 
 旧策略记录**这一批回答如何采样**，参考策略约束**更新不要偏离哪个模型**。两者可以从同一检查点开始，之后承担不同职责。原始 GRPO 另有 KL 惩罚。以固定前缀为例，令 $u=\pi_{\rm ref}(y\mid h)/\pi_\theta(y\mid h)$，单样本惩罚估计为 $u-\log u-1$。在两分布支持集相同、按当前策略采样时，$\mathbb E[u]=1$，其期望才直接等于 $D_{\rm KL}(\pi_\theta\Vert\pi_{\rm ref})$。复用旧样本时要区分估计量和精确期望。
@@ -55,6 +75,8 @@ $$
 一个批次有 $B$ 个提示、每组 $G$ 条回答、补齐长度 $S$ 时，奖励形状为 $[B,G]$，优势广播到 $[B,G,S]$，再用有效位置掩码排除填充。先按回答长度平均和按全批 token 平均会给长回答不同权重。增大组大小需要生成和验证更多 token，也不保证同组一定有差异。
 
 **来源：Shao 等，2024，DeepSeekMath，arXiv 2402.03300，§4.1。** 这里分析其结果监督形式；算例的标准差口径、稳定项和奖励是教学设定，不是对某次训练的测量。
+
+<PartLink id="rloo" /> 也使用同一提示的多份回答，但留一均值不会像标准差归一化那样改变不同奖励尺度的相对权重。若奖励来自<PartLink id="rlvr-prm" label="结果验证器" />，全对和全错都会形成同分组；应分别统计两者，而非只报告平均优势。
 
 ## 思考题
 

@@ -1,8 +1,14 @@
 ---
-title: ViT：图像分块与视觉 token 投影
+title: ViT：图像分块、共享投影与空间位置
+navTitle: ViT 图像分块
+keywords: [LLaVA, CLIP, processor_config.json, preprocessor_config.json, center_crop, image_grid_thw]
+prerequisites: [zh/embedding, zh/attention]
 question: 把图像的高和宽各放大一倍，分块大小不变，视觉序列和注意力分数矩阵各增大多少？
 takeaway: 不计特殊 token，固定分块边长时，图像高宽翻倍会产生四倍的块，全局自注意力的分数矩阵元素数变为十六倍。
 ---
+import FileEvidence from '../../../components/common/FileEvidence.astro';
+import FileRun from '../../../components/common/FileRun.astro';
+import ConfigSample from '../../../components/common/ConfigSample.astro';
 import TraceFigure from '../../../components/common/TraceFigure.astro';
 import VitPatch from '../../../components/widgets/VitPatch.svelte';
 import Predict from '../../../components/common/Predict.svelte';
@@ -58,6 +64,19 @@ $$
 
 输出 $XW$ 有六行、两列。高宽翻倍后变成 $24\times2$，图 1 中单头全局注意力要比较 $24^2=576$ 对，而非 $36\times4$ 对。实际彩色图像的块宽度还要乘通道数；窗口注意力或提前合并视觉 token 会改变后续成本。
 
+<p class="python-note" id="python-example"><strong>教学简化版</strong>　用同一矩阵处理所有图像块。这里逐块切片，实际实现可以用步幅等于块宽的卷积完成切块和投影。</p>
+
+```python
+x = [[1, 2, 3, 1, 4, 0], [0, 3, 1, 0, 5, 1],
+     [2, 0, 4, 2, 1, 0], [5, 1, 2, 3, 0, 2]]
+w = [(1, 0), (0, 1), (2, 1), (-1, 2)]
+patches = [x[i][j:j+2] + x[i+1][j:j+2]
+           for i in (0, 2) for j in (0, 2, 4)]
+y = [[sum(a*b for a, b in zip(row, col))
+      for col in zip(*w)] for row in patches]
+assert len(y) == 6 and y[0] == [-2, 8]
+```
+
 ## 设计取舍
 
 **为什么不用卷积网络？** 卷积每一层只看一个小邻域，而且在图上每个地方用同一个核，“相邻的像素有关”“东西挪个位置还是那个东西”这两条先验是写死在结构里的。原始 ViT 只在切块、以及换分辨率时插值位置向量这两处用到二维结构，其余都要从数据里学。论文的结论是：数据少时先验有用，数据多时直接学更好（§4.3）。附录表 5（在 ImageNet 上微调，384 分辨率，top-1 准确率 %）：
@@ -74,18 +93,36 @@ $$
 
 **位置向量要不要做成二维的？** 论文附录 D.4（表 8，ViT-B/16，ImageNet 5-shot 线性评估）试了几种：不加位置 0.614，一维可学习位置向量 0.642，二维（行、列各一半维度）0.640，相对位置 0.640。不加明显差，加哪一种差不多。论文的解释是块级的网格只有 14 × 14，几种方式学起空间关系来都不难；而且训练出来的一维位置向量里，相邻块的向量更相似，同一行、同一列的也更相似（§4.5、图 7），模型自己学出了二维结构。
 
-**为什么 ViT 不加 RoPE？** 原版 ViT 用的是加在输入上的位置向量，这张表的长度固定，换分辨率要插值。后来用在多模态模型里的视觉编码器常改成二维 RoPE：Qwen2-VL 去掉了 ViT 原来的绝对位置向量，改用二维 RoPE，这样任意分辨率的图都能直接切块送进去（Wang 等，2024，arXiv:2409.12191，§2.1）。
+**为什么 ViT 不加 RoPE？** 原版 ViT 用的是加在输入上的位置向量，这张表的长度固定，换分辨率要插值。后来用在多模态模型里的视觉编码器常改成二维 RoPE：Qwen2-VL 去掉了 ViT 原来的绝对位置向量，改用二维 RoPE，使位置编码能适应不同网格；输入仍须按处理器的像素预算与空间合并倍率调整尺寸（Wang 等，2024，arXiv:2409.12191，§2.1）。
 
 ## 接入语言模型
 
 视觉编码器输出的是一串图像 token，维度是视觉编码器自己的（例如 1280 维），和语言模型的维度不同，数量也偏多。多模态模型在中间加一个小的连接模块。以 Qwen2-VL 为例（§2.1）：
 
-1. 视觉编码器是约 6.75 亿参数的 ViT，块边长 14，支持任意分辨率：图多大，切出多少块。
+1. 视觉编码器是约 6.75 亿参数的 ViT，块边长 14，切块数量由预处理后的图像尺寸决定。
 2. ViT 之后用一个 MLP 把相邻的 2 × 2 个 token 合成一个，序列短到四分之一，同时投影到语言模型的维度。224 × 224 的图变成 64 个 token，前后加上 vision_start、vision_end 两个特殊 token，一共 66 个。
 3. 视频每秒取 2 帧，每 2 帧合成一组一起切块（三维的块），一张静态图当成两张相同的帧。
 4. 这些 token 和文字 token 排在同一个序列里，用 <PartLink id="mrope" /> 给它们时间、行、列三个位置索引。
 
 本站收录的 Qwen3.8-27B，config 的 `vision_config` 是 27 层、1152 维、块边长 16、`spatial_merge_size` 2，合并后投影到 5120 维（`out_hidden_size`，就是语言模型的 `hidden_size`）。Qwen3-VL 技术报告（Bai 等，2025，arXiv:2511.21631，§2.2）另外还从视觉编码器的三个中间层取特征，各自投影后加到语言模型前三层的隐藏状态上（DeepStack），不只用最后一层的输出。
+
+<PartLink id="vlm" /> 进一步核对图像占位、特征行数与三轴坐标；带音频的视频还需对齐 <PartLink id="omni" label="音视频时间轴" />。
+
+## 从处理器核对裁剪与块数
+
+两张测试图的高度都是 56 像素，宽度分别为 84、168。把它们送入两个检查点声明的图像处理器，而不加载视觉模型，输出形状有何不同？
+
+<FileEvidence model="llava" files={['processor_config.json','preprocessor_config.json']} />
+
+在这个 LLaVA 检查点中，`preprocessor_config.json` 规定短边缩放到 $336$，再按 `do_center_crop` 居中裁成 $336\times336$。`processor_config.json` 另给出 `patch_size=14`、`num_additional_image_tokens=1` 和 `vision_feature_select_strategy="default"`。对应实现先加一个额外位置，默认策略再减掉一个，图像占位数是 $24\times24+1-1=576$。这是根据实现计算的长度，不是对图像内容的判断。
+
+<FileEvidence model="transformers" files={['src/transformers/models/llava/processing_llava.py']} />
+
+<ConfigSample model="vl" file="preprocessor_config.json" fields={['min_pixels','max_pixels','patch_size','temporal_patch_size','merge_size']} />
+
+<FileRun id="grid" />
+
+`llava` 两行得到相同的通道优先像素张量，宽图两侧可能被裁掉。`vl` 两行已经切块，网格从 $[1,4,6]$ 变为 $[1,4,12]$。每行有 $3\times2\times14^2=1176$ 个分量：三个颜色通道、两帧和每帧一个像素块。静态图在时间维重复，不等于输入了两张不同的图。后续空间合并再把位置数从 $24,48$ 减到 $6,12$，见 <PartLink id="vlm" />。两幅纯色图只用于检验几何和数据管线，不衡量识别能力。
 
 ## 思考题
 

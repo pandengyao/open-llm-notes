@@ -1,5 +1,7 @@
 ---
 title: 多 token 预测：训练目标与推理草稿
+navTitle: 多 token 预测
+prerequisites: [zh/lm-head]
 question: 未来 token 在训练时已经给出，为什么 MTP 不会泄露预测目标？推理时又如何得到同一位置的输入？
 takeaway: 顺序式 MTP 训练时用已知的下一 token 预测更远位置，推理时只能使用已生成的候选，并交给主模型验证。
 ---
@@ -67,6 +69,20 @@ DeepSeek-V3 取 $D = 1$；$\lambda$ 在前 10T 个 token 是 0.3，之后的 4.8
 <TraceFigure locale="zh" id="mtp" caption="图 1　顺序式 MTP 的目标对齐。叉号表示本序列内没有对应标签，不能跨到下一条样本。" />
 
 若辅助模块在三个有效位置给正确目标的概率为 $1/2,1/4,1/8$，平均损失是 $(\ln2+\ln4+\ln8)/3=2\ln2$。不能把末尾两格也计入分母。实际批次要逐条维护边界；推理时没有真实的 C 可供读取，只能先生成候选再继续起草。
+
+<p class="python-note" id="python-example"><strong>教学简化版</strong>　在单条序列内移动目标，不循环移位。第二步从切片长度就能看出应当使用的损失分母。</p>
+
+```python
+from math import log, isclose
+
+seq = 'ABCDE'
+main, extra = seq[1:], seq[2:]
+assert main[1] == 'C' and extra[1] == 'D'
+p = [.5, .25, .125]
+assert len(extra) == len(p) == 3
+loss = -sum(log(x) for x in p) / len(extra)
+assert isclose(loss, 2*log(2))
+```
 
 ## 多 token 预测在训练中的作用
 

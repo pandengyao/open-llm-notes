@@ -1,0 +1,93 @@
+---
+title: PPO 与 GAE：价值自举、优势递推与策略裁剪
+navTitle: PPO · GAE
+keywords: [RLHF, PPO, GAE, 价值函数, 裁剪]
+prerequisites: [zh/reward-model, zh/sampling]
+question: 最后一个动作才得到奖励，前面每一步的更新强度如何确定？
+takeaway: GAE 从后向前累积时序差分残差，PPO 用旧策略概率比限制有利方向的收益；真正终止和采样截断需要不同处理。
+---
+import TraceFigure from '../../../components/common/TraceFigure.astro';
+import MechanismPlate from '../../../components/common/MechanismPlate.astro';
+import PartLink from '../../../components/common/PartLink.astro';
+
+一个回答只有最后一步获得正确性奖励。第一步已经排除了错误解法，第二步却走了弯路。若把最终得分原样复制给每一步，就看不出**当前动作相对于原本预期**带来了什么变化。
+
+## 策略、回报与价值基线
+
+把提示和已生成前缀记为状态 $s_t$，下一个 token 为动作 $a_t$，执行后得到奖励 $r_t$。一段含 $T$ 个动作的轨迹有 $T+1$ 个状态。旧策略 $\pi_{\rm old}$ 负责采样，当前策略 $\pi_\theta$ 接受更新，冻结参考策略 $\pi_{\rm ref}$ 可以提供偏移惩罚。旧策略不等于固定参考策略。
+
+设折扣因子为 $0\le\gamma\le1$，完整终止轨迹上 $G_t=\sum_{k=t}^{T-1}\gamma^{k-t}r_k$。价值函数 $V(s_t)$ 估计旧策略从此状态出发的期望回报；优势是动作价值与状态价值之差。若令前缀基线 $b(s_t)$ 在策略梯度中停止求导，则在固定状态下
+
+$$
+\mathbb E_{a\sim\pi_\theta}[b(s)\nabla_\theta\log\pi_\theta(a\mid s)]
+=b(s)\nabla_\theta\sum_a\pi_\theta(a\mid s)=0.
+$$
+
+减基线的目的是降低估计方差，不改变这一项期望；这不保证任意近似基线都能降低方差。价值头读的是**动作前**的状态，不能用已经包含该动作的隐藏状态冒充动作前基线。
+
+## GAE 的反向递推
+
+广义优势估计（generalized advantage estimation，GAE）先计算时序差分残差，再反向累加。令 $b_t$ 指示转移后是否允许从下一状态自举，$c_t$ 指示同一条轨迹中是否还有可用的后续残差。取 $0\le\lambda\le1$：
+
+$$
+\begin{aligned}
+\delta_t &= r_t+\gamma b_t V(s_{t+1})-V(s_t),\\
+\hat A_t &= \delta_t+\gamma\lambda c_t\hat A_{t+1},\qquad \hat A_T=0.
+\end{aligned}
+$$
+
+真正终止时两项指示都为零。若只是收集窗口结束，任务仍在继续且有下一状态估计，则 $b_t=1,c_t=0$。自举可以保留，递推却不能越过批边界。若任务定义本身把超长视为失败终止，应按任务处理，而不是一概自举。
+
+<MechanismPlate locale="zh" id="ppo-gae" caption="图 1　上排是每步残差，底排从右向左累积后续信号。最后一步的正奖励没有抹去中间一步的负优势。" />
+
+$\lambda=0$ 时只有一步残差；$\lambda=1$ 且轨迹真正终止时，把各步残差按折扣展开，相邻价值项抵消，得到 $G_t-V(s_t)$。较短的回看更依赖价值预测，较长的回看让更多采样噪声进入前面的估计。
+
+<h3 id="worked-example">三步回报、两种裁剪方向</h3>
+
+取 $\gamma=1,\lambda=1/2$。奖励为 $(0,-1,4)$，价值估计为 $(2,3,1,0)$，末状态确实终止。残差依次为 $(1,-3,3)$。从最后一步往回，优势为 $3$、$-3+3/2=-1.5$、$1-1.5/2=0.25$。价值回归可用停止梯度的目标 $\hat A_t+V(s_t)$，这里为 $(2.25,1.5,4)$。
+
+<TraceFigure locale="zh" id="ppo-gae" caption="图 2　从奖励与旧价值估计出发，先得到残差，再求优势。最后一列是每一步的价值回归目标，不是即时奖励。" />
+
+## PPO 的裁剪目标
+
+近端策略优化（proximal policy optimization，PPO）的裁剪版本使用采样动作的逐位置概率比 $\rho_t=\pi_\theta(a_t\mid s_t)/\pi_{\rm old}(a_t\mid s_t)$。旧概率必须非零，计算时通常先相减对数概率再取指数。对有效动作最大化以下各项的平均：
+
+$$
+J_t=\min\big(\rho_t\hat A_t,\operatorname{clip}(\rho_t,1-\epsilon,1+\epsilon)\hat A_t\big).
+$$
+
+设 $\epsilon=0.2$，概率比为 $(1.4,0.6,0.7)$。第一步正优势取 $1.2\times0.25=0.3$；第二步负优势取 $0.8\times(-1.5)=-1.2$；第三步的正优势遇到过低的概率比，仍取 $0.7\times3=2.1$。裁剪只封住有利方向继续变化所带来的收益，并非把所有概率比强行截断到区间内。
+
+<p class="python-note" id="python-example"><strong>教学简化版</strong>　只处理一条无填充轨迹。末项允许换成截断自举，递推仍从零开始。真实批次的奖励、旧对数概率和优势通常按有效动作对齐至相同形状。</p>
+
+```python
+def gae(reward, values, bootstrap):
+    a, tail = [], 0
+    for t in reversed(range(len(reward))):
+        use_next = t+1 < len(reward) or bootstrap
+        future = values[t+1] if use_next else 0
+        delta = reward[t] + future - values[t]
+        tail = delta + .5*tail
+        a.append(tail)
+    return a[::-1]
+
+r, v = [0, -1, 4], [2, 3, 1, 0]
+a = gae(r, v, False)
+assert a == [.25, -1.5, 3]
+assert gae(r, [2, 3, 1, 2], True) == [.75, -.5, 5]
+j = [min(w*x, min(1.2, max(.8, w))*x)
+     for w, x in zip([1.4, .6, .7], a)]
+assert [round(y, 2) for y in j] == [.3, -1.2, 2.1]
+```
+
+## 训练代价与边界
+
+批大小为 $B$、最多 $T$ 个动作时，旧策略对数概率、奖励和有效掩码可排成 $[B,T]$，价值估计可保留 $[B,T+1]$ 以便自举。填充位置不能进分母，也不能把下一条回答的残差传回来。策略更新固定旧概率和优势，价值头另用回归损失训练；共享主干时两项梯度仍可能相互影响。
+
+若奖励含参考策略的逐步 KL 惩罚，算 GAE 前就要明确它是否已包含在 $r_t$ 中，避免同一惩罚再计一次。重复使用同一批样本节省生成开销，但会增大新旧策略偏移。<PartLink id="rloo" />与<PartLink id="grpo" />改用同题采样估计基线，省去独立价值估计，并未省去多次生成。
+
+**来源：Schulman 等，2015，arXiv 1506.02438，§3；Schulman 等，2017，arXiv 1707.06347，§3–5；Ouyang 等，2022，arXiv 2203.02155。** 前两篇分别给出 GAE 和 PPO，语言模型中的前缀与动作定义是具体应用；图 2 没有加入 KL、熵奖励或价值裁剪。
+
+## 思考题
+
+若最后一步只是截断，后续价值估计为 $2$，把它误当终止会损失多少信号？末步少 $2$，向前每步乘 $1/2$，前两步分别少 $0.5$ 与 $1$。这类错误会系统性改变靠近截断边界的优势。

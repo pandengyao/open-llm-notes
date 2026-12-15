@@ -1,8 +1,14 @@
 ---
 title: AWQ：激活感知的权重通道缩放
+navTitle: AWQ
+keywords: [quantization_config, qweight, qzeros]
+prerequisites: [zh/quantization]
 question: 同样位宽下，放大一个输入通道对应的权重，为什么有时能降低整层误差，有时却不能？
 takeaway: 等价缩放只有在共享量化尺度下改善了关键通道的有效分辨率，才可能降低输出误差；放大过多还会挤占其他通道的范围。
 ---
+import FileEvidence from '../../../components/common/FileEvidence.astro';
+import FileRun from '../../../components/common/FileRun.astro';
+import ConfigSample from '../../../components/common/ConfigSample.astro';
 import TraceFigure from '../../../components/common/TraceFigure.astro';
 import AwqScale from '../../../components/widgets/AwqScale.svelte';
 import Predict from '../../../components/common/Predict.svelte';
@@ -72,6 +78,21 @@ $$
 
 图 1 说明不能只盯着第一个通道。真实 AWQ 用校准激活搜索缩放参数；这里用三个候选展示范围竞争，不复现完整搜索。
 
+<p class="python-note" id="python-example"><strong>教学简化版</strong>　每次放大后都重新计算共享步长。固定原来的格点会漏掉另一个通道变差的情况。</p>
+
+```python
+from math import isclose
+
+def output(s):
+    w = [.4*s, 3]
+    step = max(w) / 3
+    a, b = [round(v/step)*step for v in w]
+    return 5*a/s + b
+
+assert output(1) == 3 and output(2.5) == 5
+assert isclose(output(20), 14/3)
+```
+
 ### 缩放系数的搜索
 
 所以 AWQ 不手工指定 $s$，而是让每个输入通道的缩放跟着激活幅度走，用一个超参数 α 控制放大程度（论文式 4、5）：
@@ -136,6 +157,18 @@ AWQ 和 <PartLink id="smoothquant" /> 用的是同一个等价变换 $WX = (WS)(
 - **要一小批校准数据**，用来统计激活幅度和比较候选 α；论文用 Pile 的一小部分，故意不用下游任务的数据。
 - **“激活大就重要”是一个代理指标**。论文表 1 支持它，但这是经验观察，不保证每一层、每个模型都成立。
 - **有一处结构要求**：$S^{-1}$ 要能并进前一个算子。前面是 RMSNorm、或者是输出维和这一层输入维对得上的线性层，都可以；对不上时就不缩放这一层（官方实现跳过这种情况）。
+
+## 四位权重的打包轴
+
+<ConfigSample model="awq" fields={['hidden_size','quantization_config.quant_method','quantization_config.bits','quantization_config.group_size','quantization_config.zero_point','quantization_config.version']} />
+
+<FileEvidence model="awq" prefix="model.layers.0.self_attn.q_proj." tensors={['qweight','qzeros','scales','bias']} />
+
+对这份 AWQ GEMM 检查点，`qweight` 沿第二轴打包成 $[3584,448]$。每组 128 个输入，尺度有 $28$ 行；零点也打包，故 `qzeros` 的第二轴只有 $448$。与同一基础模型的 <PartLink id="gptq" /> 检查点逐项比较：
+
+<FileRun id="packing" />
+
+两者单个查询权重载荷都是 $3584\times448\times4=6422528$ 字节，不含尺度、零点、索引和偏置。**相同字节数不能推出同一种打包布局**。仅仅转置这两份张量也不能互换内核，还要知道每个整数内部的排列、零点约定与反量化路径。这是两个指定文件的实测形状，不是所有 AWQ 或 GPTQ 实现的强制规范。
 
 ## 思考题
 

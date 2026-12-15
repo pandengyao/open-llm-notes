@@ -235,3 +235,13 @@ Question from the user (2026-12-11): does running the tokenizer require the real
 **Where.** The example is now figure 6 in **编码：按合并规则重放**, before the pre-tokenization boundary counterexample. Figure labels and data provenance follow the new order. The original heading anchors, the worked-example fragment and the component data keys are unchanged. `scripts/tests/tokenizer-tutorial.test.mjs` checks the pinned mapping and both artificial rule orders.
 
 **Status: Resolved.** No change to human sign-off.
+
+## 2026-12-15 · Illustrated atlas
+
+**Question.** Can the visible token IDs be reproduced without any model parameters?
+
+**Answer.** Replay the overlapping pair ranks, check both vocabulary representations and round-trip the actual templated message. The sixteen input IDs include template tokens, not generated text.
+
+**Where.** [**字节级 BPE：合并优先级与 token ID**](../../src/content/topics/zh/tokenizer.mdx) · **重叠符号对的优先级** and `#python-example`. Trace: `tokenizer`; upstream replay: `scripts/observations/tokenize.py`.
+
+**Status: Resolved.** [Shared checks and scope](atlas-edition.md). This is not an essence verification.

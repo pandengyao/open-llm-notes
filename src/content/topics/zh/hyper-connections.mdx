@@ -1,5 +1,7 @@
 ---
 title: 多路残差连接：双随机混合与信号增益
+navTitle: 多路残差连接
+prerequisites: [zh/residual]
 question: 多条残差流反复混合，为什么只控制每行之和还不够？mHC 的列约束限制了什么？
 takeaway: 非负双随机矩阵不会放大纯混合路径的欧氏范数；这不等于整个网络的梯度都不会放大。
 ---
@@ -92,6 +94,18 @@ $$
 <TraceFigure locale="zh" id="hyper-connections" caption="图 1　两种混合都没有超过输入的最大分量，只有双随机混合保持两条流的和。" />
 
 图 1 中 $Ax=(2.8,2.6)^\top$，平方范数从 $10$ 增至 $14.6$；$Bx=(2.5,1.5)^\top$，平方范数变为 $8.5$。原因是对双随机矩阵，逐行用凸性得 $(Bx)_i^2\leq\sum_j B_{ij}x_j^2$，再按行求和时每列的系数和恰好是 $1$。这只约束纯混合路径；真实网络另有分支写入，有限次归一化也只近似满足约束。
+
+<p class="python-note" id="python-example"><strong>教学简化版</strong>　对同一对输入检查两个约束：每一行是凸组合，不意味着两条流的总量也守恒。</p>
+
+```python
+def mix(matrix):
+    return [3*a + b for a, b in matrix]
+
+a = mix([(.9, .1), (.8, .2)])
+b = mix([(.75, .25), (.25, .75)])
+assert sum(a) > 4 and sum(b) == 4
+assert b == [2.5, 1.5]
+```
 
 ## 设计取舍
 

@@ -1,0 +1,63 @@
+---
+// A reading route gets one plate. Merged articles keep direct section links;
+// the component-level catalog on a model page still uses its exact variants.
+import type { NavGroup } from '../../data/nav';
+import { partById } from '../../data/parts';
+import { pathOf } from '../../data/articles';
+import { articleIndex } from '../../lib/titles';
+import { richTitle } from '../../lib/rich';
+import type { Locale } from '../../i18n';
+import Thumb from './Thumb.astro';
+
+interface Props { groups: NavGroup[]; locale: Locale; home?: boolean }
+const { groups, locale, home = false } = Astro.props;
+const index = await articleIndex(locale);
+const base = import.meta.env.BASE_URL;
+const H = home ? 'h3' : 'h2';
+const items = groups.flatMap(group => group.items.map((item, i) => ({ group, item, first: !i })));
+---
+<div class="atlas">
+  <nav class="chapters" aria-label="按主题定位">
+    {groups.map(g => <a href={'#'+g.id}>{g.title}</a>)}
+  </nav>
+  <ol>
+    {items.map(({group, item, first}, i) => {
+      const entry = index.get(item.id);
+      const title = entry?.title ?? item.label;
+      const preview = entry?.preview ?? item.parts?.[0] ?? item.id;
+      return <li id={first ? group.id : undefined} data-entry={item.id}>
+        <a class="entry" href={base + item.href} id={'part-'+item.id} title={title}>
+          <span class="kicker"><span>{String(i+1).padStart(2,'0')}</span><span id={first ? 'fam-'+group.id : undefined}>{group.title}</span></span>
+          <span class="plate" aria-hidden="true"><Thumb id={preview} locale={locale} /></span>
+          <H set:html={richTitle(title)} />
+        </a>
+        {item.parts && <div class="sections">{item.parts.map(id => <a id={'part-'+id} href={base + pathOf(id)}>{partById[id].name}</a>)}</div>}
+      </li>;
+    })}
+  </ol>
+</div>
+<style>
+  .atlas { container-type: inline-size; }
+  .chapters, .sections { display: flex; flex-wrap: wrap; gap: .3rem 1.3rem; }
+  .chapters { margin-block: .8rem 1.6rem; }
+  .chapters a, .sections a { color: var(--brand); font: 550 var(--t-ui)/1.6 var(--font-ui); padding: .35rem 0; }
+  .sections { gap: .2rem .85rem; }
+  .sections a { font-size: .825rem; }
+  a:is(:hover,:focus-visible) { text-decoration: underline; text-underline-offset: .26em; }
+  ol { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(var(--atlas-min),100%),1fr)); list-style: none; margin: 0; padding: 0; gap: var(--space-8) var(--atlas-gap); }
+  li { min-width: 0; border-top: 1px solid var(--rule); }
+  .entry { display: block; padding-block: .65rem .3rem; }
+  .entry:is(:hover,:focus-visible) { text-decoration: none; }
+  .entry:is(:hover,:focus-visible) :is(h2,h3) { color: var(--brand); text-decoration: underline; text-underline-offset: .25em; }
+  .kicker { display: flex; gap: .7rem; align-items: baseline; font: 500 .82rem/1.4 var(--font-ui); color: var(--soft); }
+  .kicker span:first-child { font: 500 .84rem/1 var(--font-code); color: var(--brand); }
+  .plate { display: block; margin: .35rem auto .65rem; width: min(100%,var(--atlas-plate)); }
+  h2, h3 { margin: 0; line-height: 1.58; font: 600 1rem/1.58 var(--font-ui); color: var(--ink); text-wrap: pretty; overflow-wrap: anywhere; }
+  li:target, li:has(:target) { border-color: var(--brand); }
+  @container (max-width: 35rem) {
+    ol { row-gap: 1.5rem; }
+    .chapters { gap: .1rem 1rem; }
+    .sections a, .chapters a { padding-block: .55rem; }
+    .plate { max-width: 18.3rem; }
+  }
+</style>

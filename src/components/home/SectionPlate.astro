@@ -1,0 +1,61 @@
+---
+// Three linked views of one generation: representation, execution and feedback.
+import type { Locale } from '../../i18n';
+import { volumes } from '../../i18n/plates';
+interface Props { section: 'structure' | 'systems' | 'post-training'; locale: Locale }
+const { section, locale } = Astro.props;
+const labels = volumes(locale)[section];
+const indices = (n: number) => Array.from({ length: n }, (_, i) => i);
+const scores = [0, 1, 3, 4];
+---
+<svg viewBox="0 0 320 130" class="plate" role="img" aria-label={labels.join(' → ')} data-volume={section}>
+  {section === 'structure' && <>
+    {indices(5).map((i) => <g>
+      {indices(5).map((j) => <rect x={7+j*13} y={14+i*16} width="10" height="12" rx="1.4" fill="var(--fig-ink)" opacity={.17+((i*7+j*3)%9)*.09}/>)}
+      {indices(5).map((j) => <rect x={123+j*16} y={14+i*16} width="13" height="12" rx="1.4" fill={j>i?'var(--line)':'var(--brand)'} opacity={j>i?.46:.35+((2*i+3*j)%5)*.16}/>)}
+      <rect x="247" y={14+i*16} width={65} height="12" rx="1.4" fill="var(--line)" opacity=".5" />
+      <rect x="247" y={14+i*16} width={[60,39,17,9,5][i]} height="12" rx="1.4" fill={i===0?'var(--brand)':'var(--fig-soft)'} />
+    </g>)}
+    <path d="M79 52H112l-5 -4m5 4-5 4M209 52H238l-5 -4m5 4-5 4"/>
+    <path d="M119 76h85v16h-85z" class="focus" />
+  </>}
+  {section === 'systems' && <>
+    {[4,2,5].map((n,i) => <g transform={`translate(0 ${17+i*27})`}>
+      <text x="10" y="12">{['A','B','C'][i]}</text>
+      {indices(n).map((j) => <rect x={24+j*8} y="0" width="6" height="16" rx="1" class:list={[`tone-${i}`]}/>)}
+    </g>)}
+    <path d="M70 25H79Q85 25 85 32V72Q85 79 79 79H70M57 52H100l-5 -4m5 4-5 4"/>
+    {[[0,0,0,0,-1,-1,-1],[1,1,2,2,2,2,2]].map((row,i) => row.map((r,j) =>
+      <rect x={106+j*16} y={27+i*29} width="13" height="23" rx="1.6" class:list={['slot',`tone-${r}`]} />))}
+    <path d="M137 16v72" class="split"/><path d="M220 52H245l-5 -4m5 4-5 4"/>
+    {[[0,2],[2,0],[1,2]].map((row,i) => row.map((id,j) => <g>
+      <rect x={253+j*32} y={17+i*26} width="28" height="18" rx="2" class:list={[`tone-${id}`]}/>
+      <path d={`M${267+j*32} ${19+i*26}v14`} class="slot-rule"/>
+      {i===2&&j===1&&<rect x="300" y="71" width="11" height="14" fill="var(--bg)"/>}
+    </g>))}
+  </>}
+  {section === 'post-training' && <>
+    <circle cx="38" cy="52" r="8" fill="var(--brand)"/>
+    <path d="M272 8v88"/>
+    {scores.map((r,i) => <g>
+      <path d={`M46 52C76 52 76 ${16+i*24} 111 ${16+i*24}`} />
+      {indices([5,4,6,5][i]).map((j) => <rect x={114+j*12} y={10+i*24} width="9" height="12" rx="1.6" class="tone-1"/>)}
+      <text x="201" y={21+i*24}>{r}</text>
+      <rect x={272+Math.min(0,r-2)*19} y={10+i*24} width={Math.abs(r-2)*19} height="12" rx="1.6" class:list={[r>2?'tone-2':'tone-0']}/>
+    </g>)}
+    <path d="M212 52h15l-4 -4m4 4-4 4" />
+  </>}
+  {labels.map((name,i) => <text x={[38,159,274][i]} y="119">{name}</text>)}
+</svg>
+<style>
+  .plate { display: block; width: 100%; max-width: 25rem; margin-inline: auto; }
+  path { stroke: var(--fig-text); fill: none; stroke-width: 1.25; stroke-linecap: round; stroke-linejoin: round; }
+  text { font: 500 13.5px var(--font-ui); text-anchor: middle; fill: var(--text); }
+  .focus { stroke: var(--brand); }
+  .split { stroke-dasharray: 2 3; }
+  .slot { fill: var(--line); }
+  .slot-rule { stroke: var(--bg); }
+  .tone-0 { fill: var(--fig-ink); }
+  .tone-1 { fill: var(--fig-soft); opacity: .72; }
+  .tone-2 { fill: var(--brand); }
+</style>

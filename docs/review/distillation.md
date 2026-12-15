@@ -13,3 +13,13 @@ Page: `src/content/topics/zh/distillation.mdx`
 **Status: Resolved.** The revised essence remains pending human review.
 
 **Source checked on 2026-12-15:** [**Hinton, Vinyals & Dean (2015), Distilling the Knowledge in a Neural Network, §2**](https://arxiv.org/pdf/1503.02531).
+
+## 2026-12-15 · Illustrated atlas
+
+**Question.** Can a common best token conceal a learning signal?
+
+**Answer.** Compare softened distributions with reversed lower-ranked probabilities and the resulting nonzero logit gradient.
+
+**Where.** [**知识蒸馏：温度软化与分布匹配**](../../src/content/topics/zh/distillation.mdx) · **首选相同，尾部排序相反** and `#python-example`. Trace: `distillation`.
+
+**Status: Resolved.** [Shared checks and scope](atlas-edition.md). This is not an essence verification.

@@ -1,0 +1,19 @@
+---
+import { plates } from '../../figures/plates';
+import { plateText, type PlateId } from '../../i18n/plates';
+import type { Locale } from '../../i18n';
+interface Props { id: PlateId; locale: Locale; caption?: string }
+const { id, locale, caption } = Astro.props;
+const words = plateText(locale)[id];
+const Wrapper = caption ? 'figure' : 'span';
+---
+<Wrapper class:list={['mechanism', { full: caption }]} data-plate={id}>
+  <svg viewBox="0 0 240 150" role="img" aria-label={caption ?? words.join(' · ')} set:html={plates[id](words)} />
+  {caption && <figcaption>{caption}</figcaption>}
+</Wrapper>
+<style>
+  .mechanism, svg { display: block; width: 100%; }
+  .full { margin: var(--space-8) 0; }
+  .full svg { margin: auto; width: min(100%, 22rem); }
+  figcaption { width: fit-content; margin: .85rem auto 0; font-size: var(--t-small); line-height: 1.75; color: var(--soft); text-align: justify; }
+</style>

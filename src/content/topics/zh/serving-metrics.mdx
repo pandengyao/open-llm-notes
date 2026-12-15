@@ -1,0 +1,80 @@
+---
+title: 推理性能：首 token 时延、生成间隔与有效吞吐
+navTitle: 推理性能指标
+keywords: [TTFT, TPOT, TBT, SLO, goodput]
+prerequisites: [zh/kv-cache]
+question: 每秒输出的 token 更多，为什么达标的请求反而可能更少？
+takeaway: 先按请求检查首 token 与生成间隔的约束，再按观测窗口计数；算力与带宽下界只能帮助定位瓶颈。
+---
+import TraceFigure from '../../../components/common/TraceFigure.astro';
+import MechanismPlate from '../../../components/common/MechanismPlate.astro';
+import PartLink from '../../../components/common/PartLink.astro';
+
+两条请求各生成四个 token，首个输出之后都用了 $60\,\mathrm{ms}$。一条每隔 $20\,\mathrm{ms}$ 输出一次，另一条在最后停了 $50\,\mathrm{ms}$。只看平均生成速度，两条请求没有区别。服务方应该记录哪些时间戳？
+
+## 首个 token 与后续间隔
+
+令 $a$ 为请求到达时间，$t_i$ 为调用方收到第 $i$ 个输出 token 的时间，$N$ 为输出长度。同一时钟、同一测量边界下，首 token 时延（time to first token，TTFT）、相邻生成间隔（time between tokens，TBT）与这里采用的平均每输出 token 耗时（TPOT）满足
+
+$$
+\begin{aligned}
+\mathrm{TTFT}&=t_1-a,\\
+\mathrm{TBT}_i&=t_i-t_{i-1},\quad 2\le i\le N,\\
+\mathrm{TPOT}&=\frac{t_N-t_1}{N-1},\quad N\ge2.
+\end{aligned}
+$$
+
+第一项可能含排队、输入处理、预填充、采样和网络时间，不能拿 GPU 内核耗时代替。第三项是第二项的算术平均。若只生成一个 token，TPOT **未定义**，不能记成零后参与平均。若服务端合并多个 token 才刷新一次，应另外报告首块与块间时延，不能把网络包时间当作逐 token 完成时间。
+
+<MechanismPlate locale="zh" id="serving-metrics" caption="图 1　两条请求从同一时刻开始。加粗线段是首个输出前的等待；B 的最后一个间隔比 A 长，平均间隔却相同。" />
+
+<h3 id="worked-example">平均值相同，最慢间隔不同</h3>
+
+图 1 两条请求在 $0$ 时到达。再加一条晚到的短请求 C。以下时间戳以毫秒计，均在一秒的观测窗口内。
+
+- A：$(40,60,80,100)$，间隔是 $(20,20,20)$。
+- B：$(50,55,60,110)$，间隔是 $(5,5,50)$。
+- C：到达时间为 $30$，输出为 $(100,115,130)$，首 token 时延是 $100-30=70$。
+
+<TraceFigure locale="zh" id="serving-metrics" caption="图 2　单位为毫秒。B 的平均值掩盖了停顿；C 的逐步生成最快，却在首个输出前等得最久。" />
+
+定义本例的有效吞吐为：在长度为 $W$ 秒的窗口内，完成且同时满足时延目标的请求数除以 $W$。要求首 token 不超过 $60\,\mathrm{ms}$、最大间隔不超过 $30\,\mathrm{ms}$，则只有 A 达标。原始吞吐是每秒 $3$ 个请求或 $11$ 个输出 token，有效吞吐只有每秒 $1$ 个请求。只把最大间隔换为平均间隔，B 就会被计入，结果变成每秒 $2$ 个。**这里计算的是给定负载下的达标完成率，不是搜索可持续的最大到达率。**
+
+<p class="python-note" id="python-example"><strong>教学简化版</strong>　输入是已经按请求分开的有序输出时间，不含失败和取消。这里不把没有后续间隔的请求混入判断。</p>
+
+```python
+def latency(arrival, ts):
+    if len(ts) < 2:
+        raise ValueError('Need at least two outputs')
+    gaps = [y-x for x, y in zip(ts, ts[1:])]
+    return ts[0]-arrival, sum(gaps)/len(gaps), max(gaps)
+
+rows = [latency(0, [40, 60, 80, 100]),
+        latency(0, [50, 55, 60, 110]),
+        latency(30, [100, 115, 130])]
+assert rows[1] == (50, 20, 50)
+assert sum(f <= 60 and m <= 30 for f, _, m in rows) == 1
+assert sum(f <= 60 and a <= 30 for f, a, _ in rows) == 2
+```
+
+## 从时间戳定位瓶颈
+
+TTFT 高时，先分开记录到达、准入和首次计算开始的时间。TBT 有尖峰时，沿同一时间轴检查是否插入了大块预填充、发生缓存回迁或等待跨设备同步。可用<PartLink id="chunked-prefill" />限制每步预填充预算；若是<PartLink id="hicache" />回迁，切小计算块却不一定解决等待。
+
+在一段给定的设备计算内，设浮点运算量为 $F$，实际越过所考察存储边界的数据量为 $M$ 字节，该精度下的算力上界为 $P$ FLOP/s，带宽上界为 $B$ 字节每秒。即便计算与搬运完全重叠，完成时间仍至少为
+
+$$
+t\ge\max(F/P, M/B).
+$$
+
+比较算术强度 $F/M$ 与拐点 $P/B$ 即可判断哪一项给出的下界更大。假设 $P=100$ TFLOP/s、$B=2$ TB/s，拐点为 $50$ FLOP/字节。读 $2$ GB、做 $20$ GFLOP 时，两项分别是 $0.2$ 与 $1$ 毫秒。若权重读量主导且可复用，合批令运算变为 $120$ GFLOP、流量仍近似 $2$ GB，算力下界就升至 $1.2$ 毫秒。真实批次还会增加激活和 <PartLink id="kv-cache" /> 读取量，传输也未必与计算重叠。这组数仅展示拐点，不对应某张卡的跑分。
+
+## 负载与测量边界
+
+按固定到达过程发请求，与等上一条完成再发下一条，产生的排队压力不同。对比部署时应固定输入和输出长度分布、到达过程、预热、缓存命中、并发上限与采样设置，并报告取消、超时和未完成请求的处理方式。分别计算两项指标的高分位数，不能推断同一批请求同时达标；联合约束应逐请求求交集。
+
+**来源：Zhong 等，2024，DistServe，arXiv 2401.09670；Agrawal 等，2024，Sarathi-Serve，arXiv 2403.02310；Pope 等，2022，arXiv 2211.05102。** 前两篇的服务目标和统计口径不完全相同。这里直接从时间戳和资源上界推导，不把论文的容量测量当作本算例结果。
+
+## 思考题
+
+若 B 的最后两个 token 在客户端同一时刻出现，能否断言 GPU 同时完成了两次解码？不能。代理缓冲和流式刷新都可能合并消息；还需要模型执行侧的时间戳。

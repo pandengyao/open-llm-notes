@@ -1,11 +1,15 @@
 ---
-// Component illustration; the drawing code lives in src/figures/parts.ts.
-// Pure SVG rendered at build time; no script is loaded.
 import { figure } from '../../figures/parts';
-interface Props { id: string; variant?: string; scale?: number }
-const { id, variant, scale = 1 } = Astro.props;
+import { plates } from '../../figures/plates';
+import type { Locale } from '../../i18n';
+import type { PlateId } from '../../i18n/plates';
+import MechanismPlate from '../common/MechanismPlate.astro';
+interface Props { id: string; variant?: string; locale: Locale }
+const { id, variant, locale } = Astro.props;
+const hasPlate = Object.hasOwn(plates,id);
+if (!hasPlate && locale !== 'zh') throw new Error(`Missing localized thumbnail: ${locale}/${id}`);
 ---
-<span class="thumb" set:html={figure(id, variant, scale)} />
+{hasPlate ? <MechanismPlate id={id as PlateId} locale={locale} /> : <span class="thumb" set:html={figure(id, variant)} />}
 <style>
   .thumb { display: block; line-height: 0; }
   .thumb :global(svg) { width: 100%; height: auto; display: block; overflow: visible; }

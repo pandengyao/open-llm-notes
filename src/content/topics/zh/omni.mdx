@@ -1,0 +1,102 @@
+---
+title: 全模态模型：音视频时间对齐与语音生成
+navTitle: Omni 音视频对齐
+keywords: [special_tokens_map.json, added_tokens.json, chat_template.json, Thinker, Talker, TMRoPE, Qwen2.5-Omni]
+prerequisites: [zh/vlm]
+question: 同一秒的视频和音频会产生不同数量的向量，模型怎样知道它们发生在同一时刻？
+takeaway: 时间坐标描述同步，序列顺序决定因果可见性；语音输出还需要独立的生成和波形合成路径。
+---
+import FileEvidence from '../../../components/common/FileEvidence.astro';
+import FileRun from '../../../components/common/FileRun.astro';
+import TraceFigure from '../../../components/common/TraceFigure.astro';
+import MechanismPlate from '../../../components/common/MechanismPlate.astro';
+import PartLink from '../../../components/common/PartLink.astro';
+import ConfigSample from '../../../components/common/ConfigSample.astro';
+
+给一段带声音的视频，问「掌声在画面切换前还是后」。若把所有画面排在前面，再把声音接到最后，序列中相距很远的两个位置可能来自同一瞬间。只给出 token 的先后顺序，缺少的是什么？
+
+## 三种长度与一个时间坐标
+
+Qwen2.5-Omni-7B 的文本路径沿用离散 ID；视频沿用<PartLink id="vlm" label="视觉网格和空间合并" />；波形则经过音频特征提取器与音频编码器。对话模板里的 `<|AUDIO|>` 是插入标记，不是已经量化好的声波。**采样点数、声学特征帧数、送进语言主干的向量数**不能互换。
+
+<ConfigSample model="omni" file="preprocessor_config.json" fields={['feature_extractor_type','sampling_rate','hop_length','feature_size','nb_max_frames','patch_size','temporal_patch_size','merge_size']} />
+
+采样率为每秒 $16000$ 个采样点，帧移为 $160$ 个点，因此相邻特征帧相距 $10\,\mathrm{ms}$。每帧有 $128$ 个梅尔频带。给定有效特征掩码中的帧数 $F$，本例使用的处理器依次换算步幅卷积和池化后的长度：
+
+$$
+U=\left\lfloor\frac{F-1}{2}\right\rfloor+1,\qquad
+A=\left\lfloor\frac{U-2}{2}\right\rfloor+1.
+$$
+
+这里取 $U\ge2$。$A$ 是音频占位行数，近似为 $F/4$，不是按音频文件总字节数估算。填充、边界处理与截断会改变有效 $F$。配置中的声学输出宽度与 Thinker 文本宽度均为 $3584$，而 Talker 的内部宽度另有定义。
+
+<ConfigSample model="omni" fields={['thinker_config.audio_config.output_dim','thinker_config.text_config.hidden_size','thinker_config.position_id_per_seconds','thinker_config.seconds_per_chunk','talker_config.hidden_size']} />
+
+## 时间对齐与序列可见性
+
+时间对齐多模态旋转位置编码（TMRoPE）使用时间、高度和宽度三个轴。只看相对本段起点的坐标：音频第 $i$ 行用 $(i,i,i)$；视频在相对时刻 $s$ 秒处的网格用 $(\lfloor 25s\rfloor,h,w)$，后两项是合并后的空间索引。一个时间刻度为 $40\,\mathrm{ms}$。文字的三个坐标相同。实际位置还要加上此前内容带来的起始偏移。
+
+<MechanismPlate locale="zh" id="omni" caption="图 1　视频的三个网格各有四个位置，音频每个刻度有一行。虚线在相对索引 50 处分段，落在边界的网格属于第二段。" />
+
+<h3 id="worked-example">跨过两秒边界的音视频</h3>
+
+设有效特征帧数 $F=239$，则 $U=120$、$A=60$。视频已按每秒两帧采样，六帧按每两帧一组形成三个时间网格，每个相隔一秒，空间合并后均为 $2\times2$。共有 $12$ 个视觉位置，时间索引是 $0,25,50$，每个重复四次。两路起点相同，末段允许不等长。
+
+开启视频带音频的联合处理后，一个分段覆盖 $2\times25=50$ 个时间刻度。图 2 按左闭右开区间统计；**不是每数到 50 个混合 token 就切一段**。
+
+<TraceFigure locale="zh" id="omni" caption="图 2　每段先放视频再放音频。第一段有 58 行，第二段有 14 行，合计 72 行，不含文本和模态边界。" />
+
+<p class="python-note" id="python-example"><strong>教学简化版</strong>　用有效帧数和合并后的空间尺寸复算两段，省略像素与声波编码。两个列表的长度不要求相同。</p>
+
+```python
+frames = 239
+u = (frames - 1)//2 + 1
+audio = range((u - 2)//2 + 1)
+video = [t for t in (0, 25, 50) for _ in range(4)]
+
+def count(times, start):
+    return sum(start <= t < start + 50 for t in times)
+
+chunks = [(count(video, s), count(audio, s))
+          for s in (0, 50)]
+assert chunks == [(8, 50), (4, 10)]
+assert sum(v+a for v, a in chunks) == 72
+```
+
+同一时间坐标并不赋予双向可见性。图 1 第一段中，视频索引 $25$ 的位置在音频索引 $0$ 之前写入序列。按主干因果掩码，前者看不到后者，后者却能读到前者。编码器本身还可能使用块内上下文，因此「主干因果」也不等于「端到端零前瞻」。
+
+### 从波形和六帧图像复核长度
+
+用同一份预处理配置，分别输入三段 $440\,\mathrm{Hz}$ 合成正弦波和六帧亮度不同的 $56\times56$ 图像。前三行依次列出采样点数、填充后的特征形状、掩码中的有效帧数和**按公式推得的**占位行数。末行是视频处理器返回的网格和展平块形状。
+
+<FileRun id="timeline" />
+
+第一行的 $38240/16000=2.39$ 秒对应 $239$ 帧，不能把填充后的 $30000$ 当作有效长度。从 $239$ 增至 $241$ 帧时，卷积长度从 $120$ 变为 $121$，池化后仍为 $60$；到 $243$ 帧才升至 $61$。视频没有再次抽帧，网格 $[3,4,4]$ 的 $48$ 行各含 $2\times14\times14\times3=1176$ 个分量。再按空间合并倍率换算，正是图 2 的 $12$ 个位置。
+
+这里运行的是特征提取器和视频预处理器，没有运行声学编码器、视觉编码器或生成语音。时间间距与占位数的换算对应 **Transformers v4.53.3 的 `processing_qwen2_5_omni.py` 第 161–169、181–188 行**，与上面复算所用的安装版本分开记录。
+
+<FileEvidence model="transformers" files={['src/transformers/models/qwen2_5_omni/processing_qwen2_5_omni.py','src/transformers/models/qwen2_5_omni/modeling_qwen2_5_omni.py']} />
+
+## 从理解到语音输出
+
+<MechanismPlate locale="zh" id="omni-output" caption="图 3　Thinker 直接生成文本。需要语音时，Talker 还读取高层表示和文本嵌入，生成语音码，再沿左侧合成波形。" />
+
+Thinker 先编码多模态输入并预填充，再自回归生成文本。语音开启时，Talker 根据 Thinker 的隐藏表示和已采样文本的嵌入预测离散语音码；`token2wav_config` 下的 DiT 与 BigVGAN 对应从码到声学表示、再到波形的合成路径。**输入端音频特征、输出端语音码和文本词表是三种对象。** 仅需文字时不必执行完整语音输出路径。
+
+图 3 是数据依赖，不表示所有阶段严格串行。首个文本 token 的等待时间不能代替首段可播放音频的等待时间；后者还包括语音码积累、合成器的上下文和输出缓冲。对连续会话，还要分别记录多模态预填充长度、各解码分支的缓存和端到端播放间隔。
+
+**来源：Xu 等，2025，Qwen2.5-Omni，arXiv 2503.20215，§2.2–2.4；Transformers v4.53.3 的 [音视频占位与分段](https://github.com/huggingface/transformers/blob/v4.53.3/src/transformers/models/qwen2_5_omni/processing_qwen2_5_omni.py)、[位置索引与生成路径](https://github.com/huggingface/transformers/blob/v4.53.3/src/transformers/models/qwen2_5_omni/modeling_qwen2_5_omni.py)。** 本文描述这个版本的带音轨视频路径。全模态是能力描述，不要求其他实现采用相同帧率、分段长度或双分支架构。
+
+## 特殊标记与处理器的分工
+
+<ConfigSample model="omni" file="special_tokens_map.json" fields={['audio_token','audio_bos_token','audio_eos_token','image_token','video_token']} />
+
+<ConfigSample model="omni" file="added_tokens.json" fields={['<|AUDIO|>','<|audio_bos|>','<|audio_eos|>','<|IMAGE|>','<|VIDEO|>']} />
+
+第一份文件描述角色，第二份把字符串映射到整数。`<|AUDIO|>` 对应 151646，与 `thinker_config.audio_token_index` 一致；前后的 151647、151648 标记音频边界，不是声学内容。模板 `chat_template.json` 中的一处音频标记还要由处理器按有效长度展开。把 151646 本身当作音频特征，会让长度相同的录音缺少内容差别。
+
+<FileEvidence model="omni" shot="audio" files={['chat_template.json','config.json']} alt="预处理器第 19 行指定空间合并倍率为 2，第 26 行指定块边长 14，第 29、30 行分别给出采样率 16000 和时间块长度 2。" caption="图 4　同一份配置中的三个尺度：图像块按像素计，时间块按帧计，音频采样率按每秒采样点计。第 23 行的最大帧数并非每次输入的实际长度。" />
+
+## 思考题
+
+把每个网格从四个视觉位置改成八个，时间索引也要翻倍吗？帧时间不变，时间索引不变。视觉行数从 $12$ 变成 $24$，图 2 的总行数从 $72$ 增至 $84$。时间分辨率、空间分辨率和主干计算量是三个不同的量。

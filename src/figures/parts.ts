@@ -550,22 +550,6 @@ const figs: Record<string, () => string> = {
   },
 
   // ── Output ────────────────────────────
-  sampling: () => {
-    // Not always the top choice: sample by probability; this time the second-ranked word was drawn. The probabilities are illustrative, not measured output from any model, and the drawn item is only one possible outcome
-    // Colors: the drawn word uses distinguishing color o1; the other candidates are merged into neutral gray
-    let s = '';
-    const ps = [['小说', 0.38], ['杂志', 0.21], ['漫画', 0.12], ['笔记本', 0.08], ['其他', 0.21]] as const;
-    ps.forEach(([w, p], i) => {
-      const y = 24 + i * 21;
-      s += text(64, y + 9.5, w, { size: 11.5, fill: i === 4 ? C.soft : C.ink, anchor: 'end', font: i === 4 ? 'ui' : 'serif' });
-      s += box(72, y, p * 260, 13, i === 1 ? { fill: C.o1, op: 0.85, r: 2 } : { fill: C.ink, op: i === 4 ? 0.12 : 0.3, r: 2 });
-      s += text(78 + p * 260, y + 10, `${Math.round(p * 100)}%`, { size: 11.5, anchor: 'start' });
-    });
-    s += line(72, 20, 72, 128, { stroke: C.soft });
-    s += path('M 210 51 L 158 51', { stroke: C.ink, sw: 1 }) + text(212, 55, '抽到', { size: 11.5, anchor: 'start', fill: C.ink });
-    s += text(120, 144, '示意概率，不是模型实测；抽中的也只是可能的结果之一', { size: 11.5, aux: true });
-    return s;
-  },
   mtp: () => {
     // DeepSeek-V3's MTP is sequential: the main model predicts the next token, and the MTP module continues from the main model's representation to predict one more.
     // The three tokens use distinguishing colors o1, o2, o3: t_{i+1} is both the main model's output and the MTP module's input, so the two places share a color

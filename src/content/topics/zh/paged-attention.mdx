@@ -1,5 +1,7 @@
 ---
 title: PagedAttention：逻辑块映射与显存碎片
+navTitle: PagedAttention
+prerequisites: [zh/kv-cache]
 question: KV cache 不连续存放时，注意力如何定位某个 token？分页之后还剩哪些浪费？
 takeaway: 块表把逻辑块映射到不连续的物理块，按需分配消除整段预留，最后一块仍可能存在内部碎片。
 ---
@@ -63,6 +65,21 @@ PagedAttention 的做法来自操作系统的虚拟内存：程序看到的是�
 <TraceFigure locale="zh" id="paged-attention" caption="图 1　格内为逻辑位置索引。沿块表顺序读取，物理块号不必递增；最后两个槽位空闲。" />
 
 图 1 中 $i=7$ 落在物理块 $1$ 的偏移 $3$，$i=8$ 则跳到物理块 $7$ 的偏移 $0$。共分配 $3\times4=12$ 个槽位，空置比例为 $2/12$。追加两个 token 不必申请新块，第三个才需要。这里忽略共享和写时复制，真实地址还要结合层、头、元素类型与张量步长。
+
+<p class="python-note" id="python-example"><strong>教学简化版</strong>　先检查逻辑长度，再查块表。尾块有地址不等于里面已经写入有效的键值。</p>
+
+```python
+table, length, size = [5, 1, 7], 10, 4
+
+def locate(i):
+    if not 0 <= i < length:
+        raise IndexError(i)
+    block, offset = divmod(i, size)
+    return table[block], offset
+
+assert (locate(7), locate(8)) == ((1, 3), (7, 0))
+assert len(table)*size - length == 2
+```
 
 ## 设计取舍
 
