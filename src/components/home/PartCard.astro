@@ -1,7 +1,6 @@
 ---
-// Component card: illustration on top, then the name and the question the page answers. Shared by the home page, section pages, model pages and “接着看” (read next).
-// Written pages show “读这一页 →” (read this page). Unwritten ones show only the question and open a short-answer page: a one-line summary, who uses it, related components.
-// Now that all 47 components have full write-ups, the small green “有完整讲解” (full write-up) dot after the name is no longer shown (removed at the user's request on 2026-11-27).
+// A component link combines the short technical term and the title of its article.
+// The thumbnail is a decorative preview, not the accessible name of the link.
 import Thumb from './Thumb.astro';
 import { partById } from '../../data/parts';
 import { titleForPart } from '../../lib/titles';
@@ -18,7 +17,7 @@ const title = ready ? await titleForPart(id) : undefined;
 const sub = label ? (label.startsWith(p.name) ? '是否使用，config 没写明' : `最接近的组件：${p.name}`) : full && p.full && p.full !== p.name ? p.full : '';
 ---
 <a class:list={['card', { soon: !ready, 'index-card': layout === 'index' }]} href={base + pathOf(id)} title={title} id={`part-${id}`}>
-  <span class="thumb"><Thumb id={id} variant={variant} scale={small ? 1.2 : 1} /></span>
+  <span class="thumb" aria-hidden="true"><Thumb id={id} variant={variant} scale={small ? 1.2 : 1} /></span>
   <span class="body">
     <span class="name"><span set:html={rich(label ?? p.name)} /></span>
     {sub && <span class="full" title={sub}>{sub}</span>}

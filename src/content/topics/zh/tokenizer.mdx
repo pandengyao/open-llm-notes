@@ -7,13 +7,11 @@ import TraceFigure from '../../../components/common/TraceFigure.astro';
 import TkFigure from '../../../components/common/TkFigure.astro';
 import TokenizerWorkbench from '../../../components/widgets/tokenizer/TokenizerWorkbench.svelte';
 
-模型读到的不是文字，是整数。把这句话交给 Qwen3，它收到的是 11 个整数：109366、99405、104167……
+把“我喜欢吃苹果。Tokenization is unbelievably useful.”交给 Qwen3，分词器返回 11 个整数，前三个是 109366、99405、104167。
 
 这些整数叫 token ID。把文本切成片段、再映射成 ID，就是分词（tokenization），做这件事的程序叫分词器（tokenizer）。
 
-切法值得看一眼：“我喜欢”三个字合成一个 token，“吃”却单独一个；Tokenization 和 unbelievably 被拦腰截断，切口不在任何构词边界上（`Token|ization`、`unbelie|vably`）。
-
-为什么偏偏是这 11 个整数？这要从更基本的问题说起：把文字变成数字，该按多大的单位切？
+图 1 里，“我喜欢”三个字合成一个 token，“吃”却独占一个 token。`Token|ization` 恰好在词根后切开，`unbelie|vably` 却没有沿着前后缀切。分词器依据什么决定这些边界？
 
 ## 切分粒度：字节、字符与词
 
@@ -55,7 +53,7 @@ import TokenizerWorkbench from '../../../components/widgets/tokenizer/TokenizerW
 
 “通常”要打折扣。重叠的情况会少掉一些：aaa 里两对 aa 是重叠的，不能同时合并。这一步合并得最多，也不代表最后符号数最少。这是贪心策略，每一步只看眼前。BPE 本来是数据压缩算法（Gage，1994），压缩允许贪心；后来才被用来切词（Sennrich 等，2016）。
 
-训练留下的是**一张有先后顺序的规则表**。新合出来的符号按学到的先后分配 ID：256 个字节占 0–255，第 n 条合并规则产生的 token 是 255 + n。
+训练留下**有先后顺序的合并规则表**。它和词表回答两个不同的问题：哪一对优先合并？合并后的符号对应哪个 token ID？在 Qwen3-0.6B 的文件里，两种顺序恰好一致：基础字节占用 ID 0–255，从 $1$ 开始数，第 $n$ 条规则的合并结果对应 ID $255+n$。这不是 BPE 对词表的要求。
 
 ## 分词器的文件组成
 
@@ -93,15 +91,25 @@ lowest 没在语料里出现过，但 low 和 est 都学过，于是切成 low +
 
 unbelievably 停在 unbelie + vably：规则表只记录训练时哪一对先合并，不懂构词法，不知道 un- 是前缀、-ably 是后缀，所以不会按 un / believ / ably 拆。
 
-每一步用到的规则，排名都不会比上一步更靠前（同一条规则可以连用）。切新文本就是把训练时的合并过程按原顺序再走一遍。
+对图 5 的规则表，新符号只能出现在后续学到的规则中。所以每次合并后，新出现的候选规则不会比刚用过的规则更靠前；同一条规则可以在不同位置重复使用。
 
-还差一步。整句直接交给这个过程，句号可能和前面的字母粘在一起，空格也可能和前后词拼出各种组合。真实的分词器在合并之前先把句子切成几块。
+<h3 id="worked-example">重叠符号对的优先级</h3>
+
+设 `abc` 是一个预切分词。固定教学词表：`a`、`b`、`c` 的 token ID 分别为 $1,2,3$，另有 `ab`（$8$）和 `bc`（$6$），没有 `abc`。甲、乙两张规则表只交换两条合并规则的优先级。
+
+<TraceFigure locale="zh" id="tokenizer" caption="图 6　两个候选都需要中间的 b。只交换规则的优先级，最终的两个 token ID 都会改变。" />
+
+甲先合并 `ab`，此时只剩 `ab` 和 `c`，不能再合并 `bc`，输出 $[8,3]$。乙先合并 `bc`，输出 $[1,6]$。如果总选 token ID 较小的合并结果，两次就都会选 `bc`，与图 6 的第一行矛盾。实际实现分别读取 `merges` 中的顺序和 `vocab` 中的 ID。这个例子只用两条规则，Qwen3-0.6B 则有 151,387 条。
 
 ## 预切分
 
-<TkFigure id="fig6" label="图 6　预切分，再在预切分词内部合并" />
+如果 `a` 与 `bc` 已经分属两个片段，即使 `ab` 的优先级最高，它也不是候选。Qwen3 在 BPE 编码前先做预切分（pre-tokenization），规定哪些位置之间可以合并。
 
-预切分（pre-tokenization）用一个正则表达式，存在 `tokenizer.json` 的 `pre_tokenizer` 里。在这之前，Qwen3 还会做一次 Unicode NFC 规范化：同一个字符在 Unicode 里有时有两种写法，比如 é 可以是一个字符，也可以是 e 加一个组合重音符，规范化把它们统一，所以还原出来的是规范化之后的文本，不保证和输入逐字节相同。正则划出的**预切分块**只是合并的范围，不是最终的 token。跟这句话有关的规则是：一串字母（汉字也算字母）前面可以带一个既不是字母、也不是数字或换行的字符，比如空格；数字一次只匹配一位；连在一起的标点另算一块。正则还单独处理英语的 `'s`、`'ll` 这类缩写和空白。BPE 只在每个预切分块内部合并。
+<TkFigure id="fig6" label="图 7　预切分划定边界，BPE 只在每个预切分词内部合并" />
+
+对普通文本，Qwen3 先做 Unicode NFC 规范化。例如 `é` 可以写成单个码点，也可以由 `e` 加组合重音符表示，规范化把两种写法统一。解码得到的是规范化后的文本，不保证与输入逐字节相同。
+
+随后，`tokenizer.json` 的 `pre_tokenizer` 用正则表达式划出**预切分词**（pre-token）。图 7 中，一串字母（包括汉字）前可以带一个既不是字母、也不是数字或换行的字符，例如空格；数字每次只匹配一位。正则还单独处理标点、英语缩写和空白。一个预切分词可以产生多个 token。
 
 这一步排除了不少组合。dog. 先分成 dog 和句号两个预切分词，词表里就不会出现“dog.”“dog!”“dog?”，dog 不必和每种标点各学一遍。
 
@@ -113,17 +121,17 @@ unbelievably 停在 unbelie + vably：规则表只记录训练时哪一对先合
 
 ## 词表规模与序列长度
 
-<TkFigure id="fig7" label="图 7　可用规则条数与 token 数" />
+<TkFigure id="fig7" label="图 8　可用规则条数与 token 数" />
 
 横轴是可用的规则条数，纵轴是这句话切出的 token 数。一条规则不用，57 个字节就是 57 个 token；全部放开，降到 11。曲线用这句话自己的 57 个字节算的：46 次合并、用到 46 条规则，不是示意。
 
-每多一条规则，词表多一项，嵌入矩阵多一行，输出端给每个 token 打分也多一份计算。Qwen3-0.6B 的嵌入矩阵有 151,936 行、1024 列，约 1.56 亿个参数，占全部参数的 26%（输出层和嵌入层共用这个矩阵）。模型越小，词表占的比例越大。词表大小不是越大越好，是在序列长度和参数量之间做取舍。
+图 8 只改变编码时可用的规则，并没有缩小现有模型。在设计新模型时，若不考虑对齐填充，词表每增加一项，宽度为 $d$ 的嵌入矩阵就多 $d$ 个参数，完整词表投影也要多算一个分数。Qwen3-0.6B 的嵌入矩阵有 151,936 行、1,024 列，约 1.56 亿个参数，占全部参数的 26%（输出层与嵌入层共享权重）。缩短输入序列的收益，要和词表投影及参数存储的成本一起衡量。
 
 ## token ID 与嵌入矩阵
 
 分词的结果是一串 token ID。ID 本身没有含义，它就是嵌入矩阵的行号：模型拿 104167 去取嵌入矩阵的第 104167 行，得到“苹果”的向量。
 
-<TkFigure id="fig8" label="图 8　token ID 就是嵌入矩阵的行号" />
+<TkFigure id="fig8" label="图 9　token ID 就是嵌入矩阵的行索引" />
 
 0–255 是基础字节；256–151,642 是合并产生的 token，ID 越小，对应的合并规则学得越早。这些行里的数值是训练语言模型时学出来的，和分词器的训练没有关系。分词器只决定怎么切、给每个 token 分配什么 ID；向量是什么样，是模型自己的事。
 
@@ -133,7 +141,7 @@ unbelievably 停在 unbelie + vably：规则表只记录训练时哪一对先合
 
 ## 特殊 token
 
-基础词表到 151,642 为止。之后是一批特殊 token（special token），也就是直接写进词表的 added token（`tokenizer.json` 的 `added_tokens`、`tokenizer_config.json` 的 `added_tokens_decoder`）：`<|endoftext|>`、`<|im_start|>`、`<|im_end|>`、`<|fim_prefix|>`、`<tool_call>` 等，共 26 个，ID 从 151,643 到 151,668。
+基础词表到 ID 151,642 为止。之后是 26 个额外添加的 token（added token），由 `tokenizer.json` 的 `added_tokens`、`tokenizer_config.json` 的 `added_tokens_decoder` 记录，ID 从 151,643 到 151,668。**额外添加的 token 不一定是特殊 token**（special token）。
 
 26 个里只有 14 个标了 `special`（`<|endoftext|>`、`<|im_start|>`、`<|im_end|>`、`<|vision_start|>`、`<|image_pad|>` 等）；其余 12 个（`<tool_call>`、`<|fim_prefix|>`、`<think>` 等）不算特殊 token，`skip_special_tokens` 不会跳过它们。26 个的共同点是 ID 直接指定、不是 BPE 合并产生的，有两个性质：
 
@@ -144,7 +152,7 @@ unbelievably 停在 unbelie + vably：规则表只记录训练时哪一对先合
 
 token 不是字，也不是字母。这个差别在空格、数字、生僻字上最明显：
 
-<TkFigure id="fig9" label="图 9　token 不是字：四组实际切分" />
+<TkFigure id="fig9" label="图 10　空格、数字、生僻字与英文单词的实际切分" />
 
 同一个 is，前面带不带空格是两个不同的 token ID；strawberry 切成 str + aw + berry，模型看到的是三个片段，不是 10 个字母——要数字母得先把它们拆回字符。生僻字“龘”拆成两个 token（`E9 BE` 和 `98`），三个字节跨在两个 token 里，因为规则表里还没学会它；单独把 `E9 BE` 解码不是合法的 UTF-8，拼上 `98` 才是。
 
@@ -174,20 +182,12 @@ token 不是字，也不是字母。这个差别在空格、数字、生僻字�
 
 所以“多少 token”不是绝对量：同一段文字换一个模型就换一个数。看到论文里的 token 数、价格表里的单价，先确认是哪个分词器算的。
 
-<h3 id="worked-example">重叠符号对的优先级</h3>
-
-设一个预切分词是 `abc`，单字节符号 `a`、`b`、`c` 的 token ID 分别为 $1,2,3$，词表另含 `ab`（$8$）和 `bc`（$6$），没有 `abc`。两种规则表只交换合并优先级。
-
-<TraceFigure locale="zh" id="tokenizer" caption="图 10　同一预切分词的两种规则表。先合并的符号对会占用中间的 b。" />
-
-甲先合并 `ab`，剩下 `ab` 与 `c`，原来的 `b` 已不能再和 `c` 配对。乙先合并 `bc`，得到另一组 ID。图 10 中甲先选了 ID **更大**的符号：这里优先级由规则表决定，不能靠比较 ID 推断。真实分词器包含更多规则，还要先确定预切分边界；这个例子只隔离重叠冲突。
-
 ## 交互：输入任意文本
 
 下面输入任意一段文字，看 Qwen3 把它切成哪些 token、每个 token 的 ID 是多少、由哪几个字节拼成。中文、英文、数字、emoji、代码，结果差别很大。
 
 <TokenizerWorkbench client:visible={{ rootMargin: "400px" }} />
 
-图 1–9 和表 1 的数据由 Qwen3-0.6B 的 `tokenizer.json`（revision `c1899de`）算出，切分结果和 ID 用脚本逐条核对过；图 4 的小语料和图 5 里 lowest 是手算的；图 8 的向量取自同一模型权重。文件清单和 `tokenizer_config.json` 的取值见 [Qwen/Qwen3-0.6B](https://huggingface.co/Qwen/Qwen3-0.6B/tree/main)。
+**数据与实现依据：**图 1–3、图 5 的长单词、图 7–10 和表 1 使用 [**Qwen3-0.6B 的文件与权重**](https://huggingface.co/Qwen/Qwen3-0.6B/tree/c1899de)。图 4、图 5 的 `lowest` 和图 6 使用教学数据。规则顺序与 token ID 的读取方式见 [**Hugging Face Tokenizers 的 BPE 实现**](https://github.com/huggingface/tokenizers/blob/c5665e3c13f381d2cf619152d984951c3b2fa86e/tokenizers/tk-encode/src/models/bpe/serialization.rs#L138-L185)。
 
 参考：Gage（1994，<cite>A New Algorithm for Data Compression</cite>）；Sennrich、Haddow、Birch（2016，[arXiv:1508.07909](https://arxiv.org/abs/1508.07909)）；Radford 等（2019，GPT-2 的字节级 BPE）。

@@ -12,11 +12,14 @@ class Page(HTMLParser):
     def __init__(self):
         super().__init__()
         self.ids = set()
+        self.duplicates = set()
         self.links = []
 
     def handle_starttag(self, tag, attrs):
         attrs = dict(attrs)
         if "id" in attrs:
+            if attrs["id"] in self.ids:
+                self.duplicates.add(attrs["id"])
             self.ids.add(attrs["id"])
         for key in ("href", "src", "component-url", "renderer-url"):
             if attrs.get(key):
@@ -36,6 +39,8 @@ for file in ROOT.rglob("index.html"):
 
 errors = set()
 for path, page in pages.items():
+    for fragment in page.duplicates:
+        errors.add(f"{path} → #{fragment} (duplicate id)")
     for link in page.links:
         target = urlsplit(urljoin(SITE + path, link))
         if target.scheme not in ("https", "http") or target.netloc != urlsplit(SITE).netloc:

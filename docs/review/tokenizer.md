@@ -225,3 +225,13 @@ Question from the user (2026-12-11): does running the tokenizer require the real
 **Where.** [**字节级 BPE：合并优先级与 token ID**](https://pandengyao.github.io/open-llm-notes/tokenizer/#worked-example), **重叠符号对的优先级**. See the [edition ledger](reader-edition.md) for title history and shared browser checks.
 
 **Status: Resolved.** The revised essence remains pending human review.
+
+## 2026-12-15 · Live review: rank versus ID
+
+**Question.** Does the two-rule example contradict the rank order of IDs in Qwen3-0.6B?
+
+**Answer.** No. On 2026-12-15, all 151,387 merge products in [**Qwen3-0.6B, c1899de**](https://huggingface.co/Qwen/Qwen3-0.6B/tree/c1899de) had ID 256 plus the zero-based rank. [**Hugging Face Tokenizers, BPE::from_config**](https://github.com/huggingface/tokenizers/blob/c5665e3c13f381d2cf619152d984951c3b2fa86e/tokenizers/tk-encode/src/models/bpe/serialization.rs#L138-L185) takes the rank from the merge list and looks up the product ID independently. Swapping ranks with a fixed teaching vocabulary changes the result, which the browser encoder test reproduces. The file also distinguishes 26 added tokens from the 14 marked special.
+
+**Where.** The example is now figure 6 in **编码：按合并规则重放**, before the pre-tokenization boundary counterexample. Figure labels and data provenance follow the new order. The original heading anchors, the worked-example fragment and the component data keys are unchanged. `scripts/tests/tokenizer-tutorial.test.mjs` checks the pinned mapping and both artificial rule orders.
+
+**Status: Resolved.** No change to human sign-off.

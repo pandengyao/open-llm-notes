@@ -357,8 +357,9 @@ details[open]:not([data-want='closed']):not(.group):not(.seg) > summary::before,
 .katex-display { max-width: min(100%, var(--measure)); overflow: auto hidden; padding: var(--space-2) 0; margin: var(--space-6) 0; }
 .katex-display > .katex { width: max-content; min-width: 100%; }
 .prose .katex { overflow-wrap: normal; }
-/* A long inline identity must never force the page wider than the reader. */
-.prose :is(p, li, td) > .katex:not(.katex-display *) { display: inline-block; max-width: 100%; overflow-x: auto; vertical-align: middle; padding-block: .14em; }
+/* Keep closing punctuation on the same line, even if the equation needs its own scrollbar. */
+.prose .math-tail { display: inline-flex; max-width: 100%; align-items: center; vertical-align: middle; white-space: nowrap; }
+.prose :is(p, li, td, .math-tail) > .katex:not(.katex-display *) { display: inline-block; min-width: 0; max-width: 100%; overflow-x: auto; vertical-align: middle; padding-block: .14em; }
 .prose pre { max-width: 100%; overflow-x: auto; overflow-wrap: normal; }
 .prose .katex-display { padding: .8rem .1rem; }
 .prose .katex-display:focus-visible { outline-offset: -2px; }

@@ -6,6 +6,9 @@ import { traces } from '../../src/figures/traces.ts';
 // rather than checking snapshots that would also accept an incorrect calculation.
 const sum = (xs) => xs.reduce((a, b) => a + b, 0);
 const dot = (a, b) => sum(a.map((x, i) => x * b[i]));
+const normalize = (xs) => xs.map(x => x / sum(xs));
+const rms = (xs) => Math.sqrt(dot(xs, xs) / xs.length);
+const add = (a, b) => a.map((x, i) => x + b[i]);
 const close = (actual, expected, tol = 0.000501) =>
   assert.ok(Math.abs(actual - expected) < tol, `${actual} should be within ${tol} of ${expected}`);
 const row = (actual, expected, tol) => {
@@ -28,6 +31,21 @@ test('plots have rectangular rows, valid highlights and no bars outside their sc
   }
 });
 
+test('input representations: repeated indices accumulate, hash collisions can split, patch counts scale by area', () => {
+  const grad = Array.from({ length: 4 }, () => [0, 0]);
+  for (const [id, ...g] of traces.embedding.values) grad[id] = add(grad[id], g);
+  assert.deepEqual(grad, [[3, 1], [0, 0], [-1, 3], [0, 0]]);
+  for (const [pair, f, g] of traces['ngram-embedding'].values) {
+    const [a, b] = pair.slice(1, -1).split(',').map(Number);
+    row([f, g], [(2 * a + b) % 5, (5 * a + b) % 7]);
+  }
+  for (const [shape, grid, scores] of traces.vit.values) {
+    const [h, w] = shape.split(' × ').map(Number);
+    assert.equal(grid, `${h / 2} × ${w / 2}`);
+    assert.equal(scores, (h * w / 4) ** 2);
+  }
+});
+
 test('rotating both vectors preserves their dot product, rotating only q does not', () => {
   const rotate = ([x, y]) => [-y, x];
   const q = rotate([2, 1]), k = [3, 1];
@@ -35,6 +53,90 @@ test('rotating both vectors preserves their dot product, rotating only q does no
   assert.equal(scores[0], scores[1]);
   assert.notEqual(scores[0], scores[2]);
   row(traces['position-encoding'].values.map((xs) => xs.at(-1)), scores);
+});
+
+test('zero-valued sink versus channel gate, and independent per-head normalization', () => {
+  const [base, sink, gated] = traces['attention-sink'].values;
+  const columns = [[1, 5], [5, 1]];
+  row(base, columns.map(v => dot(v, normalize([1, 3]))));
+  row(sink, columns.map(v => dot([...v, 0], normalize([1, 3, 4]))));
+  row(gated, [base[0] / 2, base[1] / 4]);
+  const heads = [[[4, 0], [0, 4]], [[4, -1], [-1, 4]]];
+  const z = traces.mha.values.flatMap(([ratio, , answer], i) => {
+    const w = normalize(ratio.split(':').map(Number));
+    const result = heads[i].map(v => dot(v, w));
+    row(answer.split(',').map(Number), result);
+    return result;
+  });
+  close(dot(z, [1, 2, 0, -1]), 2);
+});
+
+test('window reach, compressed block selection and the residual write to a non-orthogonal memory', () => {
+  traces.swa.values.forEach((positions, layer) => {
+    assert.deepEqual(positions, Array.from({ length: 7 }, (_, j) => j < 6 - 2 * layer ? null : j + 1));
+  });
+  const [pairs, means, winners] = traces['sparse-compressed'].values;
+  const blocks = pairs.map(pair => pair.split(',').map(Number));
+  row(means, blocks.map(b => sum(b) / 2));
+  const best = xs => xs.indexOf(Math.max(...xs));
+  const j = 2 * best(means);
+  assert.deepEqual(winners, [String(best(blocks.flat()) + 1), `${j + 1}, ${j + 2}`, null]);
+  const k = [0.6, 0.8], before = [2, 1], decayed = before.map(x => x * 0.5);
+  const after = add(decayed, k.map(x => 0.5 * (3 - dot(decayed, k)) * x));
+  [before, decayed, after].forEach((s, i) => row(traces['linear-attention'].values[i], [s[0], dot(s, k)]));
+});
+
+test('gating, expert load and routing bias do not conflate selection with output weights', () => {
+  [Math.log(2), -Math.log(2)].forEach((x, i) => {
+    const gate = x / (1 + Math.exp(-x));
+    const formatted = [gate, gate * [3, -2][i]].map(v => v.toFixed(4).replace('-', '−'));
+    assert.deepEqual(traces.swiglu.values[i].slice(1), formatted);
+  });
+  const tokens = traces.moe.values.slice(0, 3);
+  for (const t of tokens) {
+    assert.equal(t.filter(Boolean).length, 2);
+    close(sum(t), 1);
+  }
+  row(traces.moe.values.at(-1), tokens[0].map((_, i) => tokens.filter(t => t[i] != null).length));
+  const [score, bias, adjusted, mixed] = traces['moe-routing'].values;
+  row(adjusted, add(score, bias));
+  const chosen = adjusted.map(s => s > Math.min(...adjusted));
+  assert.deepEqual(chosen, mixed.map(Boolean));
+  const fractions = mixed.filter(Boolean).map(s => s.split('/').map(Number));
+  row(fractions.map(([a, b]) => a / b), normalize(score.filter((_, i) => chosen[i])));
+});
+
+test('residual gradients, gain after normalization, and row versus column constraints', () => {
+  const [g, branch, total] = traces.residual.values;
+  row(branch, [-g[0], 0.5 * g[1]]);
+  row(total, add(g, branch));
+  const [x, centered, scaled, gained] = traces.rmsnorm.values;
+  row(centered, x.map(a => a - sum(x) / x.length));
+  row(scaled, x.map(a => a / rms(x)));
+  row(gained, x.map((a, i) => a * [1, 2, 0.5][i] / rms(x)));
+  const [q, tripled, norm, learned] = traces['qk-norm'].values;
+  row(tripled, q.map(a => a * 3));
+  const scores = q.map(a => a / (rms(q) * rms([1, 0])));
+  row(norm, scores);
+  row(learned, [scores[0], 4 * scores[1]]);
+  const [input, a, b] = traces['hyper-connections'].values;
+  row(a, [[0.9, 0.1], [0.8, 0.2]].map(r => dot(r, input)));
+  row(b, [[0.75, 0.25], [0.25, 0.75]].map(r => dot(r, input)));
+  assert.ok(rms(a) > rms(input) && rms(input) > rms(b));
+});
+
+test('tied projection, order-sensitive nucleus sampling and shifted multi-token labels', () => {
+  const E = [[1, 1], [0, 2], [-1, 1]];
+  for (const [i, first] of [[1, 1], [0, 1]].entries()) {
+    E[0] = first;
+    row(traces['lm-head'].values[i], E.map(v => dot(v, [2, 1])));
+  }
+  const sharpen = p => normalize(p.map(x => x ** 2));
+  const cut = p => normalize(p.map((x, i) => sum(p.slice(0, i)) < 0.75 ? x : 0));
+  const p = normalize([4, 2, 1]);
+  [p, sharpen(p), cut(sharpen(p)), sharpen(cut(p))].forEach((xs, i) => row(traces.sampling.values[i], xs));
+  const [seq, ...labels] = traces.mtp.values;
+  labels.forEach((xs, i) => assert.deepEqual(xs, seq.map((_, j) => seq[j + i + 1] ?? null)));
 });
 
 test('mask before normalization; shifting and scaling logits are distinct operations', () => {
@@ -97,6 +199,33 @@ test('cache growth, page boundaries and decode budget use consistent units', () 
     remaining -= prefill;
   }
   assert.equal(remaining, 0);
+});
+
+test('slot reuse shortens the batch; shared suffixes do not lengthen a cache hit', () => {
+  const slots = traces['continuous-batching'].values;
+  for (const [start, steps] of [[0, 6], [2, 4]]) {
+    const batch = slots.slice(start, start + 2);
+    assert.equal(batch[0].indexOf('C'), steps === 6 ? 4 : 1);
+    assert.deepEqual(batch.flat().filter(Boolean).sort(), [...'ABBBBCC']);
+    assert.equal(Math.max(...batch.map(s => s.findLastIndex(Boolean))) + 1, steps);
+  }
+  const [a, b, hit] = traces['radix-attention'].values;
+  const prefix = a.findIndex((x, i) => x !== b[i]);
+  assert.deepEqual(hit, a.map((x, i) => i < prefix ? x : null));
+  assert.deepEqual(a.slice(prefix + 1), b.slice(prefix + 1));
+});
+
+test('communication break-even points and coalescing by token and remote device', () => {
+  [32, 128, 256].forEach((n, i) => row(traces.hicache.values[i], [2 + 0.01 * n, 0.03 * n]));
+  const times = traces['pd-disaggregation'].values.map(sum);
+  row(times, [18, 6 + 2 + 160 / 20, 6 + 2 + 160 / 10]);
+  assert.ok(times[1] < times[0] && times[0] < times[2]);
+  const remote = traces['expert-parallel'].values.flatMap(([src, route, dest], i) => {
+    assert.equal(src, dest);
+    const device = route.split(' · ')[0];
+    return device === src ? [] : [`${Math.floor(i / 2)}:${device}`];
+  });
+  row([remote.length * 8, new Set(remote).size * 8], [24, 16]);
 });
 
 test('speculative acceptance and the normalized rejection branch reproduce p', () => {

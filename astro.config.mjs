@@ -4,6 +4,7 @@ import mdx from '@astrojs/mdx';
 import svelte from '@astrojs/svelte';
 import remarkMath from 'remark-math';
 import rehypeKatex from 'rehype-katex';
+import rehypeMathTail from './src/lib/rehype-math-tail.mjs';
 import { unified } from '@astrojs/markdown-remark';
 import rehypeSqrt from './src/lib/rehype-sqrt.mjs';
 import rehypeArxiv from './src/lib/rehype-arxiv.mjs';
@@ -19,7 +20,7 @@ export default defineConfig({
   markdown: {
     processor: unified({
       remarkPlugins: [remarkMath],
-      rehypePlugins: [rehypeKatex, rehypeSqrt, rehypeArxiv, rehypePartAnchors],
+      rehypePlugins: [rehypeKatex, rehypeMathTail, rehypeSqrt, rehypeArxiv, rehypePartAnchors],
     }),
     shikiConfig: { theme: 'github-dark-default' },
   },

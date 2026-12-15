@@ -70,3 +70,5 @@ Judgments learned while reviewing and revising pages that apply beyond a single 
 - **Keep redirect CSS local to its document:** styles imported through a shared route can silently reduce the reading width of unrelated pages even when nothing overflows the viewport.
 - **Test the counterfactual as well as the arithmetic:** include two distinct groups, a crossing of a block boundary or an update on either side of the relevant threshold.
 - **Separate label orbits in direction diagrams:** equal vector directions are a valid state and must not cause two labels to cover each other.
+- **Check ID uniqueness as well as fragment existence:** rendering the same inline SVG twice can silently redirect its pattern or clipping references.
+- **Treat a scrollable inline formula and its closing punctuation as one wrapping unit:** Chinese line-breaking rules alone do not keep punctuation attached to an inline box.

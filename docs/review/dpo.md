@@ -13,3 +13,5 @@ Page: `src/content/topics/zh/dpo.mdx`
 **Status: Resolved.** The revised essence remains pending human review.
 
 **Source checked on 2026-12-15:** [**Rafailov et al. (2023), Direct Preference Optimization, §§3–4**](https://arxiv.org/pdf/2305.18290).
+
+**Live review, 2026-12-15.** Could the full stop after the policy symbol start a line in **从奖励到对数概率比**? Yes, at 1440 px. The [**shared equation fix**](reader-edition.md#live-review-and-corrective-pass) keeps the symbol and closing punctuation on the same line without editing the objective. **Status: Resolved.**

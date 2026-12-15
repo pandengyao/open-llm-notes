@@ -21,6 +21,24 @@ The Chinese library had 38 MDX articles plus four post-training routes with shor
 
 The review records separate article-specific resolutions from human sign-off. Existing historical measurements and model-specific benchmarks were not all rerun. The site build and the browser checks do not constitute a reproduction of those experiments.
 
+## Live review and corrective pass
+
+**Published baseline for this pass.** [**First Pages deployment, f470601**](https://github.com/pandengyao/open-llm-notes/actions/runs/49510919952) succeeded on 2026-12-15. All 93 served documents matched the local title, description, canonical and redirect checks. All 4,528 internal link and redirect instances resolved, including fragments, and 98 directly referenced assets matched local bytes. Chrome checked 80 non-redirect routes at 375 px in both themes, 1280 px light and 1440 px dark. The automated checks for page overflow, visible SVG text collisions and console errors passed, but inspecting screenshots and scanning all DOM IDs found issues not covered by those checks.
+
+**Question.** Why change a page that passed the link and overflow checks?
+
+**Answer.** The engineering overview rendered five catalog illustrations twice. Their SVG pattern IDs collided, and the phone layout reduced annotated diagrams to 72 px. It also presented speculative verification as a required decode stage. The overview now follows a request with a partial prefix hit through scheduling, prefix reuse, prefill, sampling and decoding. Its links have the actual article titles. Narrow catalogs use a text index rather than miniaturized diagrams; the article figures are unchanged.
+
+**Where.** `SectionPage.astro`, `src/i18n/pipeline.ts`, `Catalog.astro` and `PartCard.astro`. `scripts/check-pages.py` reproduced all five collisions in the first build and now rejects repeated IDs anywhere in a document. **Status: Resolved.**
+
+**Question.** Can a closing mark end up alone at the left edge after a formula?
+
+**Answer.** Yes. An equation is a scrollable inline box, and the browser allowed a break before the following full stop in DPO at 1440 px and RMSNorm at 320 px. The build now groups the equation with adjacent Chinese closing punctuation without modifying its accessible MathML. Only the equation can scroll.
+
+**Where.** `src/lib/rehype-math-tail.mjs`, `src/styles/global.css` and `scripts/tests/math-tail.test.mjs`. **Status: Resolved.**
+
+**Technical review.** The [**tokenizer record**](tokenizer.md) distinguishes the order in the real vocabulary from the general merge rule. Regression tests now exercise all 43 numerical traces, including overlapping BPE merges, attention masks, non-orthogonal memory writes, asymmetric routing and both sides of the transfer break-even points. These are checks on teaching examples, not measurements of deployed models.
+
 ## Title and figure ledger
 
 Titles below quote the old and new Chinese surfaces. The article link goes to the worked example, the record link to the reasoning and any pre-existing open questions. The four former short-answer pages are marked explicitly.

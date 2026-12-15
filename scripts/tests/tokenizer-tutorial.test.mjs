@@ -4,13 +4,30 @@ import { test } from 'node:test';
 import { gunzipSync } from 'node:zlib';
 import { createQwen, createWordPiece } from '../../src/components/widgets/tokenizer/encode.ts';
 import { buildTrace, hexBytes, label } from '../../src/components/widgets/tokenizer/trace.ts';
+import { traces } from '../../src/figures/traces.ts';
 
 const read = path => readFileSync(new URL(path, import.meta.url));
 const parseAsset = name => JSON.parse(gunzipSync(read('../../public/tokenizer-data/' + name + '.json.gz')));
-const qwen = createQwen(parseAsset('qwen3-c1899de'));
+const qwenData = parseAsset('qwen3-c1899de');
+const qwen = createQwen(qwenData);
 const bert = createWordPiece(parseAsset('mbert-3f076fd'));
 const cases = JSON.parse(read('../tokenizer/tutorial-cases.json'));
 const fixture = JSON.parse(read('../../src/components/widgets/tokenizer/tutorial-fixtures.json'));
+
+test('merge rank and product ID agree in the pinned vocabulary but need not agree for abc', () => {
+  assert.equal(qwenData.merges.length, 151387);
+  assert.ok(qwenData.merges.every(([, , id], i) => id === 256 + i));
+  const byteIds = qwenData.byteIds.slice();
+  byteIds.splice(97, 3, 1, 2, 3);
+  const ab = [1, 2, 8], bc = [2, 3, 6];
+  for (const [i, merges] of [[ab, bc], [bc, ab]].entries()) {
+    const encode = createQwen({ ...qwenData, byteIds, merges });
+    const [input, pieces, ids] = traces.tokenizer.values[i];
+    const result = encode(input);
+    assert.equal(result.tokens.map(t => Buffer.from(t.hex, 'hex').toString()).join(' · '), pieces);
+    assert.equal(result.sample.expected.join(', '), ids);
+  }
+});
 
 test('Browser encoders reproduce both pinned tokenizers on presets, normalization and Unicode edge cases', () => {
   for (const expected of cases) {
