@@ -3,6 +3,14 @@
   // Top: a log axis from 1 to 1M, split at m'. The left part is "tokens merged into each entry" and the right part is "entries each layer attends to"; together the two segments always span 1M.
   // Bottom: a zoom on the last 512 tokens. Tokens in the same block are merged into one entry; the rightmost 128 are seen as-is through the window (every V4 layer has one, sliding_window = 128).
   // Same measurement basis as scripts/hca/hca_cost.py: V4-Pro, one layer, one generation step, 128 heads × (512 + 512) multiply-adds per entry; cache in BF16.
+  // Words come from the locale resources; the page passes the locale.
+  import type { Locale } from '../../i18n';
+  import { hcaRatioText } from '../../i18n/widgets/HcaRatio';
+  interface Props {
+    locale?: Locale; // page language, which picks the text in src/i18n/widgets/HcaRatio.ts
+  }
+  let { locale = 'zh' }: Props = $props();
+  const s = hcaRatioText(locale);
   import { fmtBytes } from '../../data/kv';
   const T = 1048576, W = 128, MAIN = 128 * (512 + 512);
   const ms = [1, 4, 16, 128, 1024, 8192];
@@ -14,7 +22,7 @@
   const full = T * MAIN;
   let cache = $derived(entries * 512 * 2);
   const fb = (b: number) => { const f = fmtBytes(b); return `${f.v} ${f.unit}`; };
-  const fmtN = (n: number) => n >= 1e8 ? `${(n / 1e8).toFixed(n >= 1e10 ? 0 : 1)} 亿` : `${(n / 1e4).toFixed(0)} 万`;
+  const fmtN = s.count;
   const n0 = (n: number) => n.toLocaleString('en-US');
   const mLabel = (v: number) => (v >= 1024 ? `${v / 1024}K` : `${v}`);
 
@@ -37,7 +45,7 @@
 
 {#snippet barPanel(g: Geo)}
   {@const by = g.narrow ? 20 : 4}
-  <svg viewBox="0 0 {g.W} {by + 42}" class="map {g.cls}" role="img" aria-label="前文 1M 个 token，每 {m} 个压成 1 条，每层要看 {entries} 条">
+  <svg viewBox="0 0 {g.W} {by + 42}" class="map {g.cls}" role="img" aria-label={s.barLabel(m, entries)}>
     <rect x={g.X0} y={by} width={ax(g, m) - g.X0} height="22" class="seg left" style="width: {ax(g, m) - g.X0}px" />
     <rect x={ax(g, m)} y={by} width={g.X1 - ax(g, m)} height="22" class="seg right" class:bad={mi <= 1} style="x: {ax(g, m)}px; width: {g.X1 - ax(g, m)}px" />
     <rect x={ax(g, m) - 0.75} y={by - 4} width="1.5" height="30" class="div" style="x: {ax(g, m) - 0.75}px" />
@@ -47,12 +55,12 @@
     {/each}
     {#if g.narrow}
       <rect x={g.X0} y="3" width="9" height="9" rx="1.5" class="seg left" />
-      <text x={g.X0 + 13} y="11.5" class="sk">每条 {n0(m)} 个 token</text>
-      <text x={g.X1 - 13} y="11.5" class="sk end">{n0(T / m)} 条</text>
+      <text x={g.X0 + 13} y="11.5" class="sk">{s.perEntry(n0(m))}</text>
+      <text x={g.X1 - 13} y="11.5" class="sk end">{s.entries(n0(T / m))}</text>
       <rect x={g.X1 - 9} y="3" width="9" height="9" rx="1.5" class="seg right" class:bad={mi <= 1} />
     {:else}
-      <text x={g.X0 + 4} y={by + 15} class="sl" style="opacity: {mi >= 2 ? 1 : 0}">每条 {n0(m)} 个 token</text>
-      <text x={g.X1 - 4} y={by + 15} class="sr" style="opacity: {mi <= 4 ? 1 : 0}">{n0(T / m)} 条</text>
+      <text x={g.X0 + 4} y={by + 15} class="sl" style="opacity: {mi >= 2 ? 1 : 0}">{s.perEntry(n0(m))}</text>
+      <text x={g.X1 - 4} y={by + 15} class="sr" style="opacity: {mi <= 4 ? 1 : 0}">{s.entries(n0(T / m))}</text>
     {/if}
   </svg>
 {/snippet}
@@ -67,65 +75,65 @@
       {/each}
     {/if}
     <rect x={zx(g, winL)} y={ZY - 4} width={zx(g, Z) - zx(g, winL)} height={ZH + 8} rx="4" class="win" />
-    <text x={(zx(g, winL) + zx(g, Z)) / 2} y={ZY + ZH + 19} class="tl">窗口 128</text>
+    <text x={(zx(g, winL) + zx(g, Z)) / 2} y={ZY + ZH + 19} class="tl">{s.window}</text>
   </svg>
 {/snippet}
 
 <figure class="figure hca" class:dragging>
   <div class="figure-body">
     <div class="slider">
-      <label class="lab" for="hca-m">压缩比 <i>m′</i></label>
+      <label class="lab" for="hca-m">{s.ratio} <i>m′</i></label>
       <div class="track-wrap">
-        <input id="hca-m" type="range" min="0" max={ms.length - 1} step="1" bind:value={mi} aria-valuetext="每 {m} 个 token 压成 1 条"
+        <input id="hca-m" type="range" min="0" max={ms.length - 1} step="1" bind:value={mi} aria-valuetext={s.ratioValue(m)}
           onpointerdown={() => (dragging = true)} onpointerup={() => (dragging = false)} onkeydown={() => (dragging = true)} onkeyup={() => (dragging = false)} onblur={() => (dragging = false)} onpointercancel={() => (dragging = false)} onlostpointercapture={() => (dragging = false)} />
         <div class="ticks" aria-hidden="true">
-          {#each ms as v, i}<span class:on={i === mi} style="left: {(i / (ms.length - 1)) * 100}%">{v === 1 ? '1（不压）' : mLabel(v)}{v === 128 ? '（V4）' : ''}</span>{/each}
+          {#each ms as v, i}<span class:on={i === mi} style="left: {(i / (ms.length - 1)) * 100}%">{v === 1 ? s.tickNone : mLabel(v)}{v === 128 ? s.tickV4 : ''}</span>{/each}
         </div>
       </div>
-      <output class="num" for="hca-m">{m === 1 ? '不压' : `${n0(m)} → 1`}</output>
+      <output class="num" for="hca-m">{m === 1 ? s.none : `${n0(m)} → 1`}</output>
     </div>
 
     <!-- Two panels, each drawn twice from the same values: wide, and narrow for phones (shown at about 0.9×; the wide one
          is 700 units, so on a phone its text shrank to about 4 px). Panel titles and the zoom caption are HTML. -->
-    <p class="hd">前文 1M 个 token = 每条合成几个 × 一共几条（对数轴）</p>
+    <p class="hd">{s.barTitle}</p>
     {@render barPanel(WIDE)}
     {@render barPanel(NARROW)}
-    <p class="hd">放大最后 512 个 token：同一块合成同一条，最右边 128 个由窗口原样看</p>
+    <p class="hd">{s.zoomTitle}</p>
     {@render zoomPanel(WIDE)}
     {@render zoomPanel(NARROW)}
-    <p class="cap">{m === 1 ? '每个 token 自己一条（示意每格 8 个）' : m >= Z ? `这 512 个都在同一条里（一条合成 ${n0(m)} 个）` : `每格一条，合成 ${m} 个 token`}</p>
+    <p class="cap">{s.zoomCap(m, Z, n0(m))}</p>
 
     <div class="readout">
       <div class="stat">
         <span class="v num" class:bad={mi <= 1}>{n0(entries)}</span>
-        <span class="k">一层生成一步要看的条目</span>
-        <span class="k2">{m === 1 ? '不压缩，前文每个 token 都看' : `${n0(T / m)} 条压缩条目全部参与，加窗口里的 128 个 token`}</span>
+        <span class="k">{s.stats.entries.k}</span>
+        <span class="k2">{s.stats.entries.k2(m, n0(T / m))}</span>
       </div>
       <div class="stat">
         <span class="v num" class:bad={mi <= 1}>{fmtN(step)}</span>
-        <span class="k">这一步的乘加，占全看的 {(step / full * 100).toFixed(step / full < 0.01 ? 2 : 1)}%</span>
-        <span class="k2">128 个头，每条打分 512 维、取回 512 维</span>
+        <span class="k">{s.stats.step.k((step / full * 100).toFixed(step / full < 0.01 ? 2 : 1))}</span>
+        <span class="k2">{s.stats.step.k2}</span>
       </div>
       <div class="stat">
         <span class="v num">{fb(cache)}</span>
-        <span class="k">这一层的缓存（BF16）</span>
-        <span class="k2">每条 512 个数，K、V 是同一条</span>
+        <span class="k">{s.stats.cache.k}</span>
+        <span class="k2">{s.stats.cache.k2}</span>
       </div>
       <p class="state">
         {#if m === 1}
-          不压缩：每一步要和 1M 个 token 全部算一遍，这就是普通的全注意力，一层一步约 {fmtN(step)} 次乘加。
+          {s.states.none(fmtN(step))}
         {:else if m <= 16}
-          每 {m} 个压 1 条、全部都看：还剩 {n0(T / m)} 条，计算只降到全看的 1/{m}。压得这么轻，就得像 CSA 那样再挑一部分。
+          {s.states.light(m, n0(T / m))}
         {:else if m === 128}
-          V4 的选择：{n0(T / m)} 条压缩条目加 128 个窗口 token，一步要看的条目和 8K 上下文的全注意力差不多。代价是远处每条都是 128 个 token 的摘要。
+          {s.states.v4(n0(T / m))}
         {:else}
-          只剩 {n0(T / m)} 条，计算几乎可以忽略；可一条要代表 {n0(m)} 个 token，远处每一段只剩一个很粗的摘要。V4 用的是 128。
+          {s.states.heavy(n0(T / m), n0(m))}
         {/if}
       </p>
     </div>
   </div>
   <figcaption class="caption">
-    前文固定 1M 个 token（V4-Pro 的 max_position_embeddings 是 1,048,576）。维度取 DeepSeek-V4-Pro：128 头，K、V 是同一条 512 维条目，每层另有最近 128 个 token 的窗口（config 的 sliding_window）。只改压缩比，其余不变；V4 实际只用 4（CSA，要再挑）和 128（HCA）两种，其余几档是假设。乘加只数一层生成一步里和前文长度有关的部分，缓存按 BF16、一条序列、一层。脚本是 scripts/hca/hca_cost.py。
+    {s.caption}
   </figcaption>
 </figure>
 

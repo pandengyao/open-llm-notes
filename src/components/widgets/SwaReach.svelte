@@ -4,6 +4,15 @@
   // Drawing: the x-axis is input position (N in total), the y-axis is layer (input at the bottom, layer L at the top).
   // From the current token at the top, draw its "visibility cone" downward: in the output of layer L−k, the positions it can indirectly depend on are i − k(W−1) … i.
   // A "keyword" is placed far away, and the status sentence says whether it is within the visible range. Illustrative data; positions and words are made up.
+  // Words come from the locale resources; the page passes the locale.
+  import type { Locale } from '../../i18n';
+  import { swaReachText } from '../../i18n/widgets/SwaReach';
+  import Rich from '../common/Rich.svelte';
+  interface Props {
+    locale?: Locale; // page language, which picks the text in src/i18n/widgets/SwaReach.ts
+  }
+  let { locale = 'zh' }: Props = $props();
+  const s = swaReachText(locale);
   const N = 40, MAXL = 14;           // 14 layers: with any of the three windows (3, 4, 6) the slider can reach the keyword; W = 3 needs 14 layers
   const Ws = [3, 4, 6];
   let wi = $state(1);
@@ -39,13 +48,13 @@
   {@const CX = g.CX}
   {@const CY = g.CY}
   {@const d = bd(g)}
-  <svg viewBox="0 0 {g.VW} {g.H}" class="grid {g.cls}" role="img" aria-label="窗口 {W}、{Lc} 层时，最上面一层的最后一个词能依赖到 {cover} 个输入 token">
-    {#if g.narrow}<text x={g.X0 - 4} y={g.Y0 - 8} class="rl">层</text>{/if}
+  <svg viewBox="0 0 {g.VW} {g.H}" class="grid {g.cls}" role="img" aria-label={s.aria(W, Lc, cover)}>
+    {#if g.narrow}<text x={g.X0 - 4} y={g.Y0 - 8} class="rl">{s.layerHead}</text>{/if}
     {#each Array(MAXL + 1) as _, layer}
       {@const y = rowY(g, layer)}
       {@const active = layer <= Lc}
       {@const depth = Lc - layer}
-      <text x={g.X0 - (g.narrow ? 4 : 10)} y={y + CY / 2 + (g.narrow ? 3.5 : 5)} class="rl" class:off={!active}>{layer === 0 ? '输入' : g.narrow ? layer : `第 ${layer} 层`}</text>
+      <text x={g.X0 - (g.narrow ? 4 : 10)} y={y + CY / 2 + (g.narrow ? 3.5 : 5)} class="rl" class:off={!active}>{layer === 0 ? s.input : g.narrow ? layer : s.layer(layer)}</text>
       {#each Array(N) as _, i}
         {@const inCone = active && i >= left(depth)}
         <rect x={px(g, i) + (g.narrow ? 0.6 : 1)} y={y + 2} width={CX - (g.narrow ? 1.2 : 2)} height={CY - (g.narrow ? 4 : 5)} rx={g.narrow ? 1.2 : 2}
@@ -56,9 +65,9 @@
     <!-- Window-width ruler: drawn on the top layer, spanning W tokens back from the current token -->
     <path {d} style="d: path('{d}')" class="brace" />
     <text x={px(g, last - W / 2 + 1)} y={rowY(g, Lc) - 10} class="bl">W = {W}</text>
-    <text x={px(g, target) + CX / 2} y={rowY(g, 0) + CY + 12} class="tl" class:miss-t={!ok}>关键词</text>
-    <text x={g.narrow ? px(g, last) + CX : px(g, last) + CX / 2} y={rowY(g, 0) + CY + 12} class="tl" class:end={g.narrow}>当前词</text>
-    <text x={px(g, target) + CX / 2} y={rowY(g, 0) + CY + 24} class="tl soft">相隔 {dist}</text>
+    <text x={px(g, target) + CX / 2} y={rowY(g, 0) + CY + 12} class="tl" class:miss-t={!ok}>{s.key}</text>
+    <text x={g.narrow ? px(g, last) + CX : px(g, last) + CX / 2} y={rowY(g, 0) + CY + 12} class="tl" class:end={g.narrow}>{s.current}</text>
+    <text x={px(g, target) + CX / 2} y={rowY(g, 0) + CY + 24} class="tl soft">{s.distance(dist)}</text>
   </svg>
 {/snippet}
 
@@ -66,13 +75,13 @@
   <div class="figure-body">
     <div class="controls">
       <div class="slider">
-        <label class="lab" for="swa-l">层数 <i>L</i></label>
-        <input id="swa-l" type="range" min="1" max={MAXL} step="1" bind:value={Lc} aria-valuetext="{Lc} 层"
+        <label class="lab" for="swa-l">{s.layers} <i>L</i></label>
+        <input id="swa-l" type="range" min="1" max={MAXL} step="1" bind:value={Lc} aria-valuetext={s.layersValue(Lc)}
           onpointerdown={() => (dragging = true)} onpointerup={() => (dragging = false)} onkeydown={() => (dragging = true)} onkeyup={() => (dragging = false)} onblur={() => (dragging = false)} onpointercancel={() => (dragging = false)} onlostpointercapture={() => (dragging = false)} />
         <output class="num" for="swa-l">{Lc}</output>
       </div>
-      <span class="ws" role="radiogroup" aria-label="窗口大小">
-        <span class="wl">窗口 <i>W</i></span>
+      <span class="ws" role="radiogroup" aria-label={s.windowLabel}>
+        <span class="wl">{s.window} <i>W</i></span>
         {#each Ws as w, i}<button type="button" class="w-btn" role="radio" aria-checked={wi === i} onclick={() => (wi = i)}>{w}</button>{/each}
       </span>
     </div>
@@ -83,32 +92,32 @@
     <div class="readout">
       <div class="stat">
         <span class="v num">{cover}</span>
-        <span class="k">能依赖到几个输入 token（含自己）</span>
-        <span class="k2">{#if atStart}理论范围 <i>L</i>(<i>W</i> − 1) + 1 = {reach}，这张图只有 {N} 个输入，已经碰到开头{:else}<i>L</i>(<i>W</i> − 1) + 1 = {Lc} × {W - 1} + 1{/if}</span>
+        <span class="k">{s.stats.cover.k}</span>
+        <span class="k2">{#if atStart}<Rich parts={s.stats.cover.atStart(reach, N)} />{:else}<i>L</i>(<i>W</i> − 1) + 1 = {Lc} × {W - 1} + 1{/if}</span>
       </div>
       <div class="stat">
-        <span class="v num">{need}<small>层</small></span>
-        <span class="k">窗口 {W} 时，碰到关键词要几层</span>
-        <span class="k2">相隔 {dist} 个 token，每层最多往前多走 {W - 1} 个</span>
+        <span class="v num">{need}<small>{s.layersUnit}</small></span>
+        <span class="k">{s.stats.need.k(W)}</span>
+        <span class="k2">{s.stats.need.k2(dist, W - 1)}</span>
       </div>
       <div class="stat">
         <span class="v num">{W}</span>
-        <span class="k">每层缓存最多存几个 token</span>
-        <span class="k2">和层数、上下文长度都无关</span>
+        <span class="k">{s.stats.cache.k}</span>
+        <span class="k2">{s.stats.cache.k2}</span>
       </div>
       <p class="state" class:bad={!ok}>
         {#if Lc === 1}
-          只有 1 层时，当前词只看得到最近 {W} 个 token，关键词在窗口外面，<span class="bad-t">完全看不到</span>。往右拖层数，看可见范围怎么一层层往前推。
+          <Rich parts={s.states.one(W)} />
         {:else if !ok}
-          {Lc} 层：可见范围推到了前面 {reach - 1} 个 token，还差 {dist - reach + 1} 个才碰到关键词。每多一层，范围往前多走 {W - 1} 个。
+          {s.states.short(Lc, reach - 1, dist - reach + 1, W - 1)}
         {:else}
-          {Lc} 层：关键词进了可见范围。它没有被当前词直接看到，是一层层被中间的词转述过来的：每一层，范围里的每个词都先看过自己前面的 {W} 个。
+          {s.states.reached(Lc, W)}
         {/if}
       </p>
     </div>
   </div>
   <figcaption class="caption">
-    示意：40 个位置、关键词的位置都是虚构的。每一行是一层的输出，实色格子是最上面一层的当前词能间接依赖到的位置（可见锥）。“能依赖到”只说明信息有一条路传得过来，不保证传过来以后还清楚。真实模型的数：gpt-oss-120b 的 18 个窗口层（W = 128）接力最远 2,287 个 token；Mistral 7B 32 层、W = 4096，约 13.1 万个（脚本 scripts/swa/swa_reach.py）。
+    {s.caption}
   </figcaption>
 </figure>
 
@@ -116,7 +125,7 @@
   .controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.8rem 2rem; }
   .slider { display: grid; grid-template-columns: auto 16rem 2rem; align-items: center; gap: 0.9rem; }
   .lab, .wl { font-size: 0.9rem; color: var(--soft); white-space: nowrap; }
-  i { font-family: 'KaTeX_Math', serif; font-size: 1.08em; }
+  figure :global(i) { font-family: 'KaTeX_Math', serif; font-size: 1.08em; }
   .slider output { font-size: 1.15rem; font-weight: 650; color: var(--ink); text-align: right; }
   .ws { display: inline-flex; align-items: center; gap: 0.3rem; padding-left: 1.2rem; border-left: 1px solid var(--line); }
   .wl { margin-right: 0.3rem; }
@@ -154,7 +163,7 @@
   .k { font-size: 0.78rem; color: var(--soft); margin-top: 0.3rem; }
   .k2 { font-size: 0.72rem; color: var(--soft); margin-top: 0.1rem; line-height: 1.5; min-height: calc(1.5em * 2); }
   .state { grid-column: 1 / -1; min-height: calc(1.7em * 2); margin: 0.2rem 0 0; font-family: var(--font-serif); font-size: 1rem; line-height: 1.7; color: var(--text); }
-  .bad-t { color: var(--c-bad-ink); }
+  figure :global(.bad-t) { color: var(--c-bad-ink); }
   @container (max-width: 26rem) {
     .slider { width: 100%; grid-template-columns: auto minmax(0, 1fr) auto; gap: 0.5rem; }
     .slider input { min-width: 0; }

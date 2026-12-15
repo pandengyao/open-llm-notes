@@ -7,6 +7,14 @@
   // Hand-built illustrative data (scripts/qat/ste_toy.py): W₀ = [0.4, 0.4], sample 1's output = w₁ + w₂, sample 2's = w₂, target Y = [0.8, 0.4].
   // Grid step 1; the loss is the squared error between this layer's output and the original output (real QAT uses the whole model's training loss).
   // The learning rate follows a cosine schedule from 0.15 to 0 over 40 steps.
+  // Words come from the locale resources; the page passes the locale.
+  import type { Locale } from '../../i18n';
+  import { qatSteText } from '../../i18n/widgets/QatSte';
+  interface Props {
+    locale?: Locale; // page language, which picks the text in src/i18n/widgets/QatSte.ts
+  }
+  let { locale = 'zh' }: Props = $props();
+  const s = qatSteText(locale);
   type Mode = 'real' | 'ste';
   const Y = [0.8, 0.4];
   const STEPS = 40, LR0 = 0.15;
@@ -48,30 +56,30 @@
   const cellLabel = (c: number[]) => `[${c[0]}, ${c[1]}]`;
   let note = $derived.by(() => {
     if (mode === 'real') return step === 0
-      ? '前向用的是 q(w) = [0, 0]，误差 0.89。round 在每个格子里是平的，导数是 0，反向传回来的梯度也是 0。'
-      : `走了 ${step} 步，浮点权重还是 [0.40, 0.40]：每一步的梯度都是 0，权重一步也没动。用真实导数训练，量化后的模型什么也学不到。`;
-    if (step === 0) return '起点和 RTN 一样：浮点权重 [0.4, 0.4]，前向取到格点 [0, 0]，误差 0.89。STE 把取整的导数当成 1，梯度照常传给浮点权重。';
-    if (step <= 3) return `第 ${step} 步：梯度按前向的误差推动浮点权重，学习率还大，一步就跨过了取整的边界，前向取到 ${cellLabel(qw)}，误差 ${e.toFixed(2)}。`;
-    if (step < STEPS) return `第 ${step} 步：浮点权重被推到 0.5 的边界附近来回跳，前向用的格点已经换了 ${hops} 次（现在是 ${cellLabel(qw)}）。学习率在变小（${lr.toFixed(3)}），跳的幅度跟着变小。`;
-    return `学习率降到 0，停在 ${cellLabel(qw)}，误差 ${e.toFixed(2)}：这是 4 个格点组合里最好的一个，RTN 的 [0, 0] 是 0.89。浮点权重停在 [${w[0].toFixed(2)}, ${w[1].toFixed(2)}]，紧贴着取整的边界。`;
+      ? s.notes.real0
+      : s.notes.real(step);
+    if (step === 0) return s.notes.ste0;
+    if (step <= 3) return s.notes.early(step, cellLabel(qw), e.toFixed(2));
+    if (step < STEPS) return s.notes.mid(step, hops, cellLabel(qw), lr.toFixed(3));
+    return s.notes.end(cellLabel(qw), e.toFixed(2), w[0].toFixed(2), w[1].toFixed(2));
   });
 </script>
 
 <figure class="figure qs" class:dragging>
   <div class="figure-body">
-    <div class="pick" role="radiogroup" aria-label="反向传播用哪种导数">
-      <button type="button" class="chip-btn" role="radio" aria-checked={mode === 'real'} onclick={() => (mode = 'real')}>用 round 的真实导数</button>
-      <button type="button" class="chip-btn" role="radio" aria-checked={mode === 'ste'} onclick={() => (mode = 'ste')}>STE：把导数当成 1</button>
+    <div class="pick" role="radiogroup" aria-label={s.modesLabel}>
+      <button type="button" class="chip-btn" role="radio" aria-checked={mode === 'real'} onclick={() => (mode = 'real')}>{s.modes.real}</button>
+      <button type="button" class="chip-btn" role="radio" aria-checked={mode === 'ste'} onclick={() => (mode = 'ste')}>{s.modes.ste}</button>
     </div>
     <div class="slider">
-      <label class="lab" for="qs-s">训练步数</label>
-      <input id="qs-s" type="range" min="0" max={STEPS} step="1" bind:value={step} aria-valuetext="第 {step} 步"
+      <label class="lab" for="qs-s">{s.steps}</label>
+      <input id="qs-s" type="range" min="0" max={STEPS} step="1" bind:value={step} aria-valuetext={s.stepN(step)}
         onpointerdown={() => (dragging = true)} onpointerup={() => (dragging = false)} onkeydown={() => (dragging = true)} onkeyup={() => (dragging = false)} onblur={() => (dragging = false)} onpointercancel={() => (dragging = false)} onlostpointercapture={() => (dragging = false)} />
       <output class="num" for="qs-s">{step}</output>
     </div>
 
     <div class="row">
-      <svg viewBox="0 0 {P0 + S + 12} {P0 + S + 30}" class="plane" role="img" aria-label="浮点权重 [{w[0].toFixed(2)}, {w[1].toFixed(2)}]，前向用的格点 {cellLabel(qw)}，误差 {e.toFixed(2)}">
+      <svg viewBox="0 0 {P0 + S + 12} {P0 + S + 30}" class="plane" role="img" aria-label={s.plotLabel(w[0].toFixed(2), w[1].toFixed(2), cellLabel(qw), e.toFixed(2))}>
         {#each CELLS as c}
           {@const x0 = px(Math.max(LO, c[0] - 0.5))}
           {@const x1 = px(Math.min(HI, c[0] + 0.5))}
@@ -79,7 +87,7 @@
           {@const y1 = py(Math.max(LO, c[1] - 0.5))}
           <rect x={x0} y={y0} width={x1 - x0} height={y1 - y0} class="cell" class:on={qw[0] === c[0] && qw[1] === c[1]} />
           <text x={px(c[0])} y={py(c[1]) - 4} class="cl">q = {cellLabel(c)}</text>
-          <text x={px(c[0])} y={py(c[1]) + 11} class="ce">误差 {err(c).toFixed(2)}</text>
+          <text x={px(c[0])} y={py(c[1]) + 11} class="ce">{s.cellErr(err(c).toFixed(2))}</text>
         {/each}
         <line x1={px(0.5)} x2={px(0.5)} y1={py(HI)} y2={py(LO)} class="edge" />
         <line x1={px(LO)} x2={px(HI)} y1={py(0.5)} y2={py(0.5)} class="edge" />
@@ -87,7 +95,7 @@
           <text x={px(v)} y={P0 + S + 14} class="tk">{v}</text>
           <text x={P0 - 6} y={py(v) + 3.5} class="tk end">{v}</text>
         {/each}
-        <text x={P0 + S / 2} y={P0 + S + 28} class="ax">浮点权重 w₁</text>
+        <text x={P0 + S / 2} y={P0 + S + 28} class="ax">{s.axis}</text>
         <text x={8} y={P0 - 12} class="ax start">w₂</text>
         <polyline points={trail} class="trail" />
         <circle cx={px(0.4)} cy={py(0.4)} r="3" class="start" />
@@ -97,25 +105,25 @@
       <div class="readout">
         <div class="stat">
           <span class="v num">[{w[0].toFixed(2)}, {w[1].toFixed(2)}]</span>
-          <span class="k">浮点权重 w（训练时一直存着）</span>
-          <span class="k2">起点 [0.40, 0.40]</span>
+          <span class="k">{s.stats.w.k}</span>
+          <span class="k2">{s.stats.w.k2}</span>
         </div>
         <div class="stat">
           <span class="v num">{cellLabel(qw)}</span>
-          <span class="k">前向实际用的 q(w)</span>
-          <span class="k2">格点换了 {hops} 次</span>
+          <span class="k">{s.stats.q.k}</span>
+          <span class="k2">{s.stats.q.k2(hops)}</span>
         </div>
         <div class="stat">
           <span class="v num" class:bad={e > 0.8}>{e.toFixed(2)}</span>
-          <span class="k">前向的输出误差</span>
-          <span class="k2">RTN 是 0.89；最好的格点组合是 0.45</span>
+          <span class="k">{s.stats.err.k}</span>
+          <span class="k2">{s.stats.err.k2}</span>
         </div>
       </div>
     </div>
     {#key `${mode}-${step === 0 ? 0 : step <= 3 ? step : step < STEPS ? 'mid' : 'end'}`}<p class="state" in:fade={t(2)}>{note}</p>{/key}
   </div>
   <figcaption class="caption">
-    示意数据（不是模型实测），和 GPTQ 页同一组两权重例子：样本 1 的输出是 w₁ + w₂，样本 2 是 w₂，原输出 [0.8, 0.4]，格点步长 1。每个方格是一个“取整以后落到同一组格点”的区域，方格里写的是前向用这组格点时的输出误差。损失取这一层的输出平方误差（真正的 QAT 用整个模型的训练损失）；学习率按余弦从 0.15 降到 0，共 40 步。换成 0.1 或 0.2，最后停在 [0, 1]（误差 0.63），也比 RTN 好，但没有落到最好的格子。脚本 scripts/qat/ste_toy.py。
+    {s.caption}
   </figcaption>
 </figure>
 

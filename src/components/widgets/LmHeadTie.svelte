@@ -3,6 +3,14 @@
   // The data is measured: Qwen3-0.6B-Base (input table and output layer are the same tensor), float32, exported by scripts/lm-head/tie_direct.py.
   // Left: skip all 28 layers, h = final RMSNorm(the input row), scores = the same table · h. Right: feed only this one token and run the full model.
   // Switching tokens loads a different data set: both sides cross-fade as a whole.
+  // Words come from the locale resources; the page passes the locale.
+  import type { Locale } from '../../i18n';
+  import { lmHeadTieText } from '../../i18n/widgets/LmHeadTie';
+  interface Props {
+    locale?: Locale; // page language, which picks the text in src/i18n/widgets/LmHeadTie.ts
+  }
+  let { locale = 'zh' }: Props = $props();
+  const s = lmHeadTieText(locale);
   import { fade } from 'svelte/transition';
   import { t } from '../../lib/motion';
   import data from './lm-head-tie.json';
@@ -13,43 +21,41 @@
   let r = $derived(rows[ri]);
   const pct = (x: number) => (x >= 0.9995 ? '>99.9' : x < 0.001 ? '<0.1' : (x * 100).toFixed(1));
   const sides = [
-    { key: 'direct', title: '跳过中间 28 层', sub: '输入那一行归一化后，直接和同一张表的每一行做内积' },
-    { key: 'full', title: '完整模型', sub: '只输入这一个 token，跑完 28 层再打分' },
+    { key: 'direct', ...s.sides.direct },
+    { key: 'full', ...s.sides.full },
   ] as const;
   // Bar length is scaled to each side's own top entry: the right-hand distribution is very flat and would be invisible if drawn against 100%
   let scale = $derived({ direct: r.direct.top[0][1] as number, full: r.full.top[0][1] as number });
   // Tokens that don't rank themselves first when the layers are skipped (only one, as measured) are listed by count, so percentage rounding can't hide the exception
   const miss = data.direct.miss as [string, number, string][];
-  const missNote = miss.length === 0 ? '没有例外'
-    : miss.length <= 2 ? '例外：' + miss.map(([w, k, top]) => `“${show(w)}”排第 ${k}（第一名是“${show(top)}”）`).join('、')
-    : `${miss.length} 个例外`;
+  const missNote = s.missNote(miss.map(([w, k, top]) => ({ w: show(w), k, top: show(top) })));
 </script>
 
 <figure class="figure tie">
   <div class="figure-body">
-    <div class="toks" role="radiogroup" aria-label="输入哪个 token">
-      <span class="tk-k">输入</span>
+    <div class="toks" role="radiogroup" aria-label={s.toksLabel}>
+      <span class="tk-k">{s.input}</span>
       {#each rows as x, i}<button type="button" class="tab" role="radio" aria-checked={ri === i} onclick={() => (ri = i)}>{show(x.w)}</button>{/each}
     </div>
 
     <div class="pair">
-      {#each sides as s}
-        {@const d = r[s.key]}
+      {#each sides as sd}
+        {@const d = r[sd.key]}
         <div class="side">
-          <p class="st">{s.title}</p>
-          <p class="ss">{s.sub}</p>
+          <p class="st">{sd.title}</p>
+          <p class="ss">{sd.sub}</p>
           {#key ri}
-            <ol class="top" in:fade={t(2)} aria-label="{s.title}：概率最高的 5 个 token">
+            <ol class="top" in:fade={t(2)} aria-label={s.topLabel(sd.title)}>
               {#each d.top as [w, p]}
                 <li class:self={w === r.w}>
                   <span class="w">{show(w as string)}</span>
-                  <span class="lane"><span class="bar" class:self={w === r.w} style="width: {Math.max(((p as number) / scale[s.key]) * 100, 1)}%"></span></span>
+                  <span class="lane"><span class="bar" class:self={w === r.w} style="width: {Math.max(((p as number) / scale[sd.key]) * 100, 1)}%"></span></span>
                   <span class="p num">{pct(p as number)}%</span>
                 </li>
               {/each}
             </ol>
           {/key}
-          <p class="rank">“{show(r.w)}”自己排第 <b class="num">{d.selfRank.toLocaleString('en-US')}</b> 名，概率 {pct(d.selfP)}%</p>
+          <p class="rank">{s.rank.pre(show(r.w))}<b class="num">{d.selfRank.toLocaleString('en-US')}</b>{s.rank.post(pct(d.selfP))}</p>
         </div>
       {/each}
     </div>
@@ -57,24 +63,24 @@
     <div class="readout">
       <div class="stat">
         <span class="v num">{data.direct.top1SelfCount.toLocaleString('en-US')}<small>/ {data.n.toLocaleString('en-US')}</small></span>
-        <span class="k">跳过各层时，把自己排第一的 token</span>
-        <span class="k2">WikiText-2 测试集里出现过的不同 token；{missNote}</span>
+        <span class="k">{s.stats.direct.k}</span>
+        <span class="k2">{s.stats.direct.k2(missNote)}</span>
       </div>
       <div class="stat">
         <span class="v num">{data.full.top1SelfCount.toLocaleString('en-US')}<small>/ {data.n.toLocaleString('en-US')}</small></span>
-        <span class="k">完整模型把自己排第一的 token</span>
-        <span class="k2">同样这些 token，每个单独输入</span>
+        <span class="k">{s.stats.full.k}</span>
+        <span class="k2">{s.stats.full.k2}</span>
       </div>
       <div class="stat">
         <span class="v num">{(data.repeatRate * 100).toFixed(1)}<small>%</small></span>
-        <span class="k">真实文本里紧接着重复</span>
-        <span class="k2">同一测试集，下一个 token 和这一个相同</span>
+        <span class="k">{s.stats.repeat.k}</span>
+        <span class="k2">{s.stats.repeat.k2}</span>
       </div>
-      {#key ri}<p class="state" in:fade={t(2)}>跳过各层时，“{show(r.w)}”那一行和自己的内积最大，模型几乎只会预测再来一个“{show(r.w)}”，排在后面的是写法相近的 token。跑完 28 层以后，第一名换成了“{show(r.full.top[0][0] as string)}”，“{show(r.w)}”自己退到第 {r.full.selfRank.toLocaleString('en-US')} 名。</p>{/key}
+      {#key ri}<p class="state" in:fade={t(2)}>{s.state(show(r.w), show(r.full.top[0][0] as string), r.full.selfRank.toLocaleString('en-US'))}</p>{/key}
     </div>
   </div>
   <figcaption class="caption">
-    Qwen3-0.6B-Base 实测（float32），输入表和输出层是同一个 151,936 × 1024 的矩阵。柱长按每一边自己的第一名缩放，百分比是真实概率。“跳过中间 28 层”只保留最后一个 RMSNorm，不是模型实际会走的路，用来看这张表本身的倾向。␣ 表示词前的空格。脚本：scripts/lm-head/tie_direct.py。
+    {s.caption}
   </figcaption>
 </figure>
 

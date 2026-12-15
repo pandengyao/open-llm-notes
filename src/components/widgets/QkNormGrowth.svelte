@@ -5,8 +5,17 @@
   // The scores at g = 1 come from Qwen3-0.6B-Base layer 7, head 15 (1-indexed): the real scores of the current word “小说” (novel) against 8 tokens
   // (after q_norm, k_norm and RoPE, already divided by √128; scripts/qk-norm/qwen_qknorm_probe.py).
   // Assumes both approaches have the same scores at g = 1, isolating the effect of "the weights growing as a whole"; in real training the directions of q and k change too, which is not drawn here.
+  // Words come from the locale resources; the page passes the locale.
+  import type { Locale } from '../../i18n';
+  import { qkNormGrowthText } from '../../i18n/widgets/QkNormGrowth';
+  import Rich from '../common/Rich.svelte';
+  interface Props {
+    locale?: Locale; // page language, which picks the text in src/i18n/widgets/QkNormGrowth.ts
+  }
+  let { locale = 'zh' }: Props = $props();
+  const s = qkNormGrowthText(locale);
   import { rich } from '../../lib/rich';
-  const words = ['我', '昨天', '在', '书店', '买', '了一', '本', '小说'];
+  const words = s.words;
   const base = [12.0, 10.2, 9.4, 11.7, 10.8, 10.0, 10.7, 10.0];
   const N = base.length;
   const stops = [1, 1.25, 1.5, 2, 3, 4, 6, 8];
@@ -30,14 +39,14 @@
 <figure class="figure qg" class:dragging>
   <div class="figure-body">
     <div class="controls">
-      <div class="modes" role="radiogroup" aria-label="打分前要不要归一化">
-        <button type="button" class="chip-btn" role="radio" aria-checked={!norm} onclick={() => (norm = false)}>{@html rich('不归一化，只除以 √d')}</button>
-        <button type="button" class="chip-btn" role="radio" aria-checked={norm} onclick={() => (norm = true)}>{@html rich('QK-Norm，再除以 √d')}</button>
+      <div class="modes" role="radiogroup" aria-label={s.modesLabel}>
+        <button type="button" class="chip-btn" role="radio" aria-checked={!norm} onclick={() => (norm = false)}>{@html rich(s.modes.raw)}</button>
+        <button type="button" class="chip-btn" role="radio" aria-checked={norm} onclick={() => (norm = true)}>{@html rich(s.modes.norm)}</button>
       </div>
       <div class="slider">
-        <label class="lab" for="qg-g">W<sub>Q</sub>、W<sub>K</sub> 各放大</label>
+        <label class="lab" for="qg-g"><Rich parts={s.scale} /></label>
         <div class="track-wrap">
-          <input id="qg-g" type="range" min="0" max={stops.length - 1} step="1" bind:value={step} aria-valuetext="{g} 倍"
+          <input id="qg-g" type="range" min="0" max={stops.length - 1} step="1" bind:value={step} aria-valuetext={s.scaleValue(g)}
             onpointerdown={() => (dragging = true)} onpointerup={() => (dragging = false)} onkeydown={() => (dragging = true)} onkeyup={() => (dragging = false)} onblur={() => (dragging = false)} onpointercancel={() => (dragging = false)} onlostpointercapture={() => (dragging = false)} />
           <div class="ticks" aria-hidden="true">
             {#each stops as v, i}<span class:on={i === step} style="left: {(i / (stops.length - 1)) * 100}%">×{v}</span>{/each}
@@ -47,7 +56,7 @@
       </div>
     </div>
 
-    <div class="chart" role="img" aria-label="“小说”对 8 个 token 的注意力权重，最大的是 {pct(maxP)}%">
+    <div class="chart" role="img" aria-label={s.aria(pct(maxP))}>
       {#each probs as p, i}
         <div class="col">
           <div class="track">
@@ -63,34 +72,34 @@
     <div class="readout">
       <div class="stat">
         <span class="v num">×{norm ? 1 : +(g * g).toFixed(2)}</span>
-        <span class="k">分数被放大的倍数</span>
-        <span class="k2">{norm ? 'RMSNorm 把 q、k 的尺度拉回去，和权重大小无关' : `q、k 各 ×${g}，点积 ×${g}² `}</span>
+        <span class="k">{s.stats.mult.k}</span>
+        <span class="k2">{s.stats.mult.k2(norm, g)}</span>
       </div>
       <div class="stat">
         <span class="v num" class:bad={collapsed}>{pct(maxP)}%</span>
-        <span class="k">最大的权重</span>
-        <span class="k2">最高分和最低分差 {num(gap)}</span>
+        <span class="k">{s.stats.max.k}</span>
+        <span class="k2">{s.stats.max.k2(num(gap))}</span>
       </div>
       <div class="stat">
         <span class="v num" class:bad={collapsed}>{(sensPct * 100).toFixed(sensPct < 0.1 ? 1 : 0)}%</span>
-        <span class="k">权重对分数的敏感度</span>
-        <span class="k2">定义同缩放点积那一页；10% 以下算饱和</span>
+        <span class="k">{s.stats.sens.k}</span>
+        <span class="k2">{s.stats.sens.k2}</span>
       </div>
       <p class="state" class:bad={collapsed}>
         {#if g === 1}
-          这是 Qwen3-0.6B 一个头的真实分数，权重分散在几个词上。往右拖：训练中投影权重变大时会怎样。
+          {s.states.start}
         {:else if !norm && (collapsed || peaked)}
-          权重只放大了 {g} 倍，分数就放大了 {+(g * g).toFixed(2)} 倍，{pct(maxP)}% 的注意力给了“{words[top]}”，{collapsed ? 'softmax 已经饱和' : 'softmax 接近饱和'}。除以 {@html rich('√d')} 是固定的常数，挡不住这种增长。
+          {@html rich(s.states.peaked(g, +(g * g).toFixed(2), pct(maxP), words[top], collapsed))}
         {:else if !norm}
-          分数随权重的平方变大，差距从 {num(gap / mult)} 拉到 {num(gap)}，权重开始集中到“{words[top]}”上。
+          {s.states.growing(num(gap / mult), num(gap), words[top])}
         {:else}
-          权重放大了 {g} 倍，分数一点没变：RMSNorm 只看 q、k 各分量的相对大小。分数的尺度改由逐维的 γ 决定。
+          {s.states.norm(g)}
         {/if}
       </p>
     </div>
   </div>
   <figcaption class="caption">
-    放大前（×1）的分数是 Qwen3-0.6B-Base 第 7 层第 15 个头里，“小说”对这句话 8 个 token 的真实分数（QK-Norm、RoPE 之后，已除以 {@html rich('√128')}）。拖动时假设只有 W<sub>Q</sub>、W<sub>K</sub> 整体变大，方向不变，这是示意；两种做法在 ×1 时取相同的分数，只为对比放大以后的差别。
+    <Rich parts={s.caption} />
   </figcaption>
 </figure>
 

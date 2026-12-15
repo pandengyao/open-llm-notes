@@ -3,11 +3,19 @@
   // Only one variable changes: the scheduling policy. Request lengths are fixed examples; switching examples swaps in a different set of objects.
   // Assumptions (illustrative): all requests are queued at time 0; each request generates 1 token per step; step time does not depend on how many requests are in the batch; prefill is not counted as separate steps.
   // The computation matches scripts/continuous-batching/schedule_sim.py.
+  // Words come from the locale resources; the page passes the locale.
+  import type { Locale } from '../../i18n';
+  import { batchSlotsText } from '../../i18n/widgets/BatchSlots';
+  interface Props {
+    locale?: Locale; // page language, which picks the text in src/i18n/widgets/BatchSlots.ts
+  }
+  let { locale = 'zh' }: Props = $props();
+  const tx = batchSlotsText(locale);
   const B = 4, COLS = 16;
   const sets = [
-    { id: 'wide', label: '长短悬殊', lens: [9, 2, 5, 3, 2, 7, 3, 4] },
-    { id: 'same', label: '长度一样', lens: [4, 4, 4, 4, 4, 4, 4, 4] },
-    { id: 'one', label: '一条特别长', lens: [12, 2, 2, 2, 2, 2, 2, 2] },
+    { id: 'wide', label: tx.sets.wide, lens: [9, 2, 5, 3, 2, 7, 3, 4] },
+    { id: 'same', label: tx.sets.same, lens: [4, 4, 4, 4, 4, 4, 4, 4] },
+    { id: 'one', label: tx.sets.one, lens: [12, 2, 2, 2, 2, 2, 2, 2] },
   ];
   type Cell = number | null;
   function schedule(lens: number[], mode: 'static' | 'cont') {
@@ -69,15 +77,15 @@
 </script>
 
 {#snippet grid(g: Geo)}
-  <svg viewBox="0 0 {g.W} {g.H}" class="grid {g.cls}" role="img" aria-label="{mode === 'static' ? '静态批处理' : '连续批处理'}：4 个槽位共用 {cur.T} 步做完 8 个请求，其中 {cur.waitN} 个格子在有请求排队时空着">
+  <svg viewBox="0 0 {g.W} {g.H}" class="grid {g.cls}" role="img" aria-label={tx.gridLabel(mode === 'static' ? tx.modes.static : tx.modes.cont, cur.T, cur.waitN)}>
     {#each Array(COLS) as _, k}
       {#if !g.narrow || k % 2 === 0}
         <text x={cx(g, k) + (g.CW - 3) / 2} y="16" class="tick" class:off={k >= cur.T}>{k + 1}</text>
       {/if}
     {/each}
-    <text x="4" y="16" class="head">第几步</text>
+    <text x="4" y="16" class="head">{tx.step}</text>
     {#each Array(B) as _, s}
-      <text x="4" y={cy(g, s) + g.RH / 2 + 4} class="head">槽 {s + 1}</text>
+      <text x="4" y={cy(g, s) + g.RH / 2 + 4} class="head">{tx.slot(s + 1)}</text>
       {#each Array(COLS) as __, k}
         {@const c = cur.rows[s][k]}
         {@const kd = k >= cur.T ? 'off' : cur.kind[s][k]}
@@ -91,10 +99,10 @@
       <line x1="0" y1="20" x2="0" y2={cy(g, B - 1) + g.RH + 4} class="endline" />
     </g>
     {#if g.narrow}
-      <text x="4" y={g.H - 22} class="head">时间 →（每格一步，每步每个请求生成 1 个词）</text>
-      <text x="4" y={g.H - 6} class="head">竖线是最后一个请求做完的时刻</text>
+      <text x="4" y={g.H - 22} class="head">{tx.timeNarrow[0]}</text>
+      <text x="4" y={g.H - 6} class="head">{tx.timeNarrow[1]}</text>
     {:else}
-      <text x={g.X0} y={g.H - 6} class="head">时间（每格一步，每步每个请求生成 1 个词）→ 竖线是最后一个请求做完的时刻</text>
+      <text x={g.X0} y={g.H - 6} class="head">{tx.timeWide}</text>
     {/if}
   </svg>
 {/snippet}
@@ -102,57 +110,57 @@
 <figure class="figure batch">
   <div class="figure-body">
     <div class="controls">
-      <div class="modes" role="radiogroup" aria-label="调度方式">
-        <button type="button" class="chip-btn" role="radio" aria-checked={mode === 'static'} onclick={() => (mode = 'static')}>静态批处理</button>
-        <button type="button" class="chip-btn" role="radio" aria-checked={mode === 'cont'} onclick={() => (mode = 'cont')}>连续批处理</button>
+      <div class="modes" role="radiogroup" aria-label={tx.modesLabel}>
+        <button type="button" class="chip-btn" role="radio" aria-checked={mode === 'static'} onclick={() => (mode = 'static')}>{tx.modes.static}</button>
+        <button type="button" class="chip-btn" role="radio" aria-checked={mode === 'cont'} onclick={() => (mode = 'cont')}>{tx.modes.cont}</button>
       </div>
-      <div class="sets" role="radiogroup" aria-label="一组请求">
-        <span class="lab">换一组请求</span>
+      <div class="sets" role="radiogroup" aria-label={tx.setsLabel}>
+        <span class="lab">{tx.setsLab}</span>
         {#each sets as s, i}
           <button type="button" class="tab" role="radio" aria-checked={si === i} onclick={() => (si = i)}>{s.label}</button>
         {/each}
       </div>
     </div>
-    <p class="lens">8 个请求，各要生成：{#each lens as L, i}<span class="ln"><i>{i + 1}</i> 号 {L} 个词</span>{/each}</p>
+    <p class="lens">{tx.lensIntro}{#each lens as L, i}<span class="ln">{tx.len.pre}<i>{i + 1}</i>{tx.len.post(L)}</span>{/each}</p>
 
     {@render grid(WIDE)}
     {@render grid(NARROW)}
 
     <ul class="legend" aria-hidden="true">
-      <li><span class="sw sw-run"></span>实心：这个槽这一步在生成（格子里的数字是请求号）</li>
-      <li><span class="sw sw-wait"></span>红框：槽位空着，可是还有请求在排队</li>
-      <li><span class="sw sw-none"></span>虚线框：槽位空着，因为已经没有请求可补</li>
+      <li><span class="sw sw-run"></span>{tx.legend.run}</li>
+      <li><span class="sw sw-wait"></span>{tx.legend.wait}</li>
+      <li><span class="sw sw-none"></span>{tx.legend.none}</li>
     </ul>
 
     <div class="readout">
       <div class="stat">
         <span class="v num">{cur.T}</span>
-        <span class="k">全部做完共用几步</span>
-        <span class="k2">{mode === 'static' ? '连续批处理' : '静态批处理'}：{other.T} 步</span>
+        <span class="k">{tx.stats.steps.k}</span>
+        <span class="k2">{tx.stats.steps.k2(mode === 'static' ? tx.modes.cont : tx.modes.static, other.T)}</span>
       </div>
       <div class="stat">
-        <span class="v num">{cur.waitN}<small>格</small></span>
-        <span class="k">有请求排队，槽位却空着</span>
-        <span class="k2">{mode === 'static' ? '连续批处理' : '静态批处理'}：{other.waitN} 格；共 {B} × {cur.T} = {B * cur.T} 格</span>
+        <span class="v num">{cur.waitN}<small>{tx.stats.wait.unit}</small></span>
+        <span class="k">{tx.stats.wait.k}</span>
+        <span class="k2">{tx.stats.wait.k2(mode === 'static' ? tx.modes.cont : tx.modes.static, other.waitN, B, cur.T)}</span>
       </div>
       <div class="stat">
         <span class="v num">{f1(cur.mean)}</span>
-        <span class="k">请求平均在第几步出完最后一个词</span>
-        <span class="k2">{mode === 'static' ? '连续批处理' : '静态批处理'}：{f1(other.mean)}（从 0 时刻开始排队算）</span>
+        <span class="k">{tx.stats.mean.k}</span>
+        <span class="k2">{tx.stats.mean.k2(mode === 'static' ? tx.modes.cont : tx.modes.static, f1(other.mean))}</span>
       </div>
       <p class="state">
         {#if mode === 'static'}
-          静态批处理：每 4 个请求编成一组，整组做完才换下一组。组里先做完的请求，槽位只能空着（红框）等最长的那个。
-          {#if si === 1}这组请求一样长、又同时到达，没有谁需要等，所以和连续批处理完全一样。{:else if si === 2}1 号请求要 12 步，同组的另外 3 个 2 步就做完，其余 10 步槽位全空着。{:else}第一组里 1 号要 9 步，另外三个 2、5、3 步就做完了，后面的请求一个也进不来。{/if}
+          {tx.states.static}
+          {tx.states.staticBySet[si]}
         {:else}
-          连续批处理：每一步结束，做完的请求立刻让出槽位，排队的下一个请求补进去。{stat.waitN} 个红框变成 {cont.waitN} 个，总步数 {stat.T} → {cont.T}。
-          {#if si === 1}这组请求一样长、又同时到达，没有谁提前做完，所以和静态批处理完全一样。{:else if si === 2}总步数仍由 1 号这条长请求决定（12 步）。后面的虚线框是因为只剩它一个请求在跑，没有更多请求可补：能用满多少，还取决于请求够不够多。{:else}空着的格子只剩队尾没有请求可补的几格（虚线框）。{/if}
+          {tx.states.cont(stat.waitN, cont.waitN, stat.T, cont.T)}
+          {tx.states.contBySet[si]}
         {/if}
       </p>
     </div>
   </div>
   <figcaption class="caption">
-    示意：8 个请求在 0 时刻同时排队，4 个槽位，请求长度是手工选的。假设一步的耗时和批里有几个请求无关（解码受显存带宽限制，token 少时近似成立，见 Sarathi-Serve 图 6），预填充不单独计步（下一页讲它怎么插进来）。静态批处理对应论文里的 request-level batching（FasterTransformer），连续批处理对应 iteration-level scheduling（Orca，Yu 等 2022，OSDI；Kwon 等 2023，arXiv 2309.06180，§2.3 的描述）。计算脚本：scripts/continuous-batching/schedule_sim.py。
+    {tx.caption}
   </figcaption>
 </figure>
 

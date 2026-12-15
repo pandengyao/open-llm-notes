@@ -5,6 +5,14 @@
   //   Llama-2-7B shapes (config.json: 32 layers, 32 heads × 128 dims, num_key_value_heads 32; weights 13,476,839,424 bytes, FP16), context 4096;
   //   the MQA variant only reduces K and V to 1 group, with weights treated as unchanged (Shazeer 2019 §4.1 adds the saved parameters to the FFN, keeping the total constant).
   //   H100 SXM: 3.35 TB/s, 989 TFLOPS dense BF16, 80 GB. Per-step time is estimated as max(bytes read / bandwidth, FLOPs / compute), an upper-bound estimate.
+  // Words come from the locale resources; the page passes the locale.
+  import type { Locale } from '../../i18n';
+  import { mqaBatchText } from '../../i18n/widgets/MqaBatch';
+  interface Props {
+    locale?: Locale; // page language, which picks the text in src/i18n/widgets/MqaBatch.ts
+  }
+  let { locale = 'zh' }: Props = $props();
+  const s = mqaBatchText(locale);
   const L = 32, H = 32, D = 128, N = 4096;
   const W = 13_476_839_424, P = W / 2;
   const BW = 3.35e12, PEAK = 989e12, MEM = 80e9;
@@ -21,8 +29,8 @@
   let dragging = $state(false);
   let b = $derived(bs[bi]);
   let rows = $derived([
-    { id: 'mha', name: 'MHA', sub: '32 个头各一组 K、V', g: H, ...run(b, H) },
-    { id: 'mqa', name: 'MQA', sub: '32 个头共用一组', g: 1, ...run(b, 1) },
+    { id: 'mha', name: 'MHA', sub: s.rows.mha, g: H, ...run(b, H) },
+    { id: 'mqa', name: 'MQA', sub: s.rows.mqa, g: 1, ...run(b, 1) },
   ]);
   let mha = $derived(rows[0]);
   let mqa = $derived(rows[1]);
@@ -41,18 +49,18 @@
 <figure class="figure mb" class:dragging>
   <div class="figure-body">
     <div class="slider">
-      <label class="lab" for="mb-b">同时生成几条序列</label>
+      <label class="lab" for="mb-b">{s.batch}</label>
       <div class="track-wrap">
-        <input id="mb-b" type="range" min="0" max={bs.length - 1} step="1" bind:value={bi} aria-valuetext="{b} 条"
+        <input id="mb-b" type="range" min="0" max={bs.length - 1} step="1" bind:value={bi} aria-valuetext={s.batchValue(b)}
           onpointerdown={down} onpointerup={commit} onkeydown={() => { if (!dragging) down(); }} onkeyup={commit} onblur={commit} onpointercancel={commit} onlostpointercapture={commit} />
         <div class="ticks" aria-hidden="true">
           {#each bs as v, i}<span class:on={i === bi} style="left: {(i / (bs.length - 1)) * 100}%">{v}</span>{/each}
         </div>
       </div>
-      <output class="num" for="mb-b">{b}<small>条</small></output>
+      <output class="num" for="mb-b">{b}<small>{s.batchUnit}</small></output>
     </div>
 
-    <div class="chart" role="img" aria-label="每一步要从显存读的字节：MHA {gb(mha.bytes)} GB，MQA {gb(mqa.bytes)} GB；显存 80 GB">
+    <div class="chart" role="img" aria-label={s.aria(gb(mha.bytes), gb(mqa.bytes))}>
       <div class="axis-row" aria-hidden="true">
         <span></span>
         <span class="axis">
@@ -74,34 +82,34 @@
         </div>
       {/each}
       <div class="legend" aria-hidden="true">
-        <span><i class="sw w"></i>权重 13.5 GB，每一步读一次，{b} 条序列共用</span>
-        <span><i class="sw c"></i>KV cache，每条序列各一份</span>
-        <span><i class="sw m"></i>一张卡 80 GB</span>
+        <span><i class="sw w"></i>{s.legend.weights(b)}</span>
+        <span><i class="sw c"></i>{s.legend.cache}</span>
+        <span><i class="sw m"></i>{s.legend.memory}</span>
       </div>
     </div>
 
     <div class="readout">
       {#each rows as r (r.id)}
         <div class="stat">
-          <span class="v num" class:bad={!r.fits}>{r.fits ? tps(r.tps) : '放不下'}{#if r.fits}<small>token/s</small>{/if}</span>
-          <span class="k">{r.name}：一张卡每秒最多生成多少 token</span>
-          <span class="k2">{r.fits ? `每个 token 摊到读取 ${gb2(r.per)} GB` : `要 ${gb(r.bytes)} GB，最多放 ${capMha} 条`}；每条序列的缓存 {r.g === H ? '2 GiB' : '64 MiB'}</span>
+          <span class="v num" class:bad={!r.fits}>{r.fits ? tps(r.tps) : s.noFit}{#if r.fits}<small>token/s</small>{/if}</span>
+          <span class="k">{s.stats.k(r.name)}</span>
+          <span class="k2">{s.stats.k2(r.fits, gb2(r.per), gb(r.bytes), capMha, r.g === H)}</span>
         </div>
       {/each}
       <p class="state">
         {#if b <= 2}
-          只生成 {b} 条时，每一步读的主要是权重，两种做法差不多：MHA 每个 token 摊到 {gb2(mha.per)} GB，MQA {gb2(mqa.per)} GB。往右拖，让更多序列分摊权重。
+          {s.states.few(b, gb2(mha.per), gb2(mqa.per))}
         {:else if mha.fits}
-          {b} 条序列分摊 13.5 GB 的权重，可 MHA 的缓存每条各占 2 GiB，摊不掉：每个 token 摊到 {gb2(mha.per)} GB，条数再多也降不到 2.15 GB 以下。MQA 每条只占 64 MiB，摊到 {gb2(mqa.per)} GB。
+          {s.states.fits(b, gb2(mha.per), gb2(mqa.per))}
         {:else}
-          {b} 条序列的 MHA 缓存加上权重要 {gb(mha.bytes)} GB，一张卡放不下（最多 {capMha} 条，每秒约 {tps(bestMha.tps)} 个 token）。MQA 只要 {gb(mqa.bytes)} GB，每秒约 {tps(mqa.tps)} 个，是 MHA 放满时的 {(mqa.tps / bestMha.tps).toFixed(1)} 倍。
+          {s.states.over(b, gb(mha.bytes), capMha, tps(bestMha.tps), gb(mqa.bytes), tps(mqa.tps), (mqa.tps / bestMha.tps).toFixed(1))}
         {/if}
       </p>
     </div>
   </div>
 
   <figcaption class="caption">
-    按形状算的估算，不是实测。模型取 Llama-2-7B 的形状（32 层，32 个头 × 128 维，权重 13.48 GB），每条序列都在 4096 个 token 的位置，缓存按 16 位算；MQA 版只把 K、V 改成 1 组，权重按不变算（Shazeer 2019 把省下的参数加进了 FFN，总参数不变）。每一步要把权重和所有序列的缓存从显存读一遍，时间取“读完的时间”和“算完的时间”中较大的一个，按 H100 SXM 的 3.35 TB/s 和 989 TFLOPS 算，不算激活、通信和内核开销；实际速度会更低。脚本 scripts/mqa/mqa_batch.py。
+    {s.caption}
   </figcaption>
 </figure>
 

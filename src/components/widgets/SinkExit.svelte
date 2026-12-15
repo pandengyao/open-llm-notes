@@ -4,9 +4,18 @@
   //   add a sink (gpt-oss style: one learnable scalar per head that enters the softmax denominator and has no value): weight can go to the sink, so the weights on real tokens sum to less than 1;
   //   output gate (Qwen3-Next style: softmax unchanged, output then multiplied by a gate between 0 and 1): the weight allocation is unchanged, the output is scaled down.
   // The reader changes one variable: "is any token relevant to the current one" (the score of the most relevant token). The other scores, v, the sink value, and the gate's form are all illustrative, not numbers from a model.
-  const words = ['我', '昨天', '在', '书店', '买', '了一'];
+  // Words come from the locale resources; the page passes the locale.
+  import type { Locale } from '../../i18n';
+  import { sinkExitText } from '../../i18n/widgets/SinkExit';
+  import Rich from '../common/Rich.svelte';
+  interface Props {
+    locale?: Locale; // page language, which picks the text in src/i18n/widgets/SinkExit.ts
+  }
+  let { locale = 'zh' }: Props = $props();
+  const s = sinkExitText(locale);
+  const words = s.words;
   const base = [0.3, -0.2, 0.1, 0, -0.3, 0.2];          // scores of the other tokens (illustrative)
-  const JR = 3;                                         // the most relevant token: 书店
+  const JR = 3;                                         // the most relevant token (the fourth word)
   const vv = [3, 5, 4, 6, 2, 5];                        // each token's v (illustrative; one number stands in for a vector)
   const SINK = 3;                                       // learnable sink score (illustrative)
   type Mode = 'plain' | 'sink' | 'gate';
@@ -34,33 +43,33 @@
   const pct = (x: number) => (x * 100).toFixed(1);
   let top = $derived(w.indexOf(Math.max(...w)));
   const modes: { id: Mode; label: string }[] = [
-    { id: 'plain', label: '普通 softmax' },
-    { id: 'sink', label: '加一个 sink' },
-    { id: 'gate', label: '输出门' },
+    { id: 'plain', label: s.modes.plain },
+    { id: 'sink', label: s.modes.sink },
+    { id: 'gate', label: s.modes.gate },
   ];
   function setMode(m: Mode) { if (m !== mode) note = 'mode'; mode = m; }
 </script>
 
 <figure class="figure se" class:dragging>
   <div class="figure-body">
-    <div class="pick" role="radiogroup" aria-label="多出来的权重怎么处理">
+    <div class="pick" role="radiogroup" aria-label={s.modesLabel}>
       {#each modes as m}
         <button type="button" class="chip-btn" role="radio" aria-checked={mode === m.id} onclick={() => setMode(m.id)}>{m.label}</button>
       {/each}
     </div>
 
     <div class="slider">
-      <label class="lab" for="se-r">“书店”和当前词的相关度</label>
+      <label class="lab" for="se-r">{s.relevance}</label>
       <div class="track-wrap">
-        <input id="se-r" type="range" min="0" max="8" step="0.5" bind:value={r} aria-valuetext="分数加 {r}"
+        <input id="se-r" type="range" min="0" max="8" step="0.5" bind:value={r} aria-valuetext={s.relevanceValue(r)}
           oninput={() => (note = 'r')}
           onpointerdown={() => (dragging = true)} onpointerup={() => (dragging = false)} onkeydown={() => (dragging = true)} onkeyup={() => (dragging = false)} onblur={() => (dragging = false)} onpointercancel={() => (dragging = false)} onlostpointercapture={() => (dragging = false)} />
-        <div class="ticks" aria-hidden="true"><span style="left: 0%">没有相关的词</span><span style="left: 100%">非常相关</span></div>
+        <div class="ticks" aria-hidden="true"><span style="left: 0%">{s.relevanceEnds[0]}</span><span style="left: 100%">{s.relevanceEnds[1]}</span></div>
       </div>
       <output class="num" for="se-r">+{r.toFixed(1)}</output>
     </div>
 
-    <div class="chart" role="img" aria-label="当前词对 6 个词{withSink ? '和 sink' : ''}的注意力权重">
+    <div class="chart" role="img" aria-label={s.aria(withSink)}>
       {#each words as wd, i}
         <div class="col">
           <div class="track">
@@ -77,41 +86,41 @@
           <div class="bar sinkbar" style="height: {Math.max(sinkW * 100, 0.8)}%"></div>
         </div>
         <span class="word">sink</span>
-        <span class="vtag">没有 v</span>
+        <span class="vtag">{s.noV}</span>
       </div>
     </div>
 
     <div class="readout">
       <div class="stat">
         <span class="v num">{pct(sumW)}<small>%</small></span>
-        <span class="k">6 个真实词上的权重合计</span>
-        <span class="k2">{withSink ? `其余 ${pct(sinkW)}% 给了 sink` : '普通 softmax 和输出门：一定是 100%'}</span>
+        <span class="k">{s.stats.sum.k}</span>
+        <span class="k2">{s.stats.sum.k2(withSink, pct(sinkW))}</span>
       </div>
       <div class="stat">
         <span class="v num">{o.toFixed(1)}</span>
-        <span class="k">输出（Σ 权重 × <i>v</i>{mode === 'gate' ? ' × 门' : ''}）</span>
-        <span class="k2">{mode === 'gate' ? `门 = ${gate.toFixed(2)}` : '没有任何词相关时，普通 softmax 的输出是 ' + o0.toFixed(1)}</span>
+        <span class="k"><Rich parts={s.stats.output.k(mode === 'gate')} /></span>
+        <span class="k2">{s.stats.output.k2(mode === 'gate', gate.toFixed(2), o0.toFixed(1))}</span>
       </div>
       <p class="state">
         {#if mode === 'plain'}
-          {r === 0 ? '没有词特别相关，全部权重仍必须分给这 6 个真实词，输出是它们 v 的加权平均，哪怕其中没有当前词要找的东西。' : `“书店”的分数加了 ${r.toFixed(1)}，权重集中到“${words[top]}”，输出向它的 v 靠拢。`}
+          {s.states.plain(r, words[top])}
         {:else if mode === 'sink'}
-          {r === 0 ? `没有词特别相关，权重大部分去了 sink（${pct(sinkW)}%）。sink 没有 v，所以输出从普通 softmax 的 ${o0.toFixed(1)} 降到 ${o.toFixed(1)}：让给 sink 的那份什么都不取。` : `“书店”的分数加了 ${r.toFixed(1)}，它的权重从 sink 那里抢了回来，sink 剩 ${pct(sinkW)}%。权重变了，是因为分母里多了一项。`}
+          {s.states.sink(r, pct(sinkW), o0.toFixed(1), o.toFixed(1))}
         {:else}
-          {r === 0 ? `门不进 softmax：同样的分数下，6 个词的权重和普通 softmax 一样。输出被门压小了（门 = ${gate.toFixed(2)}）：门管的是取回来的东西用多少，不管权重怎么分。` : `权重仍和普通 softmax 一样，只有输出被门乘了 ${gate.toFixed(2)}。相关度越大，门越开。`}
+          {s.states.gate(r, gate.toFixed(2))}
         {/if}
       </p>
     </div>
   </div>
 
   <figcaption class="caption">
-    示意：6 个词的分数、<i>v</i>、sink 的数（固定为 {SINK}）和门的形式（门 = sigmoid(相关度 − 2.5)）都是手工设定的，不是从模型里取的；<i>v</i> 用一个数代替一个向量。真实模型里的门由当前词的向量算出，每个头的每个维度各一个；有了门以后，训练出来的打分也会和没有门时不同（见下文 Qwen 的实测），这里为了对比，三种做法用同一组分数。
+    <Rich parts={s.caption(SINK)} />
   </figcaption>
 </figure>
 
 <style>
   .pick { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.4rem; }
-  i { font-family: 'KaTeX_Math', serif; font-size: 1.08em; }
+  figure :global(i) { font-family: 'KaTeX_Math', serif; font-size: 1.08em; }
   .slider { max-width: 38rem; margin: 0.8rem auto 0; display: grid; grid-template-columns: auto 1fr 3.2rem; align-items: start; gap: 1rem; }
   .slider .lab, .slider output { line-height: 36px; }
   .lab { font-size: 0.86rem; color: var(--soft); white-space: nowrap; }

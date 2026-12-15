@@ -6,6 +6,14 @@
   // Dense baseline: one SwiGLU FFN with as many parameters as N + 1 experts (intermediate size (N + 1) × 2048), all of it used by every token.
   // Compute counts only the multiply-adds of the FFN matmuls (one multiply-add per parameter); MoE also adds the router's N × 7168.
   // Attention, communication and load imbalance are not counted; they are discussed separately. Same formulas as scripts/moe/moe_params.py.
+  // Words come from the locale resources; the page passes the locale.
+  import type { Locale } from '../../i18n';
+  import { moeSparseText } from '../../i18n/widgets/MoeSparse';
+  interface Props {
+    locale?: Locale; // page language, which picks the text in src/i18n/widgets/MoeSparse.ts
+  }
+  let { locale = 'zh' }: Props = $props();
+  const s = moeSparseText(locale);
   const D = 7168, FF = 2048, K = 8, SH = 1, LAYERS = 58;
   const EXPERT = 3 * D * FF; // 44,040,192
   const stops = [8, 16, 32, 64, 128, 256, 512];
@@ -50,30 +58,30 @@
 <figure class="figure msp" class:dragging>
   <div class="figure-body">
     <div class="slider">
-      <label class="lab" for="msp-n">每层路由专家</label>
+      <label class="lab" for="msp-n">{s.experts}</label>
       <div class="track-wrap">
-        <input id="msp-n" type="range" min="0" max={stops.length - 1} step="1" value={si} aria-valuetext="{N} 个路由专家"
+        <input id="msp-n" type="range" min="0" max={stops.length - 1} step="1" value={si} aria-valuetext={s.expertsValue(N)}
           oninput={(e) => setSi(+(e.currentTarget as HTMLInputElement).value)}
           onpointerdown={() => (dragging = true)} onpointerup={() => (dragging = false)} onkeydown={() => (dragging = true)} onkeyup={() => (dragging = false)} onblur={() => (dragging = false)} onpointercancel={() => (dragging = false)} onlostpointercapture={() => (dragging = false)} />
         <div class="ticks" aria-hidden="true">
           {#each stops as v, i}<span class:on={i === si} style="left: {(i / (stops.length - 1)) * 100}%">{v}{v === 256 ? '（V3）' : ''}</span>{/each}
         </div>
       </div>
-      <output class="num" for="msp-n">{N}<small> 个</small></output>
+      <output class="num" for="msp-n">{N}<small>{s.unit}</small></output>
     </div>
 
     <div class="panels">
       <div class="panel">
-        <p class="ph">加宽的稠密 FFN<span>参数一样多，每个 token 全部用到</span></p>
-        <svg viewBox="-1 -1 {W + 2} {Hh + 2}" role="img" aria-label="稠密 FFN：{N + 1} 份参数全部参与计算">
+        <p class="ph">{s.dense.title}<span>{s.dense.sub}</span></p>
+        <svg viewBox="-1 -1 {W + 2} {Hh + 2}" role="img" aria-label={s.dense.label(N + 1)}>
           {#each cells as i}
             <rect x={cx(i)} y={cy(i)} width={CELL} height={CELL} rx="1.5" class="c on" style="opacity: {i < N + SH ? 0.85 : 0}" />
           {/each}
         </svg>
       </div>
       <div class="panel">
-        <p class="ph">MoE<span>{N} 个路由专家选 8 个，另有 1 个共享专家</span></p>
-        <svg viewBox="-1 -1 {W + 2} {Hh + 2}" role="img" aria-label="MoE：{N} 个路由专家里只有 8 个和 1 个共享专家参与计算">
+        <p class="ph">MoE<span>{s.moe.sub(N)}</span></p>
+        <svg viewBox="-1 -1 {W + 2} {Hh + 2}" role="img" aria-label={s.moe.label(N)}>
           {#each cells as i}
             {#if i === 0}
               <rect x={cx(i)} y={cy(i)} width={CELL} height={CELL} rx="1.5" class="c on shared" />
@@ -84,35 +92,35 @@
         </svg>
       </div>
     </div>
-    <p class="legend"><i class="sw on"></i>这一步要算的参数<i class="sw off"></i>放在显存里、这一步没用到<i class="sw sh"></i>共享专家（每个 token 都用）<span>一格 = 一个专家的参数（4404 万）</span></p>
+    <p class="legend"><i class="sw on"></i>{s.legend.on}<i class="sw off"></i>{s.legend.off}<i class="sw sh"></i>{s.legend.shared}<span>{s.legend.cell}</span></p>
 
     <div class="readout">
       <div class="stat">
         <span class="v num">{B(cur.total)}<small>B</small></span>
-        <span class="k">58 层 FFN 的参数（两种做法一样）</span>
-        <span class="k2">{si !== prevSi ? `${B(prev.total)}B → ${B(cur.total)}B` : 'V3 全模型约 671B，其中这部分约 656.5B'}</span>
+        <span class="k">{s.stats.params.k}</span>
+        <span class="k2">{si !== prevSi ? `${B(prev.total)}B → ${B(cur.total)}B` : s.stats.params.k2}</span>
       </div>
       <div class="stat">
         <span class="v num" class:bad={ratio > 2}>{G(cur.dense)}<small>G</small></span>
-        <span class="k">稠密：每个 token 每层的乘加</span>
-        <span class="k2">随参数一起涨</span>
+        <span class="k">{s.stats.dense.k}</span>
+        <span class="k2">{s.stats.dense.k2}</span>
       </div>
       <div class="stat">
         <span class="v num">{M(cur.moe)}<small>M</small></span>
-        <span class="k">MoE：每个 token 每层的乘加</span>
-        <span class="k2">其中路由器 {M(cur.router)}M，随 N 增长</span>
+        <span class="k">{s.stats.moe.k}</span>
+        <span class="k2">{s.stats.moe.k2(M(cur.router))}</span>
       </div>
       <p class="state">
         {#if si === prevSi}
-          V3 每层 256 个路由专家。同样多的参数做成一个稠密 FFN，每个 token 每层要做 {G(cur.dense)}G 次乘加；做成 MoE 只要 {M(cur.moe)}M，是稠密的 1/{ratio.toFixed(0)}。拖动滑块改专家个数。
+          {s.states.v3(G(cur.dense), M(cur.moe), ratio.toFixed(0))}
         {:else}
-          路由专家从 {stops[prevSi]} 个改成 {N} 个：参数从 {B(prev.total)}B 变成 {B(cur.total)}B，稠密做法的计算跟着变成 {G(cur.dense)}G；MoE 每个 token 仍只算 9 个专家，只有路由器从 {M(prev.router)}M 变成 {M(cur.router)}M。现在稠密是 MoE 的 {ratio.toFixed(ratio < 10 ? 1 : 0)} 倍。
+          {s.states.changed(stops[prevSi], N, B(prev.total), B(cur.total), G(cur.dense), M(prev.router), M(cur.router), ratio.toFixed(ratio < 10 ? 1 : 0))}
         {/if}
       </p>
     </div>
   </div>
   <figcaption class="caption">
-    专家大小、层数按 DeepSeek-V3 的 config.json：每个专家是 7168 → 2048 → 7168 的 SwiGLU（3 × 7168 × 2048 ≈ 4404 万参数），58 个 MoE 层，每个 token 选 8 个路由专家、另用 1 个共享专家。乘加只数 FFN 的矩阵乘（每个参数一次）和路由器打分，不算注意力、跨卡通信和负载不均。哪 8 个格子亮是随手挑的示意，真实的选择由路由器按每个 token 的输入决定。脚本：scripts/moe/moe_params.py。
+    {s.caption}
   </figcaption>
 </figure>
 

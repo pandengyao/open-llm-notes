@@ -5,6 +5,14 @@
   // split by write order into at most 32 segments, one bar per segment (earliest writes on the left, most recent on the right).
   import data from './DeltaCapacity.json';
   import { appear } from '../../lib/motion';
+  // Words come from the locale resources; the page passes the locale.
+  import type { Locale } from '../../i18n';
+  import { deltaCapacityText } from '../../i18n/widgets/DeltaCapacity';
+  interface Props {
+    locale?: Locale; // page language, which picks the text in src/i18n/widgets/DeltaCapacity.ts
+  }
+  let { locale = 'zh' }: Props = $props();
+  const s = deltaCapacityText(locale);
 
   const ns: number[] = data.n;
   let ni = $state(2); // default 128 pairs: exactly the dimension
@@ -28,8 +36,8 @@
 
 {#snippet pic(g: Geo)}
   {@const bw = (g.X1 - g.X0) / sum.length}
-  <svg viewBox="0 0 {g.VW} {g.VH}" class="pic {g.cls}" role="img" aria-label="写入 {n} 对以后，直接累加平均差 {pct(mean(sum))}%，delta 规则平均差 {pct(mean(delta))}%，最近写入的八分之一平均差 {pct(recent)}%">
-    {#each ['直接累加', 'delta 规则'] as label, row}
+  <svg viewBox="0 0 {g.VW} {g.VH}" class="pic {g.cls}" role="img" aria-label={s.aria(n, pct(mean(sum)), pct(mean(delta)), pct(recent))}>
+    {#each s.rows as label, row}
       {@const top = g.TOP[row]}
       {@const rule = row === 0 ? 'S ← S + v kᵀ' : 'S ← S + (v − S k) kᵀ'}
       {#if g.stacked}
@@ -50,18 +58,18 @@
         </g>
       {/key}
     {/each}
-    <text x={g.X0} y={g.endY} class="tick start">← 最早写入的</text>
-    <text x={g.X1} y={g.endY} class="tick end">最近写入的 →</text>
-    <text x={(g.X0 + g.X1) / 2} y={g.midY} class="tick mid">每根柱子 = 一段写入的平均读回误差</text>
+    <text x={g.X0} y={g.endY} class="tick start">{s.earliest}</text>
+    <text x={g.X1} y={g.endY} class="tick end">{s.latest}</text>
+    <text x={(g.X0 + g.X1) / 2} y={g.midY} class="tick mid">{s.barNote}</text>
   </svg>
 {/snippet}
 
 <figure class="figure dc">
   <div class="figure-body">
-    <div class="pick" role="radiogroup" aria-label="写入多少对">
-      <span class="lab">依次写入</span>
+    <div class="pick" role="radiogroup" aria-label={s.pickLabel}>
+      <span class="lab">{s.pickLead}</span>
       {#each ns as v, i}
-        <button type="button" class="chip-btn" role="radio" aria-checked={ni === i} onclick={() => (ni = i)}>{v} 对</button>
+        <button type="button" class="chip-btn" role="radio" aria-checked={ni === i} onclick={() => (ni = i)}>{s.pairs(v)}</button>
       {/each}
     </div>
 
@@ -71,34 +79,24 @@
     <div class="readout">
       <div class="stat">
         <span class="v num" class:bad={mean(sum) > 1.1}>{pct(mean(sum))}<small>%</small></span>
-        <span class="k">直接累加：平均差多少</span>
-        <span class="k2">新旧一视同仁，所有记录一起变糊</span>
+        <span class="k">{s.stats.sum.k}</span>
+        <span class="k2">{s.stats.sum.k2}</span>
       </div>
       <div class="stat">
         <span class="v num" class:bad={mean(delta) > 1.1}>{pct(mean(delta))}<small>%</small></span>
-        <span class="k">delta 规则：平均差多少</span>
-        <span class="k2">最早写入的那段差 {pct(oldest)}%</span>
+        <span class="k">{s.stats.delta.k}</span>
+        <span class="k2">{s.stats.delta.k2(pct(oldest))}</span>
       </div>
       <div class="stat">
         <span class="v num">{pct(recent)}<small>%</small></span>
-        <span class="k">delta 规则：最近 1/8 差多少</span>
-        <span class="k2">最后一对为 0%，因为这里 key 是单位向量、β = 1</span>
+        <span class="k">{s.stats.recent.k}</span>
+        <span class="k2">{s.stats.recent.k2}</span>
       </div>
-      <p class="state">
-        {#if n <= 16}
-          只写 16 对，远少于 128 维。累加时每条读回来都混着其余 15 条的残影；delta 规则写每一对之前先扣掉旧内容的“预测”，越晚写的越准。
-        {:else if n < 128}
-          写 {n} 对。累加的误差在所有位置一样高；delta 规则的误差从左往右下降：每次写入都会把和新 key 不正交的旧记录改掉一点，越早写的被改的次数越多。
-        {:else if n === 128}
-          写满 128 对，正好等于维度。累加已经接近 100%，读回来的东西和什么都没读差不多；delta 规则最近写入的八分之一平均差 {pct(recent)}%，比早期的低得多，最早写入的已经被覆盖。
-        {:else}
-          写 {n} 对，超过了维度。累加的残影比信号还大（超过 110% 的画成红色，比什么都不读还差）；delta 规则最近写入的那些误差仍然最低（最近八分之一平均差 {pct(recent)}%），早先的被新的顶掉。它自动变成“新的优先”，但只能存约 128 对。
-        {/if}
-      </p>
+      <p class="state">{s.state(n, pct(recent))}</p>
     </div>
   </div>
   <figcaption class="caption">
-    d = 128；key 是随机单位向量，value 的各分量独立、均值 0、方差 1；delta 规则取 β = 1、不衰减（α = 1）。每一种写入条数用 16 个随机种子取平均，差多少 = ‖S k − v‖ ÷ ‖v‖，100% 相当于什么都没读出来，超过 110% 的柱子画成红色。真实模型里 key、value 和 β 是学出来的，不是随机数，这里只看两种写法本身的差别。脚本：scripts/gated-deltanet/delta_widgets.py。
+    {s.caption}
   </figcaption>
 </figure>
 

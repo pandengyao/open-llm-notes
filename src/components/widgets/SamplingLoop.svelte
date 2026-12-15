@@ -5,12 +5,20 @@
   //   Readout = red-background tokens / generated tokens (160), computed from the same generation-time token ids as the red backgrounds.
   // The small chart on the right is drawn only for the greedy result of “书店” (bookstore): the loop of the last 10 tokens, and the model's average probability for that loop on each pass.
   // Switching the opening loads a different data set, cross-faded as a whole; switching to another generation also cross-fades.
+  // Words come from the locale resources; the page passes the locale.
+  import type { Locale } from '../../i18n';
+  import { samplingLoopText } from '../../i18n/widgets/SamplingLoop';
+  interface Props {
+    locale?: Locale; // page language, which picks the text in src/i18n/widgets/SamplingLoop.ts
+  }
+  let { locale = 'zh' }: Props = $props();
+  const s = samplingLoopText(locale);
   import { fade } from 'svelte/transition';
   import { t } from '../../lib/motion';
   import data from './sampling-loop.json';
 
   const rows = data.rows;
-  const runLabel: Record<string, string> = { greedy: '贪心', s0: '采样第 1 次', s1: '采样第 2 次', s2: '采样第 3 次' };
+  const runLabel = s.runs;
   let pi = $state(0);
   let run = $state('greedy');
   let row = $derived(rows[pi]);
@@ -18,31 +26,31 @@
   let laps = $derived(row.loopMeanP.slice(0, 10));
   // The small chart on the right belongs only to the greedy result of “书店”; when switching to another result, clear the bars and state that this item isn't computed, so the old chart isn't mistaken for the current result's statistics
   let lapsOn = $derived(run === 'greedy' && laps.length > 0);
-  let lapsOff = $derived(run !== 'greedy' ? '当前是采样结果：这一项只对贪心结果算' : '这个开头的贪心结果末尾不是严格的短循环，没有算');
+  let lapsOff = $derived(s.lapsOff(run !== 'greedy'));
   const show = (w: string) => w.replace(/\n/g, '↵');
   const pct = (x: number) => (x * 100).toFixed(1);
   let note = $derived.by(() => {
     if (run === 'greedy') {
       return laps.length
-        ? `贪心：每一步都选第一名。陷入“我读了两遍，感觉非常有趣，”的循环以后就出不来了，${cur.n} 个 token 里有 ${cur.hits} 个在重复前文。`
-        : `贪心：第一段故事讲完，又从“有一天”开始一字不差地讲了一遍，${cur.n} 个 token 里有 ${cur.hits} 个在重复前文。`;
+        ? s.notes.greedyLoop(cur.n, cur.hits)
+        : s.notes.greedyRepeat(cur.n, cur.hits);
     }
     const r = cur.rep4;
-    const head = `采样（温度 0.7、top-p 0.8、top-k 20）`;
-    if (r > 0.6) return `${head}也会陷入循环：这一次 ${cur.n} 个 token 里有 ${cur.hits} 个在重复前文。采样降低了陷入循环的可能，但不能保证避免。`;
-    if (r > 0.3) return `${head}：这一次 ${cur.n} 个 token 里有 ${cur.hits} 个在重复前文，重复的片段不少，但没有锁死在同一段循环里。`;
-    return `${head}：这一次 ${cur.n} 个 token 里只有 ${cur.hits} 个在重复前文。每一步按概率抽，偶尔抽到第二、三名，就跳出了原来的循环。`;
+    const head = s.notes.head;
+    if (r > 0.6) return s.notes.stuck(head, cur.n, cur.hits);
+    if (r > 0.3) return s.notes.some(head, cur.n, cur.hits);
+    return s.notes.free(head, cur.n, cur.hits);
   });
 </script>
 
 <figure class="figure loop">
   <div class="figure-body">
     <div class="bar-row">
-      <div class="grp" role="radiogroup" aria-label="开头">
-        {#each rows as r, i}<button type="button" class="tab" role="radio" aria-checked={pi === i} onclick={() => (pi = i)}>{r.prompt}……</button>{/each}
+      <div class="grp" role="radiogroup" aria-label={s.ctxLabel}>
+        {#each rows as r, i}<button type="button" class="tab" role="radio" aria-checked={pi === i} onclick={() => (pi = i)}>{r.prompt}{s.ellipsis}</button>{/each}
       </div>
     </div>
-    <div class="modes" role="radiogroup" aria-label="怎么生成">
+    <div class="modes" role="radiogroup" aria-label={s.runsLabel}>
       {#each row.runs as r}<button type="button" class="chip-btn" role="radio" aria-checked={run === r.id} onclick={() => (run = r.id)}>{runLabel[r.id]}</button>{/each}
     </div>
 
@@ -51,7 +59,7 @@
         <p class="text" in:fade={t(2)}><span class="prompt">{row.prompt}</span>{#each cur.toks as [w, rep]}<span class:rep={rep}>{show(w as string)}</span>{/each}</p>
       {/key}
       <div class="laps" class:off={!lapsOn}>
-        <p class="lt">同一段循环第几次出现<br />模型给它的平均概率<span class="lsrc">“书店”的贪心结果</span></p>
+        <p class="lt">{s.lapsTitle[0]}<br />{s.lapsTitle[1]}<span class="lsrc">{s.lapsSrc}</span></p>
         <div class="lap-list">
           <div aria-hidden={!lapsOn}>
             {#each Array(10) as _, k}
@@ -70,19 +78,19 @@
     <div class="readout">
       <div class="stat">
         <span class="v num" class:bad={cur.rep4 > 0.5}>{pct(cur.rep4)}<small>%</small></span>
-        <span class="k">在重复前文的 token（红底）</span>
-        <span class="k2">{cur.n} 个 token 里 {cur.hits} 个：以它结尾的 4 个 token 前面出现过</span>
+        <span class="k">{s.stats.rep.k}</span>
+        <span class="k2">{s.stats.rep.k2(cur.n, cur.hits)}</span>
       </div>
       <div class="stat">
         <span class="v num">{laps.length && run === 'greedy' ? `${pct(laps[0])}% → ${pct(laps[laps.length - 1])}%` : '—'}</span>
-        <span class="k">循环第 1 次 → 第 {laps.length || 10} 次出现时的平均概率</span>
-        <span class="k2">{lapsOn ? '只对“书店”的贪心结果算：每重复一次，模型对这段循环更有把握' : lapsOff}</span>
+        <span class="k">{s.stats.laps.k(laps.length || 10)}</span>
+        <span class="k2">{lapsOn ? s.stats.laps.k2 : lapsOff}</span>
       </div>
       {#key pi + run}<p class="state" in:fade={t(2)}>{note}</p>{/key}
     </div>
   </div>
   <figcaption class="caption">
-    Qwen3-0.6B-Base 实测（float32），每次生成 160 个 token，不提前停。采样用 Qwen3 模型卡给非思考模式的推荐设置：温度 0.7、top-p 0.8、top-k 20，随机种子 0、1、2。红底是在重复前文的 token，读数是红底 token 占全部 160 个的比例。“平均概率”是模型给这段循环里每个 token 的概率取平均，做法同 Holtzman 等 2019（arXiv 1904.09751）图 4。只跑了两个开头、各三次采样，不能代表陷入循环的频率。↵ 是换行。
+    {s.caption}
   </figcaption>
 </figure>
 

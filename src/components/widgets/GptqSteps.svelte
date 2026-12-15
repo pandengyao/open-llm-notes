@@ -7,6 +7,14 @@
   //   The grid is fixed at …, −1, 0, 1, … (step 1); the range is not re-searched.
   //   H = 2XXᵀ = [[2,2],[2,4]], H⁻¹ = [[1,−0.5],[−0.5,0.5]]; the first column's error e = 0.4 is compensated into the second column as −e·H⁻¹₁₂ / H⁻¹₁₁ = +0.2.
   // Only one variable changes at a time: the “下一步” (Next) button walks through three steps; the two methods, “各自取整” (round each independently) and “GPTQ”, can be paused at the same step for comparison.
+  // Words come from the locale resources; the page passes the locale.
+  import type { Locale } from '../../i18n';
+  import { gptqStepsText } from '../../i18n/widgets/GptqSteps';
+  interface Props {
+    locale?: Locale; // page language, which picks the text in src/i18n/widgets/GptqSteps.ts
+  }
+  let { locale = 'zh' }: Props = $props();
+  const tx = gptqStepsText(locale);
   type Mode = 'rtn' | 'gptq';
   const X = [[1, 0], [1, 1]];
   const Y = [0.8, 0.4];
@@ -16,16 +24,16 @@
 
   const steps: Record<Mode, { w: number[]; done: boolean[]; label: string; note: string }[]> = {
     rtn: [
-      { w: [0.4, 0.4], done: [false, false], label: '原来的权重', note: '两个权重都是 0.4，输出就是原来的 [0.8, 0.4]，误差 0。格点只有 0 和 1（步长 1），0.4 落在中间偏 0 的地方。' },
-      { w: [0, 0.4], done: [true, false], label: '量化第 1 个', note: '第 1 个权重取最近的格点 0。它只在样本 1 上有输入，所以样本 1 的输出少了 0.4，样本 2 不受影响。' },
-      { w: [0, 0.4], done: [true, false], label: '（不补偿）', note: '各自取整不看输入，第 2 个权重原样不动，误差还是 0.40。' },
-      { w: [0, 0], done: [true, true], label: '量化第 2 个', note: '第 2 个也取最近的格点 0。两条样本的输出都成了 0，误差 0.89。每个权重各自的误差都已经最小，输出误差却没有最小：GPTQ 走完是 0.63。' },
+      { w: [0.4, 0.4], done: [false, false], ...tx.steps.rtn[0] },
+      { w: [0, 0.4], done: [true, false], ...tx.steps.rtn[1] },
+      { w: [0, 0.4], done: [true, false], ...tx.steps.rtn[2] },
+      { w: [0, 0], done: [true, true], ...tx.steps.rtn[3] },
     ],
     gptq: [
-      { w: [0.4, 0.4], done: [false, false], label: '原来的权重', note: '两个权重都是 0.4，输出就是原来的 [0.8, 0.4]，误差 0。格点只有 0 和 1（步长 1），0.4 落在中间偏 0 的地方。' },
-      { w: [0, 0.4], done: [true, false], label: '量化第 1 个', note: '和各自取整一样：第 1 个权重取最近的格点 0，样本 1 的输出少了 0.4，误差 0.40。' },
-      { w: [0, 0.6], done: [true, false], label: '补偿第 2 个', note: '还没量化的第 2 个权重加 0.2，变成 0.6：在第 1 个已经是 0 的前提下，这是让两条样本平方误差之和最小的值。误差从 0.40 降到 0.28。' },
-      { w: [0, 1], done: [true, true], label: '量化第 2 个', note: '0.6 离 1 更近，取 1。最后误差 0.63，比各自取整的 0.89 小，但不是 0：补偿只能减小误差，不能保证消掉。' },
+      { w: [0.4, 0.4], done: [false, false], ...tx.steps.gptq[0] },
+      { w: [0, 0.4], done: [true, false], ...tx.steps.gptq[1] },
+      { w: [0, 0.6], done: [true, false], ...tx.steps.gptq[2] },
+      { w: [0, 1], done: [true, true], ...tx.steps.gptq[3] },
     ],
   };
   let mode: Mode = $state('gptq');
@@ -50,12 +58,12 @@
 </script>
 
 {#snippet pl(g: Geo)}
-  <svg viewBox="0 0 {g.VW} {g.VH}" class="pl {g.cls}" role="img" aria-label="两个权重分别是 {w[0]} 和 {w[1]}，两条样本的输出是 {y[0].toFixed(2)} 和 {y[1].toFixed(2)}，原来是 0.8 和 0.4">
+  <svg viewBox="0 0 {g.VW} {g.VH}" class="pl {g.cls}" role="img" aria-label={tx.plotLabel(w[0], w[1], y[0].toFixed(2), y[1].toFixed(2))}>
     <defs>
       <marker id="gs-arr-{g.cls}" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L8,4 L0,8 z" class="arrhead" /></marker>
     </defs>
-    <text x={(g.L + g.R) / 2} y="14" class="hd">权重和格点</text>
-    <text x={g.hd2[0]} y={g.hd2[1]} class="hd">这一层的输出</text>
+    <text x={(g.L + g.R) / 2} y="14" class="hd">{tx.weights}</text>
+    <text x={g.hd2[0]} y={g.hd2[1]} class="hd">{tx.output}</text>
     {#each [0, 1] as j}
       <text x="10" y={g.WY[j] + 4} class="rl">w<tspan baseline-shift="sub" font-size="10">{j + 1}</tspan></text>
       <line x1={g.L} x2={g.R} y1={g.WY[j]} y2={g.WY[j]} class="axis" />
@@ -74,27 +82,27 @@
     <text x={nx(g, 0.62) + 8} y={(g.WY[0] + g.WY[1]) / 2 + 4} class="comp-t" class:on={comp}>+0.2</text>
 
     {#each [0, 1] as tt}
-      <text x={g.BX - 10} y={g.OY[tt] + 4} class="rl end">样本 {tt + 1}</text>
+      <text x={g.BX - 10} y={g.OY[tt] + 4} class="rl end">{tx.sample(tt + 1)}</text>
       <line x1={bx(g, 0)} x2={bx(g, 0)} y1={g.OY[tt] - 12} y2={g.OY[tt] + 12} class="axis" />
       <rect x={bx(g, 0)} y={g.OY[tt] - 8} height="16" rx="2" class="bar" style="width: {Math.max(y[tt], 0) * g.BW}px" />
       <line x1={bx(g, Y[tt])} x2={bx(g, Y[tt])} y1={g.OY[tt] - 13} y2={g.OY[tt] + 13} class="ref" />
       <text x={bx(g, 1) + 6} y={g.OY[tt] + 4} class="ov num">{y[tt].toFixed(1)}</text>
     {/each}
-    <text x={bx(g, 0.8)} y={g.OY[1] + 30} class="tk">虚线 = 原输出</text>
+    <text x={bx(g, 0.8)} y={g.OY[1] + 30} class="tk">{tx.refLine}</text>
   </svg>
 {/snippet}
 
 <figure class="figure gs">
   <div class="figure-body">
-    <div class="pick" role="radiogroup" aria-label="做法">
-      <button type="button" class="chip-btn" role="radio" aria-checked={mode === 'rtn'} onclick={() => (mode = 'rtn')}>各自取整（RTN）</button>
-      <button type="button" class="chip-btn" role="radio" aria-checked={mode === 'gptq'} onclick={() => (mode = 'gptq')}>GPTQ：量化一个，补偿后面的</button>
+    <div class="pick" role="radiogroup" aria-label={tx.modesLabel}>
+      <button type="button" class="chip-btn" role="radio" aria-checked={mode === 'rtn'} onclick={() => (mode = 'rtn')}>{tx.modes.rtn}</button>
+      <button type="button" class="chip-btn" role="radio" aria-checked={mode === 'gptq'} onclick={() => (mode = 'gptq')}>{tx.modes.gptq}</button>
     </div>
-    <div class="steps" role="group" aria-label="步骤">
+    <div class="steps" role="group" aria-label={tx.stepsLabel}>
       {#each steps[mode] as s, i}
         <button type="button" class="step-btn" aria-pressed={si === i} onclick={() => (si = i)}><span class="n">{i}</span>{s.label}</button>
       {/each}
-      <button type="button" class="step-btn next" onclick={() => (si = (si + 1) % 4)}>{si === 3 ? '从头再来' : '下一步'}</button>
+      <button type="button" class="step-btn next" onclick={() => (si = (si + 1) % 4)}>{tx.next(si === 3)}</button>
     </div>
 
     {@render pl(WIDE)}
@@ -103,19 +111,19 @@
     <div class="readout">
       <div class="stat">
         <span class="v num" class:bad={e > 0.6}>{e.toFixed(2)}</span>
-        <span class="k">输出误差 ‖ŵX − wX‖</span>
-        <span class="k2">两条样本输出差的平方和再开方</span>
+        <span class="k">{tx.stats.err.k}</span>
+        <span class="k2">{tx.stats.err.k2}</span>
       </div>
       <div class="stat">
-        <span class="v num">{(mode === 'rtn' ? err([0, 0]) : err([0, 1])).toFixed(2)}<small>对比 {finalOther.toFixed(2)}</small></span>
-        <span class="k">这种做法走完三步的误差</span>
-        <span class="k2">后面的小字是另一种做法走完的误差</span>
+        <span class="v num">{(mode === 'rtn' ? err([0, 0]) : err([0, 1])).toFixed(2)}<small>{tx.stats.final.vs(finalOther.toFixed(2))}</small></span>
+        <span class="k">{tx.stats.final.k}</span>
+        <span class="k2">{tx.stats.final.k2}</span>
       </div>
       {#key `${mode}-${si}`}<p class="state" in:fade={t(2)}>{st.note}</p>{/key}
     </div>
   </div>
   <figcaption class="caption">
-    示意数据（不是模型实测）：一行两个权重，两条校准输入。通道 1 只在样本 1 上有输入，通道 2 两条样本都有，所以样本 1 的输出是 w₁ + w₂，样本 2 是 w₂。格点固定在整数上（步长 1）。补偿量按 GPTQ 的公式算：δw₂ = −e₁ · [H⁻¹]₁₂ / [H⁻¹]₁₁ = −0.4 × (−0.5) / 1 = 0.2，其中 H = 2XXᵀ。脚本 scripts/gptq/two_columns.py。
+    {tx.caption}
   </figcaption>
 </figure>
 

@@ -4,6 +4,14 @@
   // - Rotation (RoPE): q = R(mθ)q₀, k = R(nθ)k₀. The dot product = q₀ᵀ R((n−m)θ) k₀, which depends only on n − m.
   // Only one pair of dimensions (one 2D plane) is drawn, and the vectors and θ are illustrative; a real model has dozens of dimension pairs per head, each with its own θ.
   // Only one variable changes at a time: the slider changes only "how far both are shifted"; the gap between them is chosen separately with the buttons above.
+  // Words come from the locale resources; the page passes the locale.
+  import type { Locale } from '../../i18n';
+  import { ropeRotationText } from '../../i18n/widgets/RopeRotation';
+  interface Props {
+    locale?: Locale; // page language, which picks the text in src/i18n/widgets/RopeRotation.ts
+  }
+  let { locale = 'zh' }: Props = $props();
+  const s = ropeRotationText(locale);
   const TH = 0.45;                       // radians rotated per position (illustrative)
   const q0 = [1.0, 0.25], k0 = [0.75, -0.55];
   const P = 0.7;                          // length of the position vector (illustrative)
@@ -58,7 +66,7 @@
   {@const { CX, CY, R } = g}
   {@const tq = tip(g, cur.q)}
   {@const tk = tip(g, cur.k)}
-  <svg viewBox="0 0 {g.VW} {g.VH}" class={g.cls} role="img" aria-label="q 在第 {cur.m} 个位置，k 在第 {cur.n} 个位置，内积 {f2(score)}">
+  <svg viewBox="0 0 {g.VW} {g.VH}" class={g.cls} role="img" aria-label={s.aria(cur.m, cur.n, f2(score))}>
     <circle cx={CX} cy={CY} r={R} class="ring" />
     <line x1={CX - R - 10} y1={CY} x2={CX + R + 10} y2={CY} class="axis" />
     <line x1={CX} y1={CY - R - 10} x2={CX} y2={CY + R + 10} class="axis" />
@@ -69,36 +77,36 @@
     <circle cx={tq[0]} cy={tq[1]} r="4" class="qd" />
     <text x={tq[0] + 8} y={tq[1] - 6} class="vq">q<tspan dy="4" class="sub">{cur.m}</tspan></text>
     <text x={tk[0] + 8} y={tk[1] + 14} class="vk">k<tspan dy="4" class="sub">{cur.n}</tspan></text>
-    <text x={CX} y={g.capY} class="cap">一对维度上的 q、k（示意）</text>
+    <text x={CX} y={g.capY} class="cap">{s.circleCap}</text>
 
-    <text x={g.gcap[0]} y={g.gcap[1]} class="cap left">内积随“整体往后挪”的变化</text>
+    <text x={g.gcap[0]} y={g.gcap[1]} class="cap left">{s.curveCap}</text>
     <line x1={g.GX} y1={gy(g, 0)} x2={g.GX + g.GW} y2={gy(g, 0)} class="axis" />
     <path d={line(g, other)} class="ghost" />
     <path d={line(g, curve)} class="curve" class:bad={mode === 'add'} />
     <circle cx={gx(g, shift)} cy={gy(g, score)} r="4.5" class="now" class:bad={mode === 'add'} />
     <text x={g.GX} y={g.GY + g.GH + 20} class="tick">0</text>
-    <text x={g.GX + g.GW} y={g.GY + g.GH + 20} class="tick end">挪 {MAXS} 格</text>
-    <text x={g.GX + g.GW + 6} y={gy(g, curve[MAXS]) + 4} class="tag">{mode === 'rope' ? '旋转' : '相加'}</text>
-    <text x={g.GX + g.GW + 6} y={gy(g, other[MAXS]) + 4} class="tag soft">{mode === 'rope' ? '相加' : '旋转'}</text>
+    <text x={g.GX + g.GW} y={g.GY + g.GH + 20} class="tick end">{s.shifted(MAXS)}</text>
+    <text x={g.GX + g.GW + 6} y={gy(g, curve[MAXS]) + 4} class="tag">{mode === 'rope' ? s.tags.rope : s.tags.add}</text>
+    <text x={g.GX + g.GW + 6} y={gy(g, other[MAXS]) + 4} class="tag soft">{mode === 'rope' ? s.tags.add : s.tags.rope}</text>
   </svg>
 {/snippet}
 
 <figure class="figure rope" class:dragging>
   <div class="figure-body">
     <div class="top">
-      <div class="modes" role="radiogroup" aria-label="怎么给 q、k 加位置">
-        <button type="button" class="chip-btn" role="radio" aria-checked={mode === 'add'} onclick={() => (mode = 'add')}>加一个位置向量</button>
-        <button type="button" class="chip-btn" role="radio" aria-checked={mode === 'rope'} onclick={() => (mode = 'rope')}>按位置旋转（RoPE）</button>
+      <div class="modes" role="radiogroup" aria-label={s.modesLabel}>
+        <button type="button" class="chip-btn" role="radio" aria-checked={mode === 'add'} onclick={() => (mode = 'add')}>{s.modes.add}</button>
+        <button type="button" class="chip-btn" role="radio" aria-checked={mode === 'rope'} onclick={() => (mode = 'rope')}>{s.modes.rope}</button>
       </div>
-      <div class="gaps" role="radiogroup" aria-label="两个词相隔多远">
-        <span class="lab">相隔</span>
-        {#each gaps as g}<button type="button" class="step-btn" role="radio" aria-checked={gap === g} onclick={() => (gap = g)}>{g} 个位置</button>{/each}
+      <div class="gaps" role="radiogroup" aria-label={s.gapsLabel}>
+        <span class="lab">{s.gapsLead}</span>
+        {#each gaps as g}<button type="button" class="step-btn" role="radio" aria-checked={gap === g} onclick={() => (gap = g)}>{s.gap(g)}</button>{/each}
       </div>
     </div>
 
     <div class="slider">
-      <label class="lab" for="rr-s">两个词一起往后挪</label>
-      <input id="rr-s" type="range" min="0" max={MAXS} step="1" bind:value={shift} aria-valuetext="往后挪 {shift} 个位置"
+      <label class="lab" for="rr-s">{s.shift}</label>
+      <input id="rr-s" type="range" min="0" max={MAXS} step="1" bind:value={shift} aria-valuetext={s.shiftValue(shift)}
         onpointerdown={() => (dragging = true)} onpointerup={() => (dragging = false)} onkeydown={() => (dragging = true)} onkeyup={() => (dragging = false)} onblur={() => (dragging = false)} onpointercancel={() => (dragging = false)} />
       <output class="num">{shift}</output>
     </div>
@@ -109,25 +117,25 @@
     <div class="readout">
       <div class="stat">
         <span class="v num" class:bad={mode === 'add' && Math.abs(score - base) > 0.01}>{f2(score)}</span>
-        <span class="k">q 和 k 的内积</span>
-        <span class="k2">q 在第 {cur.m} 位，k 在第 {cur.n} 位</span>
+        <span class="k">{s.stats.score.k}</span>
+        <span class="k2">{s.stats.score.k2(cur.m, cur.n)}</span>
       </div>
       <div class="stat">
         <span class="v num" class:bad={mode === 'add'}>{f2(spread)}</span>
-        <span class="k">挪 0 到 {MAXS} 格，内积最大最小差多少</span>
-        <span class="k2">相隔都是 {gap} 个位置</span>
+        <span class="k">{s.stats.range.k(MAXS)}</span>
+        <span class="k2">{s.stats.range.k2(gap)}</span>
       </div>
       <p class="state" class:bad={mode === 'add' && shift > 0} class:good={mode === 'rope' && shift > 0}>
         {#if mode === 'rope'}
-          {#if shift === 0}两个向量各转过自己位置那么多角度。往右拖滑块：两个都多转同样的角度，夹角不变，内积也不变。{:else}两个都多转了 {shift} 格的角度，夹角没变，内积还是 {f2(score)}。分数只认“相隔 {gap} 个位置”。{/if}
+          {s.states.rope(shift, f2(score), gap)}
         {:else}
-          {#if shift === 0}位置向量直接加到 q、k 上。往右拖滑块，看相隔同样远的两个词，分数会不会变。{:else}相隔还是 {gap} 个位置，内积从 {f2(base)} 变成了 {f2(score)}：分数里混进了“它们在第几个位置”。{/if}
+          {s.states.add(shift, gap, f2(base), f2(score))}
         {/if}
       </p>
     </div>
   </div>
   <figcaption class="caption">
-    示意：只画一对维度，q、k 的内容和每个位置转过的角度（0.45 弧度）都是手选的数。“相加”这一边把一个随位置旋转、长度固定的向量直接加在 q、k 上，代表加法式的位置编码；淡色线是另一种做法在同样设置下的曲线，方便对照。真实的 RoPE 每个头有几十对维度，每对用不同的转速。
+    {s.caption}
   </figcaption>
 </figure>
 

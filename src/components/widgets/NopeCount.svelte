@@ -4,6 +4,14 @@
   // value is 1 only on the start token <bos> and 0 elsewhere → the output at position n = 1/n. A later FFN then turns 1/n into n.
   // Two toggles: the mask (causal / bidirectional) and whether there is a <bos> at the start. Flip only one at a time.
   // These are parameters constructed in the paper's proof, not a trained model; the values are exact for these parameters.
+  // Words come from the locale resources; the page passes the locale.
+  import type { Locale } from '../../i18n';
+  import { nopeCountText } from '../../i18n/widgets/NopeCount';
+  interface Props {
+    locale?: Locale; // page language, which picks the text in src/i18n/widgets/NopeCount.ts
+  }
+  let { locale = 'zh' }: Props = $props();
+  const s = nopeCountText(locale);
   const T = 8;
   let causal = $state(true);
   let bos = $state(true);
@@ -21,7 +29,7 @@
     for (let d = 1; d <= T; d++) { const n = Math.round(x * d); if (Math.abs(n / d - x) < 1e-9) return n === 0 ? '0' : d === 1 ? String(n) : `${n}/${d}`; }
     return x.toFixed(3);
   };
-  let labels = $derived(Array.from({ length: T }, (_, j) => (bos && j === 0 ? '⟨bos⟩' : '啊')));
+  let labels = $derived(Array.from({ length: T }, (_, j) => (bos && j === 0 ? '⟨bos⟩' : s.filler)));
   const C = 34, GX = 70, GY = 34;
   // Narrow drawing for phones (300 units, shown at about 0.88×): the output bars sit right next to the matrix rows
   // they belong to and the captions are shortened or split; the wide drawing is 600 units and its labels shrank to
@@ -31,44 +39,26 @@
   let last = $state<'mask' | 'input' | null>(null);
   function setMask(v: boolean) { if (causal !== v) { causal = v; last = 'mask'; } }
   function setInput(v: boolean) { if (bos !== v) { bos = v; last = 'input'; } }
-  const CLOSE = 'softmax 求的是平均，不是个数，遮罩自己数不出前面有几个词。';
-  const ANCHOR = '遮罩决定平均几个，起始标记给了一个可数的锚。';
-  let stateText = $derived.by(() => {
-    if (causal && bos) {
-      if (last === 'mask') return `换回因果遮罩：第 n 行只看前 n 个词，权重各 1/n，只有起始标记的 value 是 1，输出变成 1/n，8 行各不相同。${ANCHOR}`;
-      if (last === 'input') return `遮罩没变，开头换回起始标记：它的 value 是 1，第 n 行平均 n 个词，输出变成 1/n，8 行各不相同。${ANCHOR}`;
-      return `第 n 行看得见 n 个词，权重各 1/n，只有起始标记的 value 是 1，所以输出正好是 1/n。位置是遮罩和起始标记一起给的：${ANCHOR}`;
-    }
-    if (causal && !bos) {
-      if (last === 'mask') return `换成因果遮罩，输入还是 8 个“啊”：每行看到的个数不同了，可 value 全是 0，平均几个都是 0。${CLOSE}`;
-      return `遮罩没变，只把起始标记换成同样的“啊”：value 全是 0，每行都在对相同的数求平均，平均 1 个和平均 8 个一样。${CLOSE}`;
-    }
-    if (!causal && bos) {
-      if (last === 'input') return '遮罩还是双向，开头换回起始标记：每一行都看得见全部 8 个词，输出都是 1/8。每一行看到的集合一样，位置分不出来。';
-      return '换成双向：每一行都看得见全部 8 个词，输出都是 1/8。起始标记还在，可每一行看到的集合一样，位置分不出来。';
-    }
-    if (last === 'input') return '遮罩还是双向，把起始标记换成同样的“啊”：所有行看到的完全相同，输出也完全相同，都是 0。';
-    return '换成双向，输入是 8 个相同的“啊”：所有行看到的完全相同，输出也完全相同，都是 0。';
-  });
+  let stateText = $derived(s.state(causal, bos, last));
 </script>
 
 <figure class="figure nope">
   <div class="figure-body">
     <div class="top">
-      <div class="grp" role="radiogroup" aria-label="注意力遮罩">
-        <span class="lab">遮罩</span>
-        <button type="button" class="chip-btn" role="radio" aria-checked={causal} onclick={() => setMask(true)}>因果：只看前文</button>
-        <button type="button" class="chip-btn" role="radio" aria-checked={!causal} onclick={() => setMask(false)}>双向：前后都看</button>
+      <div class="grp" role="radiogroup" aria-label={s.maskLabel}>
+        <span class="lab">{s.mask}</span>
+        <button type="button" class="chip-btn" role="radio" aria-checked={causal} onclick={() => setMask(true)}>{s.masks.causal}</button>
+        <button type="button" class="chip-btn" role="radio" aria-checked={!causal} onclick={() => setMask(false)}>{s.masks.bidirectional}</button>
       </div>
-      <div class="grp" role="radiogroup" aria-label="输入">
-        <span class="lab">输入</span>
-        <button type="button" class="step-btn" role="radio" aria-checked={bos} onclick={() => setInput(true)}>起始标记 + 7 个“啊”</button>
-        <button type="button" class="step-btn" role="radio" aria-checked={!bos} onclick={() => setInput(false)}>8 个“啊”，没有起始标记</button>
+      <div class="grp" role="radiogroup" aria-label={s.inputLabel}>
+        <span class="lab">{s.input}</span>
+        <button type="button" class="step-btn" role="radio" aria-checked={bos} onclick={() => setInput(true)}>{s.inputs.bos}</button>
+        <button type="button" class="step-btn" role="radio" aria-checked={!bos} onclick={() => setInput(false)}>{s.inputs.plain}</button>
       </div>
     </div>
 
-    <svg viewBox="0 0 600 352" class="wide" role="img" aria-label="8 个位置的输出，有 {distinct} 种不同的值">
-      <text x={GX + (T * C) / 2} y={18} class="cap">注意力权重（行：当前词，列：被看的词）</text>
+    <svg viewBox="0 0 600 352" class="wide" role="img" aria-label={s.aria(distinct)}>
+      <text x={GX + (T * C) / 2} y={18} class="cap">{s.weightsHead}</text>
       {#each Array(T) as _, i}
         <text x={GX - 8} y={GY + i * C + C / 2 + 4} class="rl">{labels[i]}</text>
         <text x={GX + i * C + C / 2} y={GY + T * C + 16} class="cl">{labels[i]}</text>
@@ -77,17 +67,17 @@
             class="cell" class:on={sees(i, j, causal)} class:bos={bos && j === 0 && sees(i, j, causal)} />
         {/each}
       {/each}
-      <text x={GX + (T * C) / 2} y={GY + T * C + 36} class="cap">{bos ? '每行看得见的格子平分权重；实色列（起始标记）value = 1，其余 0' : '每行看得见的格子平分权重；8 个词的 value 都是 0'}</text>
+      <text x={GX + (T * C) / 2} y={GY + T * C + 36} class="cap">{s.weightsNote(bos)}</text>
 
-      <text x={420} y={18} class="cap left">这个头的输出（每一行）</text>
+      <text x={420} y={18} class="cap left">{s.outputHead}</text>
       {#each out as o, i}
         <rect x={420} y={GY + i * C + 7} width={Math.max(o * 130, 3)} height={C - 14} rx="2" class="bar" class:flat={distinct === 1} />
         <text x={420 + Math.max(o * 130, 3) + 8} y={GY + i * C + C / 2 + 4} class="val">{frac(o)}</text>
       {/each}
     </svg>
-    <svg viewBox="0 0 300 {NGY + T * NC + 60}" class="narrow" role="img" aria-label="8 个位置的输出，有 {distinct} 种不同的值">
-      <text x="150" y="14" class="cap">注意力权重：行是当前词，列是被看的词</text>
-      <text x={NBX} y={NGY - 8} class="cap left">输出</text>
+    <svg viewBox="0 0 300 {NGY + T * NC + 60}" class="narrow" role="img" aria-label={s.aria(distinct)}>
+      <text x="150" y="14" class="cap">{s.weightsHeadNarrow}</text>
+      <text x={NBX} y={NGY - 8} class="cap left">{s.outputHeadNarrow}</text>
       {#each Array(T) as _, i}
         <text x={NGX - 6} y={NGY + i * NC + NC / 2 + 4} class="rl">{labels[i]}</text>
         <text x={NGX + i * NC + NC / 2} y={NGY + T * NC + 14} class="cl">{labels[i]}</text>
@@ -100,21 +90,21 @@
         <rect x={NBX} y={NGY + i * NC + 5} width={Math.max(o * NBW, 3)} height={NC - 10} rx="2" class="bar" class:flat={distinct === 1} />
         <text x={NBX + Math.max(o * NBW, 3) + 5} y={NGY + i * NC + NC / 2 + 4} class="val">{frac(o)}</text>
       {/each}
-      <text x="150" y={NGY + T * NC + 36} class="cap">每行看得见的格子平分权重；</text>
-      <text x="150" y={NGY + T * NC + 52} class="cap">{bos ? '实色列（起始标记）value = 1，其余 0' : '8 个词的 value 都是 0'}</text>
+      <text x="150" y={NGY + T * NC + 36} class="cap">{s.weightsNoteNarrow[0]}</text>
+      <text x="150" y={NGY + T * NC + 52} class="cap">{s.weightsNoteNarrow[1](bos)}</text>
     </svg>
 
     <div class="readout">
       <div class="stat">
-        <span class="v num" class:bad={distinct === 1}>{distinct} 种</span>
-        <span class="k">8 个位置的输出有几种不同的值</span>
-        <span class="k2">8 种 = 这一层就能分出每个位置</span>
+        <span class="v num" class:bad={distinct === 1}>{s.kinds(distinct)}</span>
+        <span class="k">{s.stats.k}</span>
+        <span class="k2">{s.stats.k2}</span>
       </div>
       <p class="state" class:bad={distinct === 1} class:good={distinct === T}>{stateText}</p>
     </div>
   </div>
   <figcaption class="caption">
-    按 Kazemnejad 等（2023，arXiv:2305.19466）定理 1 的证明（附录 C.1）构造的一个注意力头：所有词的 key 相同，value 只在起始标记 ⟨bos⟩ 上为 1。这是“存在一组参数能做到”的证明，不是训练出来的模型，也不是说任何输入、任何参数下都会这样；普通词“啊”的 value 是 0，两档输入只差第一个词。后面的 FFN 把 1/n 换算成 n，图里没画。
+    {s.caption}
   </figcaption>
 </figure>
 

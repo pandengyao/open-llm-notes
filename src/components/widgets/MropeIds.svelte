@@ -4,6 +4,14 @@
   // text uses the same position index on all three axes; image tokens keep the time index constant, with row/column index = start + row/column offset;
   // text after the image continues from start + max(rows, columns). The grid is image tokens after 2×2 merging; the image content is illustrative.
   // Only one variable changes at a time: the top control switches the indexing scheme, the bottom one the image's column count; click any tile to see how far its index is from the tile directly below.
+  // Words come from the locale resources; the page passes the locale.
+  import type { Locale } from '../../i18n';
+  import { mropeIdsText } from '../../i18n/widgets/MropeIds';
+  interface Props {
+    locale?: Locale; // page language, which picks the text in src/i18n/widgets/MropeIds.ts
+  }
+  let { locale = 'zh' }: Props = $props();
+  const s = mropeIdsText(locale);
   import { fade } from 'svelte/transition';
   import { t } from '../../lib/motion';
 
@@ -12,8 +20,8 @@
   const widths = [4, 6, 8];
   let W = $state(6);
   const H = 4;
-  const before = ['图里'];
-  const after = ['有', '什么'];
+  const before = s.before;
+  const after = s.after;
   let selR = $state(1), selC = $state(2);
   const S0 = before.length; // the image starts at this position index
 
@@ -22,7 +30,7 @@
   let after1 = $derived(after.map((_, i) => S0 + H * W + i));
   let afterM = $derived(after.map((_, i) => S0 + Math.max(H, W) + i));
   let below = $derived(Math.min(selR + 1, H - 1) === selR ? selR - 1 : selR + 1); // on the last row, compare with the tile above instead
-  let dirWord = $derived(below > selR ? '正下方' : '正上方');
+  let dirWord = $derived(s.direction(below > selR));
   let d1 = $derived(Math.abs(id1(below, selC) - id1(selR, selC)));
   let shade = (r: number, c: number) => 0.14 + (((r * 7 + c * 5) % 6) / 6) * 0.5;
 
@@ -35,13 +43,13 @@
 <figure class="figure mrid">
   <div class="figure-body">
     <div class="top">
-      <div class="modes" role="radiogroup" aria-label="图像 token 的位置索引怎么给">
-        <button type="button" class="chip-btn" role="radio" aria-checked={mode === '1d'} onclick={() => (mode = '1d')}>一维 RoPE：按行排成一串</button>
-        <button type="button" class="chip-btn" role="radio" aria-checked={mode === 'm'} onclick={() => (mode = 'm')}>M-RoPE：时间、行、列各一个位置索引</button>
+      <div class="modes" role="radiogroup" aria-label={s.modesLabel}>
+        <button type="button" class="chip-btn" role="radio" aria-checked={mode === '1d'} onclick={() => (mode = '1d')}>{s.modes.flat}</button>
+        <button type="button" class="chip-btn" role="radio" aria-checked={mode === 'm'} onclick={() => (mode = 'm')}>{s.modes.m}</button>
       </div>
-      <div class="ws" role="radiogroup" aria-label="图有几列">
-        <span class="lab">图宽</span>
-        {#each widths as w}<button type="button" class="step-btn" role="radio" aria-checked={W === w} onclick={() => { W = w; selC = Math.min(selC, w - 1); }}>{w} 列</button>{/each}
+      <div class="ws" role="radiogroup" aria-label={s.widthsLabel}>
+        <span class="lab">{s.widthsLead}</span>
+        {#each widths as w}<button type="button" class="step-btn" role="radio" aria-checked={W === w} onclick={() => { W = w; selC = Math.min(selC, w - 1); }}>{s.columns(w)}</button>{/each}
       </div>
     </div>
 
@@ -50,7 +58,7 @@
         <span class="txt"><span class="tw">{w}</span><span class="pid num">{mode === '1d' ? i : fmtM([i, i, i])}</span></span>
       {/each}
       <div class="image-window">
-        <div class="img" style="--grid-width: {gridW}px; --grid-cols: {W}" role="radiogroup" aria-label="图像 token，点一块选中">
+        <div class="img" style="--grid-width: {gridW}px; --grid-cols: {W}" role="radiogroup" aria-label={s.imageLabel}>
           {#each Array(H) as _, r}
             {#each Array(W) as _, c}
               <button type="button" class="patch" role="radio" aria-checked={selR === r && selC === c}
@@ -70,27 +78,27 @@
     <div class="readout">
       <div class="stat">
         <span class="v num" class:bad={mode === '1d' && d1 > 1}>{mode === '1d' ? d1 : '(0, 1, 0)'}</span>
-        <span class="k">选中的块和{dirWord}那块，索引差多少</span>
-        <span class="k2">{mode === '1d' ? `图上只隔 1 行，索引却隔了 ${W}：正好是图宽` : '只有“行”那个索引差 1，和图多宽无关'}</span>
+        <span class="k">{s.stats.gap.k(dirWord)}</span>
+        <span class="k2">{s.stats.gap.k2(mode === '1d', W)}</span>
       </div>
       <div class="stat">
         <span class="v num">{mode === '1d' ? after1[0] : afterM[0]}</span>
-        <span class="k">图后第一个字“{after[0]}”的索引</span>
-        <span class="k2">{mode === '1d' ? `图占了 ${H * W} 个位置` : `图只占 max(${H}, ${W}) = ${Math.max(H, W)} 个位置`}</span>
+        <span class="k">{s.stats.next.k(after[0])}</span>
+        <span class="k2">{s.stats.next.k2(mode === '1d', H, W)}</span>
       </div>
       {#key mode + W}
         <p class="state" in:fade={t(2)}>
           {#if mode === '1d'}
-            按行展开以后，左右相邻的块索引差 1，上下相邻的块差 {W}，而一行的最后一块和下一行的第一块也只差 1，可它们在图上横跨几乎整行，并不相邻。索引的远近和图上的远近对不上。
+            {s.states.flat(W)}
           {:else}
-            每块有三个位置索引：时间（一张图里都一样）、第几行、第几列。上下相邻只差行号，左右相邻只差列号，换一个图宽也不变。文字的三个位置索引相同，退回普通 RoPE。
+            {s.states.m}
           {/if}
         </p>
       {/key}
     </div>
   </div>
   <figcaption class="caption">
-    位置索引的规则按 Qwen2-VL 论文 §2.1 和 transformers 里 Qwen2-VL 的 get_rope_index：一格是 2×2 个图像块合并成的一个 token，图片内容是示意；图像前后的 vision_start、vision_end 两个特殊 token 省略了。M-RoPE 下图后的文字从“图开始的索引 + max(行数, 列数)”接着编，所以三个索引都比图里最大的行号、列号大。
+    {s.caption}
   </figcaption>
 </figure>
 

@@ -4,6 +4,14 @@
   // All 151,936 vocabulary positions take part in the computation: the top 300 are stored individually, the rest as counts in logit bins (bin width 0.02), each bin treated as count tokens sharing the same logit.
   // The figure shows three groups: the top 10, ranks 11–300 combined, and everything after rank 300 combined.
   // Each tab changes only one variable: the temperature tab changes T; the three truncation tabs fix T = 1 and change only k, p or min-p. Switching the opening loads a different data set, cross-faded as a whole.
+  // Words come from the locale resources; the page passes the locale.
+  import type { Locale } from '../../i18n';
+  import { samplingKnobsText } from '../../i18n/widgets/SamplingKnobs';
+  interface Props {
+    locale?: Locale; // page language, which picks the text in src/i18n/widgets/SamplingKnobs.ts
+  }
+  let { locale = 'zh' }: Props = $props();
+  const s = samplingKnobsText(locale);
   import { fade } from 'svelte/transition';
   import { t as tr } from '../../lib/motion';
   import data from './sampling-knobs.json';
@@ -20,7 +28,7 @@
 
   type Mode = 'temp' | 'topk' | 'topp' | 'minp';
   const modes: { id: Mode; label: string }[] = [
-    { id: 'temp', label: '温度' }, { id: 'topk', label: 'top-k' }, { id: 'topp', label: 'top-p' }, { id: 'minp', label: 'min-p' },
+    { id: 'temp', label: s.modes.temp }, { id: 'topk', label: s.modes.topk }, { id: 'topp', label: s.modes.topp }, { id: 'minp', label: s.modes.minp },
   ];
   const stops: Record<Mode, number[]> = {
     temp: [0, 0.3, 0.6, 0.8, 1, 1.3, 1.6, 2],
@@ -28,7 +36,7 @@
     topp: [0.3, 0.5, 0.7, 0.8, 0.9, 0.95, 0.99, 1],
     minp: [0, 0.01, 0.02, 0.05, 0.1, 0.2, 0.3, 0.5],
   };
-  const fmtStop = (m: Mode, v: number) => (m === 'topk' && v === V ? '不截' : m === 'topk' && v >= 1000 ? `${v / 1000}k` : String(v));
+  const fmtStop = (m: Mode, v: number) => (m === 'topk' && v === V ? s.noCut : m === 'topk' && v >= 1000 ? `${v / 1000}k` : String(v));
   let ci = $state(0);
   let ctx = $derived(ctxs[ci]);
   let mode: Mode = $state('temp');
@@ -104,36 +112,36 @@
   let note = $derived.by(() => {
     const o = out, b0 = base[0], tb = o.tail.before;
     if (mode === 'temp') {
-      if (val === 0) return `温度 0 就是贪心：永远选第一名“${topW}”。每一步都这样选，同一个开头永远接出同一段话。`;
-      if (val === 1) return `温度 1：按模型原样的分布抽。300 名以后的 ${n(V - TOPN)} 个 token 单个都几乎不可能，合起来却有 ${pct(tb)}%。`;
-      const dir = val < 1 ? '差距被放大：高的更高' : '差距被压平：低的变高';
-      return `logit 除以 ${val}，${dir}。“${topW}”从 ${pct(b0)}% 变成 ${pct(o.after[0])}%，300 名以后合计从 ${pct(tb)}% 变成 ${pct(o.tail.now)}%。`;
+      if (val === 0) return s.notes.greedy(topW);
+      if (val === 1) return s.notes.t1(n(V - TOPN), pct(tb));
+      const dir = val < 1 ? s.notes.sharper : s.notes.flatter;
+      return s.notes.temp(val, dir, topW, pct(b0), pct(o.after[0]), pct(tb), pct(o.tail.now));
     }
-    if (o.kept >= V) return '不截断：所有 token 都留着。';
-    if (mode === 'topk') return `只留概率最高的 ${n(val)} 个，它们原来合计 ${pct(o.mass)}%；其余清零，留下的重新归一化成 100%。`;
-    if (mode === 'topp') return `从高到低累加，加到 ${pct(val)}% 为止：这个开头要 ${n(o.kept)} 个 token 才够。分布越平，留下的越多。`;
-    return `门槛 = 第一名的概率 ${pct(o.p[0])}% × ${val} = ${pct(val * o.p[0])}%，低于它的都清零：留下 ${n(o.kept)} 个。第一名越有把握，门槛越高。`;
+    if (o.kept >= V) return s.notes.all;
+    if (mode === 'topk') return s.notes.topk(n(val), pct(o.mass));
+    if (mode === 'topp') return s.notes.topp(pct(val), n(o.kept));
+    return s.notes.minp(pct(o.p[0]), val, pct(val * o.p[0]), n(o.kept));
   });
   const H = 9.5; // rem, height of the bar area
   let cols = $derived([
     ...out.top.map((c, j) => ({ ...c, label: show(ctx.items[j].w!), ui: false })),
-    { before: out.mid.before, now: out.mid.now, keep: out.mid.keep > 0, label: `第 11–${TOPN} 名\n合计`, ui: true },
-    { before: out.tail.before, now: out.tail.now, keep: out.tail.keep > 0, label: `${TOPN} 名以后\n合计`, ui: true, tail: true },
+    { before: out.mid.before, now: out.mid.now, keep: out.mid.keep > 0, label: s.groups.mid(TOPN), ui: true },
+    { before: out.tail.before, now: out.tail.now, keep: out.tail.keep > 0, label: s.groups.tail(TOPN), ui: true, tail: true },
   ]);
 </script>
 
 <figure class="figure smp" class:dragging>
   <div class="figure-body">
-    <div class="ctx" role="radiogroup" aria-label="开头">
-      <span class="ctx-k">开头</span>
-      {#each ctxs as c, i}<button type="button" class="tab" role="radio" aria-checked={ci === i} onclick={() => (ci = i)}>{c.text}……</button>{/each}
+    <div class="ctx" role="radiogroup" aria-label={s.ctxLabel}>
+      <span class="ctx-k">{s.ctxLabel}</span>
+      {#each ctxs as c, i}<button type="button" class="tab" role="radio" aria-checked={ci === i} onclick={() => (ci = i)}>{c.text}{s.ellipsis}</button>{/each}
     </div>
-    <div class="modes" role="radiogroup" aria-label="调节哪个参数">
+    <div class="modes" role="radiogroup" aria-label={s.modesLabel}>
       {#each modes as m}<button type="button" class="chip-btn" role="radio" aria-checked={mode === m.id} onclick={() => (mode = m.id)}>{m.label}</button>{/each}
     </div>
 
     <div class="slider">
-      <label class="lab" for="smp-s">{mode === 'temp' ? '温度 T' : mode === 'topk' ? '保留个数 k' : mode === 'topp' ? '累计到 p' : '门槛比例'}</label>
+      <label class="lab" for="smp-s">{s.knob[mode]}</label>
       <div class="track-wrap">
         <input id="smp-s" type="range" min="0" max={stops[mode].length - 1} step="1" bind:value={idx[mode]} aria-valuetext={fmtStop(mode, val)}
           onpointerdown={() => (dragging = true)} onpointerup={() => (dragging = false)} onkeydown={() => (dragging = true)} onkeyup={() => (dragging = false)} onblur={() => (dragging = false)} onpointercancel={() => (dragging = false)} onlostpointercapture={() => (dragging = false)} />
@@ -143,10 +151,10 @@
       </div>
       <output class="num" for="smp-s">{fmtStop(mode, val)}</output>
     </div>
-    <p class="fixed">{mode === 'temp' ? '不截断，只改温度' : '温度固定为 1，只改截断'}</p>
+    <p class="fixed">{mode === 'temp' ? s.fixed.temp : s.fixed.cut}</p>
 
     {#key ci}
-    <div class="chart" in:fade={tr(2)} role="img" aria-label="下一个 token 的概率：第一名“{topW}”{pct(out.top[0].now)}%，{TOPN} 名以后合计 {pct(out.tail.now)}%">
+    <div class="chart" in:fade={tr(2)} role="img" aria-label={s.chartLabel(topW, pct(out.top[0].now), TOPN, pct(out.tail.now))}>
       {#each cols as c}
         <!-- The temperature tab has no truncation: at temperature 0 the other tokens have probability 0, so write “0%” rather than drawing “×” -->
         <div class="col" class:cut={!c.keep && mode !== 'temp'} class:zero={!c.keep && mode === 'temp'}>
@@ -162,35 +170,35 @@
     {/key}
 
     <div class="draw-row">
-      <button type="button" class="step-btn" onclick={draw}>按这个分布抽 20 次</button>
+      <button type="button" class="step-btn" onclick={draw}>{s.draw}</button>
       <span class="draws" aria-live="polite">
         {#if draws.length}
-          {#key seed}<span in:fade={tr(2)}>{#each draws as d}<span class="tok" class:odd={d >= TOPN} class:mid={d >= SHOW && d < TOPN}>{d < TOPN ? show(ctx.items[d].w!) : '？'}</span>{/each}</span>{/key}
-        {:else}<span class="hint">点击按钮，查看同一个开头每次接出什么（一次可能的结果）</span>{/if}
+          {#key seed}<span in:fade={tr(2)}>{#each draws as d}<span class="tok" class:odd={d >= TOPN} class:mid={d >= SHOW && d < TOPN}>{d < TOPN ? show(ctx.items[d].w!) : s.unknown}</span>{/each}</span>{/key}
+        {:else}<span class="hint">{s.drawHint}</span>{/if}
       </span>
     </div>
 
     <div class="readout">
       <div class="stat">
         <span class="v num">{pct(out.top[0].now)}<small>%</small></span>
-        <span class="k">第一名“{topW}”</span>
-        <span class="k2">温度 1、不截断时是 {pct(base[0])}%</span>
+        <span class="k">{s.stats.top.k(topW)}</span>
+        <span class="k2">{s.stats.top.k2(pct(base[0]))}</span>
       </div>
       <div class="stat">
         <span class="v num">{pct(out.tail.now)}<small>%</small></span>
-        <span class="k">{TOPN} 名以后合计</span>
-        <span class="k2">{draws.length ? `这 20 次里抽到 ${tailHits} 次（画成“？”）` : `温度 1、不截断时是 ${pct(out.tail.before)}%`}</span>
+        <span class="k">{s.stats.tail.k(TOPN)}</span>
+        <span class="k2">{s.stats.tail.k2(draws.length ? tailHits : null, pct(out.tail.before))}</span>
       </div>
       <div class="stat">
         <span class="v num">{n(out.kept)}</span>
-        <span class="k">还能抽到的 token（概率不为 0）</span>
-        <span class="k2">词表一共 {n(V)} 个</span>
+        <span class="k">{s.stats.kept.k}</span>
+        <span class="k2">{s.stats.kept.k2(n(V))}</span>
       </div>
       {#key ci + mode + val}<p class="state" in:fade={tr(2)}>{note}</p>{/key}
     </div>
   </div>
   <figcaption class="caption">
-    Qwen3-0.6B-Base 实测的下一个 token 分布（float32），不是示意。淡灰虚线框是温度 1、截断前的分布，实色柱是调整并重新归一化以后的分布；“×”表示被截掉，温度 0 时第一名以外的概率都是 0。300 名以后的 token 按 logit 分箱计算，合计概率和逐个计算相差不到 0.01 个百分点。抽样用固定种子，每点一次换一批随机数；黑字是前 10 名，灰字是第 11–300 名，“？”是 300 名以后的某个 token（数据里没有存它的文字）。按名次分组只是统计，排名低不等于不能作为续写。↵ 是换行。
+    {s.caption}
   </figcaption>
 </figure>
 

@@ -4,6 +4,14 @@
   // - Reserve for the max: every request grabs a contiguous 2048-token region on arrival (the older approach described in §3.1 of the vLLM paper).
   // - Paging: allocate in blocks of size B; each request wastes only the unfilled part of its last block (§4.2).
   // Both are first-come-first-served: if the request at the head doesn't fit, the ones behind it don't get in either.
+  // Words come from the locale resources; the page passes the locale.
+  import type { Locale } from '../../i18n';
+  import { pagedAllocText } from '../../i18n/widgets/PagedAlloc';
+  interface Props {
+    locale?: Locale; // page language, which picks the text in src/i18n/widgets/PagedAlloc.ts
+  }
+  let { locale = 'zh' }: Props = $props();
+  const tx = pagedAllocText(locale);
   const CAP = 8192;
   const MAXLEN = 2048;
   const LENS = [412, 1180, 95, 640, 268, 1530, 77, 903, 350, 1210, 188, 560, 720, 140, 455, 990];
@@ -36,20 +44,20 @@
 <figure class="figure pa">
   <div class="figure-body">
     <div class="controls">
-      <div class="modes" role="radiogroup" aria-label="怎么给请求分配 KV cache">
-        <button type="button" class="chip-btn" role="radio" aria-checked={mode === 'reserve'} onclick={() => (mode = 'reserve')}>按最长长度预留</button>
-        <button type="button" class="chip-btn" role="radio" aria-checked={mode === 'paged'} onclick={() => (mode = 'paged')}>分页，用多少分多少</button>
+      <div class="modes" role="radiogroup" aria-label={tx.modesLabel}>
+        <button type="button" class="chip-btn" role="radio" aria-checked={mode === 'reserve'} onclick={() => (mode = 'reserve')}>{tx.modes.reserve}</button>
+        <button type="button" class="chip-btn" role="radio" aria-checked={mode === 'paged'} onclick={() => (mode = 'paged')}>{tx.modes.paged}</button>
       </div>
       <div class="sub" class:on={mode === 'paged'} aria-hidden={mode !== 'paged'}>
-        <span class="sub-label">块大小</span>
+        <span class="sub-label">{tx.blockSize}</span>
         {#each sizes as s}
-          <button type="button" class="size-btn" aria-pressed={B === s} tabindex={mode === 'paged' ? 0 : -1} onclick={() => (B = s)}>{s} 个 token</button>
+          <button type="button" class="size-btn" aria-pressed={B === s} tabindex={mode === 'paged' ? 0 : -1} onclick={() => (B = s)}>{tx.tokens(s)}</button>
         {/each}
       </div>
     </div>
 
-    <div class="mem-label"><span>一张卡上留给 KV cache 的空间：{CAP.toLocaleString('en-US')} 个 token</span></div>
-    <div class="mem" role="img" aria-label="显存被 {plan.segs.length} 条请求占用，真正存了 token 的占 {pct(share)}">
+    <div class="mem-label"><span>{tx.capacity(CAP.toLocaleString('en-US'))}</span></div>
+    <div class="mem" role="img" aria-label={tx.memLabel(plan.segs.length, pct(share))}>
       {#each plan.segs as s (s.i + mode + B)}
         <div class="seg" style="left: {W(s.start)}%; width: {W(s.alloc)}%">
           <div class="fill" style="width: {(s.len / s.alloc) * 100}%"></div>
@@ -59,47 +67,47 @@
       {/each}
     </div>
     <div class="legend" aria-hidden="true">
-      <span><i class="sw fill-sw"></i>存了 token</span>
-      <span><i class="sw waste-sw"></i>分配了但没用上</span>
-      <span><i class="sw free-sw"></i>没分配</span>
+      <span><i class="sw fill-sw"></i>{tx.legend.fill}</span>
+      <span><i class="sw waste-sw"></i>{tx.legend.waste}</span>
+      <span><i class="sw free-sw"></i>{tx.legend.free}</span>
     </div>
 
     <div class="queue">
-      <span class="q-label">请求长度</span>
+      <span class="q-label">{tx.queue}</span>
       <div class="q-items">
         {#each LENS as L, i}
           <span class="q" class:in={i < plan.segs.length}>{L}</span>
         {/each}
       </div>
       <span></span>
-      <span class="q-note">淡掉的已经放进显存，实色的还在排队。数字是这条请求生成完时的 token 数。</span>
+      <span class="q-note">{tx.queueNote}</span>
     </div>
 
     <div class="readout">
       <div class="stat">
-        <span class="v num">{plan.segs.length} 条</span>
-        <span class="k">能同时放下的请求</span>
-        <span class="k2">16 条排队，按先来先服务</span>
+        <span class="v num">{tx.stats.fit.v(plan.segs.length)}</span>
+        <span class="k">{tx.stats.fit.k}</span>
+        <span class="k2">{tx.stats.fit.k2}</span>
       </div>
       <div class="stat">
         <span class="v num" class:bad={share < 0.5}>{pct(share)}</span>
-        <span class="k">已分配的显存里真正存了 token 的比例</span>
-        <span class="k2">浪费 {wasted.toLocaleString('en-US')} 个 token 的空间</span>
+        <span class="k">{tx.stats.share.k}</span>
+        <span class="k2">{tx.stats.share.k2(wasted.toLocaleString('en-US'))}</span>
       </div>
       <p class="state">
         {#if mode === 'reserve'}
-          每条请求都按最长的 2048 个 token 占一整块。前 4 条实际只有 412、1180、95、640 个 token，剩下的空着，别的请求也用不了；第 5 条只能排队。
+          {tx.states.reserve}
         {:else if B === 16}
-          每条请求按 16 个 token 一块、用到多少分多少，只有最后一块可能没装满，每条最多浪费 15 个。同样的空间放下了 13 条。
+          {tx.states.paged16}
         {:else}
-          块大小 {B}：这 {plan.segs.length} 条请求的最后一块平均空出 {(wasted / plan.segs.length).toFixed(0)} 个 token 的位置（长度对块大小的余数若近似均匀，平均约半块）。块越大，浪费越多，能放下的请求越少；块越小，内核要按块表取的块越多。
+          {tx.states.paged(B, plan.segs.length, (wasted / plan.segs.length).toFixed(0))}
         {/if}
       </p>
     </div>
   </div>
 
   <figcaption class="caption">
-    示意数据：16 条请求生成完时的长度（提示 + 输出）是示意值，按这个长度算占用。真实系统并不知道最后会多长：分页做法随着生成一块块往上加，显存不够时暂停一部分请求；预留做法在生成途中，没写到的位置也被预留着。块大小默认 16 来自 vLLM 论文 §7.2。数值见 <code>scripts/paged-attention/waste.py</code>。
+    {tx.caption[0]}<code>scripts/paged-attention/waste.py</code>{tx.caption[1]}
   </figcaption>
 </figure>
 

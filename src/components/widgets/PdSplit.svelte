@@ -8,6 +8,14 @@
   // Illustrative assumptions: each phase's throughput scales linearly with GPU count; the link between the two phases is fast enough. These three numbers hold only for the model, lengths and latency targets of Fig. 1; change any of them and they differ.
   // KV size: Kwon et al. 2023 (arXiv 2309.06180) §3: OPT-13B's KV per token is 2 × 5120 × 40 × 2 bytes = 819,200 bytes.
   // The computation matches scripts/pd-disaggregation/pd_model.py.
+  // Words come from the locale resources; the page passes the locale.
+  import type { Locale } from '../../i18n';
+  import { pdSplitText } from '../../i18n/widgets/PdSplit';
+  interface Props {
+    locale?: Locale; // page language, which picks the text in src/i18n/widgets/PdSplit.ts
+  }
+  let { locale = 'zh' }: Props = $props();
+  const s = pdSplitText(locale);
   const N = 8, PRE = 5.6, DEC = 10, COLO = 1.6;
   const KV_REQ = 819200 * 512;          // KV of one 512-token request, in bytes
   let a = $state(5);
@@ -36,9 +44,9 @@
   <div class="figure-body">
     <div class="controls">
       <div class="slider">
-        <label class="lab" for="pd-a">预填充用几张卡</label>
+        <label class="lab" for="pd-a">{s.prefillGpus}</label>
         <div class="track-wrap">
-          <input id="pd-a" type="range" min="1" max={N - 1} step="1" value={a} aria-valuetext="预填充 {a} 张，解码 {d} 张"
+          <input id="pd-a" type="range" min="1" max={N - 1} step="1" value={a} aria-valuetext={s.splitValue(a, d)}
             oninput={(e) => setA(+e.currentTarget.value)}
             onpointerdown={() => (dragging = true)} onpointerup={() => (dragging = false)} onkeydown={() => (dragging = true)} onkeyup={() => (dragging = false)} onblur={() => (dragging = false)} onpointercancel={() => (dragging = false)} onlostpointercapture={() => (dragging = false)} />
           <div class="ticks" aria-hidden="true">
@@ -49,17 +57,17 @@
       </div>
     </div>
 
-    <DiagramWindow label="GPU 分配与两阶段吞吐对照图">
-      <svg viewBox="0 0 640 186" class="bars" role="img" aria-label="{N} 张卡里 {a} 张做预填充、{d} 张做解码：预填充侧每秒能接 {f1(cur.cp)} 个请求，解码侧 {f1(cur.cd)} 个，整体 {f1(cur.g)} 个，合并部署是 {f1(colo)} 个">
+    <DiagramWindow label={s.windowLabel}>
+      <svg viewBox="0 0 640 186" class="bars" role="img" aria-label={s.barsLabel(N, a, d, f1(cur.cp), f1(cur.cd), f1(cur.g), f1(colo))}>
         {#each Array(N) as _, k}
           <rect x={BX + k * 62} y="8" width="54" height="34" rx="4" class="gpu" class:pre={k < a} class:dec={k >= a} />
-          <text x={BX + k * 62 + 27} y="30" class="gl" class:pre={k < a}>{k < a ? '预填充' : '解码'}</text>
+          <text x={BX + k * 62 + 27} y="30" class="gl" class:pre={k < a}>{k < a ? s.role.pre : s.role.dec}</text>
         {/each}
-        <text x="4" y="30" class="head">{N} 张 GPU</text>
+        <text x="4" y="30" class="head">{s.gpus(N)}</text>
 
-        <text x="4" y={BY[0] + 15} class="head">预填充侧能接</text>
-        <text x="4" y={BY[1] + 15} class="head">解码侧能接</text>
-        <text x="4" y={BY[2] + 15} class="head ink">整体（取较小）</text>
+        <text x="4" y={BY[0] + 15} class="head">{s.rows.pre}</text>
+        <text x="4" y={BY[1] + 15} class="head">{s.rows.dec}</text>
+        <text x="4" y={BY[2] + 15} class="head ink">{s.rows.total}</text>
         <rect x={BX} y={BY[0]} height="22" rx="3" class="bar" class:lim={bottleneck !== 'dec'} style="width: {cur.cp * SC}px" />
         <rect x={BX} y={BY[1]} height="22" rx="3" class="bar" class:lim={bottleneck !== 'pre'} style="width: {cur.cd * SC}px" />
         <rect x={BX} y={BY[2]} height="22" rx="3" class="bar total" style="width: {cur.g * SC}px" />
@@ -68,40 +76,40 @@
         <text y={BY[2] + 15} class="val ink" style="transform: translateX({BX + cur.g * SC + 6}px)">{f1(cur.g)} rps</text>
         <!-- reference line for colocated deployment -->
         <line x1={BX + colo * SC} y1={BY[0] - 6} x2={BX + colo * SC} y2={BY[2] + 28} class="ref" />
-        <text x={BX + colo * SC + 5} y={BY[2] + 40} class="head">同样 {N} 张卡合并部署：{f1(colo)} rps</text>
+        <text x={BX + colo * SC + 5} y={BY[2] + 40} class="head">{s.colo(N, f1(colo))}</text>
       </svg>
     </DiagramWindow>
 
     <div class="readout">
       <div class="stat">
         <span class="v num">{f1(cur.g)}<small>rps</small></span>
-        <span class="k">每秒能接的请求（满足时延要求）</span>
-        <span class="k2">{prevA === a ? '' : `上一档：${f1(prev.g)}。`}合并部署 {f1(colo)}；现在是它的 {(cur.g / colo).toFixed(2)} 倍</span>
+        <span class="k">{s.stats.rps.k}</span>
+        <span class="k2">{s.stats.rps.k2(prevA === a ? null : f1(prev.g), f1(colo), (cur.g / colo).toFixed(2))}</span>
       </div>
       <div class="stat">
-        <span class="v num">{(cur.g / N).toFixed(2)}<small>rps/卡</small></span>
-        <span class="k">平均每张卡</span>
-        <span class="k2">合并部署每卡 {COLO}；论文的 2 张预填充 + 1 张解码是每卡 3.3</span>
+        <span class="v num">{(cur.g / N).toFixed(2)}<small>{s.stats.perGpu.unit}</small></span>
+        <span class="k">{s.stats.perGpu.k}</span>
+        <span class="k2">{s.stats.perGpu.k2(COLO)}</span>
       </div>
       <div class="stat">
         <span class="v num">{cur.gbps.toFixed(0)}<small>Gbps</small></span>
-        <span class="k">要把 KV 从预填充卡传到解码卡</span>
-        <span class="k2">每个 512 token 请求的 KV 约 0.42 GB（按 OPT-13B 的形状，FP16）× 每秒请求数</span>
+        <span class="k">{s.stats.link.k}</span>
+        <span class="k2">{s.stats.link.k2}</span>
       </div>
       <p class="state">
         {#if bottleneck === 'pre'}
-          预填充侧是瓶颈：{a} 张卡一秒只能接 {f1(cur.cp)} 个请求，{d} 张解码卡本来能接 {f1(cur.cd)} 个，有 {f1(cur.cd - cur.g)} rps 的能力闲置。{a < best ? '再拨一张卡给预填充试试。' : ''}
+          {s.states.pre(a, f1(cur.cp), d, f1(cur.cd), f1(cur.cd - cur.g), a < best)}
         {:else if bottleneck === 'dec'}
-          解码侧是瓶颈：{d} 张卡一秒只能接 {f1(cur.cd)} 个请求，{a} 张预填充卡本来能接 {f1(cur.cp)} 个，有 {f1(cur.cp - cur.g)} rps 的能力闲置。{a > best ? '把一张卡还给解码试试。' : ''}
+          {s.states.dec(d, f1(cur.cd), a, f1(cur.cp), f1(cur.cp - cur.g), a > best)}
         {:else}
-          两侧正好一样。
+          {s.states.even}
         {/if}
-        {a === best ? `${a} : ${d} 在这 7 种分法里最好，两侧几乎一样快。` : cur.g < colo ? `比例不对时，拆开反而不如合并部署的 ${f1(colo)} rps：一侧的卡忙不过来，另一侧的卡闲着。` : ''}
+        {a === best ? s.states.best(a, d) : cur.g < colo ? s.states.worse(f1(colo)) : ''}
       </p>
     </div>
   </div>
   <figcaption class="caption">
-    示意模型，数字取自 DistServe（Zhong 等 2024，arXiv 2401.09670）图 1 的单一设置：13B 模型、输入 512 个 token、输出 64 个、A100 80GB、SLO 达标率 90%；单卡只做预填充 5.6 rps，只做解码 10 rps，合并在一张卡上 1.6 rps（vLLM）。这三个数换一个模型、长度或时延要求就会不同。假设每个阶段的吞吐随卡数线性增加（论文按副本数扩展，§3.2），两阶段之间的链路够快。图 1 只写了“13B 参数”，KV 大小按 OPT-13B 的形状算（Kwon 等 2023，arXiv 2309.06180，§3）：每个 token 819,200 字节，512 个 token 约 0.42 GB。计算脚本：scripts/pd-disaggregation/pd_model.py。
+    {s.caption}
   </figcaption>
 </figure>
 

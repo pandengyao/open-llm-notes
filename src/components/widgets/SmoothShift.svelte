@@ -7,6 +7,15 @@
   // 16 channels: the 4 with the largest activations + 12 sampled evenly by activation-magnitude quantile.
   // s_j = max|X_j|^α / max|W_j|^(1−α); after smoothing, channel j's activation max = mX^(1−α)·mW^(1−α) and its weight max = mX^α·mW^α.
   // The tensor maxima and the error (ROWS) are computed over all 3072 channels and the whole matrix.
+  // Words come from the locale resources; the page passes the locale.
+  import type { Locale } from '../../i18n';
+  import { smoothShiftText } from '../../i18n/widgets/SmoothShift';
+  import Rich from '../common/Rich.svelte';
+  interface Props {
+    locale?: Locale; // page language, which picks the text in src/i18n/widgets/SmoothShift.ts
+  }
+  let { locale = 'zh' }: Props = $props();
+  const s = smoothShiftText(locale);
   const CH = [2, 2995, 1332, 2370, 2820, 3051, 520, 490, 2405, 2685, 1059, 2607, 2033, 1581, 994, 2285];
   const MX = [35.2267, 17.1275, 15.2734, 12.74, 2.2179, 1.5064, 1.161, 0.9192, 0.7492, 0.6249, 0.5503, 0.5035, 0.4657, 0.431, 0.3949, 0.3423];
   const MW = [0.14648, 0.10547, 0.12988, 0.08936, 0.0957, 0.08984, 0.18262, 0.08594, 0.08008, 0.09033, 0.07568, 0.09229, 0.09424, 0.12158, 0.12061, 0.12061];
@@ -51,29 +60,29 @@
   let last = 0;
   $effect(() => {
     const cur = si;
-    const label = (i: number) => (i === 0 ? '不平滑' : `α = ${((i - 1) * 0.05).toFixed(2)}`);
-    prev = cur === last ? '' : `${label(last)} → ${label(cur)}：`;
+    const label = (i: number) => (i === 0 ? s.off : `α = ${((i - 1) * 0.05).toFixed(2)}`);
+    prev = cur === last ? '' : s.change(label(last), label(cur));
     last = cur;
   });
   let note = $derived.by(() => {
-    if (off) return `原模型：激活里第 ${CH[0]} 号输入通道最大到 ${fmt(MX[0])}，整个张量共用的步长是它的 1/127；这 16 个里有 ${actBad} 个通道只用得上不到 ${LEVELS} 个格点。权重这边很平，没有一个通道吃亏。`;
-    if (alpha < 0.3) return `α 太小：激活仍然不平（最大 ${fmt(row[0])}），${actBad} 个激活通道只用得上不到 ${LEVELS} 个格点；权重这边还很宽松。α = 0 时 s = 1/max|W|，难度全推给了激活，比不平滑还差。`;
-    if (alpha > 1 - 1e-9) return `走到头：s = max|X|，激活每个通道的最大值都变成 1，通道之间的幅度差别全推到了权重上；权重最大到 ${fmt(row[1])}，${wBad} 个权重通道只用得上不到 ${LEVELS} 个格点。`;
-    if (alpha > 0.7) return `α 太大：激活已经很平，更多的量化难度转到了权重上，权重最大到 ${fmt(row[1])}，${wBad} 个权重通道只用得上不到 ${LEVELS} 个格点。`;
-    return `两边都还过得去：每个通道的激活最大值和权重最大值${Math.abs(alpha - 0.5) < 1e-9 ? '正好相等，都是 √(max|X|·max|W|)' : '接近'}。激活最大 ${fmt(row[0])}，权重最大 ${fmt(row[1])}，输出误差从不平滑的 ${pct(ROWS[0][2])}% 降到 ${pct(row[2])}%。`;
+    if (off) return s.notes.off(CH[0], fmt(MX[0]), actBad, LEVELS);
+    if (alpha < 0.3) return s.notes.low(fmt(row[0]), actBad, LEVELS);
+    if (alpha > 1 - 1e-9) return s.notes.full(fmt(row[1]), wBad, LEVELS);
+    if (alpha > 0.7) return s.notes.high(fmt(row[1]), wBad, LEVELS);
+    return s.notes.mid(Math.abs(alpha - 0.5) < 1e-9, fmt(row[0]), fmt(row[1]), pct(ROWS[0][2]), pct(row[2]));
   });
 </script>
 
 {#snippet plot(g: Geo)}
   {@const PW = pw(g)}
-  <svg viewBox="0 0 {g.VW} {g.VH}" class="plot {g.cls}" role="img" aria-label="16 个输入通道上激活和权重的最大幅度；激活张量最大 {fmt(row[0])}，权重张量最大 {fmt(row[1])}，输出误差 {pct(row[2])}%">
+  <svg viewBox="0 0 {g.VW} {g.VH}" class="plot {g.cls}" role="img" aria-label={s.plotLabel(fmt(row[0]), fmt(row[1]), pct(row[2]))}>
     {#each [0, 1] as p}
       {@const x0 = g.X[p]}
       {@const base = g.OY[p] + g.H}
       {@const vals = p === 0 ? act : wt}
       {@const lv = p === 0 ? actLv : wLv}
       {@const top = row[p]}
-      <text x={x0 + PW / 2} y={base + 34} class="hd">{p === 0 ? '激活 X ÷ s：每个通道的最大 |x|' : '权重 W × s：每个通道的最大 |w|'}</text>
+      <text x={x0 + PW / 2} y={base + 34} class="hd">{p === 0 ? s.panels.act : s.panels.w}</text>
       {#each ticks as tk}
         <line x1={x0 - 4} x2={x0 + PW - g.GAP} y1={ly(g, p, tk)} y2={ly(g, p, tk)} class="grid" />
         {#if p === 0 || g.narrow}<text x={x0 - 8} y={ly(g, p, tk) + 3.5} class="tk">{tk}</text>{/if}
@@ -82,9 +91,9 @@
         <rect x={bx(g, p, j)} width={g.BW} rx="2" class="bar" class:bad={lv[j] < LEVELS} style="y: {ly(g, p, v)}px; height: {base - PAD - ly(g, p, v)}px" />
       {/each}
       <rect x={x0 - 4} width={PW - g.GAP + 4} height="1.5" class="top" style="y: {ly(g, p, top) - 0.75}px" />
-      <g class="topg" style="transform: translateY({ly(g, p, top) - 5}px)"><text x={x0 + PW - g.GAP} y="0" class="topt">张量最大 {fmt(top)}</text></g>
-      <text x={x0 + 2} y={base + 12} class="tk start">通道 {CH[0]}</text>
-      <text x={x0 + PW - g.GAP} y={base + 12} class="tk end">激活小 →</text>
+      <g class="topg" style="transform: translateY({ly(g, p, top) - 5}px)"><text x={x0 + PW - g.GAP} y="0" class="topt">{s.tensorMax(fmt(top))}</text></g>
+      <text x={x0 + 2} y={base + 12} class="tk start">{s.channel(CH[0])}</text>
+      <text x={x0 + PW - g.GAP} y={base + 12} class="tk end">{s.smaller}</text>
     {/each}
   </svg>
 {/snippet}
@@ -92,12 +101,12 @@
 <figure class="figure sq" class:dragging>
   <div class="figure-body">
     <div class="slider">
-      <label class="lab" for="sq-a">迁移强度 α</label>
+      <label class="lab" for="sq-a">{s.alpha}</label>
       <div class="track-wrap">
-        <input id="sq-a" type="range" min="0" max={ROWS.length - 1} step="1" bind:value={si} aria-valuetext={off ? '不平滑' : `α = ${alpha.toFixed(2)}`}
+        <input id="sq-a" type="range" min="0" max={ROWS.length - 1} step="1" bind:value={si} aria-valuetext={off ? s.off : `α = ${alpha.toFixed(2)}`}
           onpointerdown={() => (dragging = true)} onpointerup={() => (dragging = false)} onkeydown={() => (dragging = true)} onkeyup={() => (dragging = false)} onblur={() => (dragging = false)} onpointercancel={() => (dragging = false)} onlostpointercapture={() => (dragging = false)} />
         <div class="ticks" aria-hidden="true">
-          {#each [0, 6, 11, 16, 21] as i}<span class:on={i === si} class:first={i === 0} style="left: {(i / (ROWS.length - 1)) * 100}%">{i === 0 ? '不平滑' : ((i - 1) * 0.05).toString()}</span>{/each}
+          {#each [0, 6, 11, 16, 21] as i}<span class:on={i === si} class:first={i === 0} style="left: {(i / (ROWS.length - 1)) * 100}%">{i === 0 ? s.off : ((i - 1) * 0.05).toString()}</span>{/each}
         </div>
       </div>
       <output class="num" for="sq-a">{off ? '—' : alpha.toFixed(2)}</output>
@@ -105,29 +114,29 @@
 
     {@render plot(WIDE)}
     {@render plot(NARROW)}
-    <p class="legend"><span class="li"><span class="sw n"></span>能用上 {LEVELS} 个以上格点</span><span class="li"><span class="sw b"></span>只用得上不到 {LEVELS} 个格点（正半轴，共 127 个）</span><span class="li"><span class="sw l"></span>整个张量的最大值，决定共用的步长</span></p>
+    <p class="legend"><span class="li"><span class="sw n"></span>{s.legend.n(LEVELS)}</span><span class="li"><span class="sw b"></span>{s.legend.b(LEVELS)}</span><span class="li"><span class="sw l"></span>{s.legend.l}</span></p>
 
     <div class="readout">
       <div class="stat">
         <span class="v num" class:bad={actBad >= 4}>{actBad}<small>/ 16</small></span>
-        <span class="k">激活通道里格点不够用的</span>
-        <span class="k2">张量最大 {fmt(row[0])}</span>
+        <span class="k">{s.stats.act}</span>
+        <span class="k2">{s.tensorMax(fmt(row[0]))}</span>
       </div>
       <div class="stat">
         <span class="v num" class:bad={wBad >= 4}>{wBad}<small>/ 16</small></span>
-        <span class="k">权重通道里格点不够用的</span>
-        <span class="k2">张量最大 {fmt(row[1])}</span>
+        <span class="k">{s.stats.w}</span>
+        <span class="k2">{s.tensorMax(fmt(row[1]))}</span>
       </div>
       <div class="stat">
         <span class="v num" class:bad={row[2] > 0.25}>{pct(row[2])}<small>%</small></span>
-        <span class="k">这一层的输出误差（W8A8）</span>
-        <span class="k2">全部 3072 个通道、512 个 token；不平滑时 {pct(ROWS[0][2])}%</span>
+        <span class="k">{s.stats.err.k}</span>
+        <span class="k2">{s.stats.err.k2(pct(ROWS[0][2]))}</span>
       </div>
       <p class="state">{prev}{note}</p>
     </div>
   </div>
   <figcaption class="caption">
-    真实数据：Qwen3-0.6B-Base 第 7 层 mlp.down_proj，WikiText-2 测试集开头 512 个 token 在这一层的真实输入；画出 3072 个输入通道中的 16 个（激活最大的 4 个，加上按激活幅度均匀取的 12 个），纵轴是对数。缩放 s<sub>j</sub> = max|X<sub>j</sub>|<sup>α</sup> ÷ max|W<sub>j</sub>|<sup>1−α</sup>（SmoothQuant 论文式 4），不量化时 (X ÷ s)(W × s) 和原来完全相等。量化是 per-tensor 对称 INT8（激活和权重各一个步长 = 张量最大值 ÷ 127）。输出误差 = ‖Ŷ − Y‖ ÷ ‖Y‖，脚本 scripts/smoothquant/alpha_sweep.py。
+    <Rich parts={s.caption} />
   </figcaption>
 </figure>
 

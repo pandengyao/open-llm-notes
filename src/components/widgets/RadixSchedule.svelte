@@ -2,11 +2,19 @@
   // The same request queue in a different execution order: how much the cache hit rate differs. Values match scripts/radix-attention/schedule_demo.py (illustrative).
   // 8 requests: 4 ask about document A and 4 about document B, arriving alternately; each = 3000 document tokens + 50 question tokens.
   // The cache holds 4000 tokens, room for only one document; LRU evicts the least recently used leaf first.
+  // Words come from the locale resources; the page passes the locale.
+  import type { Locale } from '../../i18n';
+  import { radixScheduleText } from '../../i18n/widgets/RadixSchedule';
+  interface Props {
+    locale?: Locale; // page language, which picks the text in src/i18n/widgets/RadixSchedule.ts
+  }
+  let { locale = 'zh' }: Props = $props();
+  const s = radixScheduleText(locale);
   const DOC = 3000, Q = 50;
   const arrive = ['A1', 'B1', 'A2', 'B2', 'A3', 'B3', 'A4', 'B4'];
   const plans = {
-    fcfs: { label: '先来先服务', order: arrive, hits: [0, 0, 0, 0, 0, 0, 0, 0] },
-    prefix: { label: '命中前缀最长的先做', order: ['A1', 'A2', 'A3', 'A4', 'B1', 'B2', 'B3', 'B4'], hits: [0, DOC, DOC, DOC, 0, DOC, DOC, DOC] },
+    fcfs: { label: s.plans.fcfs, order: arrive, hits: [0, 0, 0, 0, 0, 0, 0, 0] },
+    prefix: { label: s.plans.prefix, order: ['A1', 'A2', 'A3', 'A4', 'B1', 'B2', 'B3', 'B4'], hits: [0, DOC, DOC, DOC, 0, DOC, DOC, DOC] },
   } as const;
   type K = keyof typeof plans;
   let mode: K = $state('fcfs');
@@ -20,19 +28,19 @@
 
 <figure class="figure rs">
   <div class="figure-body">
-    <div class="controls" role="radiogroup" aria-label="排队的请求按什么顺序执行">
+    <div class="controls" role="radiogroup" aria-label={s.plansLabel}>
       {#each Object.entries(plans) as [k, p]}
         <button type="button" class="chip-btn" role="radio" aria-checked={mode === k} onclick={() => (mode = k as K)}>{p.label}</button>
       {/each}
     </div>
 
-    <div class="lane-label">到达顺序</div>
+    <div class="lane-label">{s.arrive}</div>
     <div class="lane arrive">
       {#each arrive as r}<span class="req" class:b={r[0] === 'B'}>{r}</span>{/each}
     </div>
 
-    <div class="lane-label">执行顺序（每格下面是这条请求命中的 token）</div>
-    <div class="lane run" role="img" aria-label="执行顺序 {plan.order.join('、')}，命中 {fmt(hit)} 个 token">
+    <div class="lane-label">{s.run}</div>
+    <div class="lane run" role="img" aria-label={s.runLabel([...plan.order], fmt(hit))}>
       {#each arrive as r}
         {@const i = slot[r]}
         {@const h = plan.hits[i]}
@@ -43,33 +51,33 @@
       {/each}
     </div>
     <div class="legend" aria-hidden="true">
-      <span><i class="sw sw-a"></i>问文档 A</span>
-      <span><i class="sw sw-b"></i>问文档 B</span>
-      <span><i class="sw sw-hit"></i>文档的缓存还在，直接用</span>
+      <span><i class="sw sw-a"></i>{s.legend.a}</span>
+      <span><i class="sw sw-b"></i>{s.legend.b}</span>
+      <span><i class="sw sw-hit"></i>{s.legend.hit}</span>
     </div>
 
     <div class="readout">
       <div class="stat">
         <span class="v num" class:bad={hit === 0}>{(hit / total * 100).toFixed(1)}%</span>
-        <span class="k">缓存命中率</span>
-        <span class="k2">命中的提示 token ÷ 全部提示 token（SGLang 论文 §3 的定义）</span>
+        <span class="k">{s.stats.rate.k}</span>
+        <span class="k2">{s.stats.rate.k2}</span>
       </div>
       <div class="stat">
         <span class="v num">{fmt(total - hit)}</span>
-        <span class="k">要预填充的 token</span>
-        <span class="k2">8 条请求一共 {fmt(total)} 个；每份文档至少要算一次</span>
+        <span class="k">{s.stats.prefill.k}</span>
+        <span class="k2">{s.stats.prefill.k2(fmt(total))}</span>
       </div>
       <p class="state">
         {#if mode === 'fcfs'}
-          A、B 交替执行，缓存只放得下一份文档：每来一条，上一份文档刚被淘汰，一次也没命中。树和淘汰规则都没问题，问题出在顺序上。
+          {s.states.fcfs}
         {:else}
-          同一队请求，先把问 A 的 4 条做完再做 B：每份文档只算一次，后面 3 条都命中。这就是 SGLang 的排序规则，按树的深度优先顺序走。
+          {s.states.prefix}
         {/if}
       </p>
     </div>
   </div>
   <figcaption class="caption">
-    示意数据：文档 3000 个 token、问题 50 个、缓存空间 4000 个 token 都是示意值，一次只跑一条请求。真实调度按批次进行，规则相同：每次从队列里挑命中前缀最长的请求（SGLang 论文 §3 与附录算法 1）。计算见 <code>scripts/radix-attention/schedule_demo.py</code>。
+    {s.caption[0]}<code>scripts/radix-attention/schedule_demo.py</code>{s.caption[1]}
   </figcaption>
 </figure>
 

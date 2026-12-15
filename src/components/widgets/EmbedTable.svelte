@@ -4,15 +4,23 @@
   // exported to embed-table.json by scripts/embedding/emb_sim.py export; nearest neighbours are searched over all 151,643 regular vocabulary entries.
   // “随机初始化” (random init) is illustrative: also 1024-dim, drawn from a normal distribution (numpy seed 0); cosine does not depend on the standard deviation.
   // Only one variable changes at a time: the three buttons on top switch how the table was obtained; clicking a word on the left only changes whose nearest neighbours are shown on the right.
+  // Words come from the locale resources; the page passes the locale.
+  import type { Locale } from '../../i18n';
+  import { embedTableText } from '../../i18n/widgets/EmbedTable';
+  interface Props {
+    locale?: Locale; // page language, which picks the text in src/i18n/widgets/EmbedTable.ts
+  }
+  let { locale = 'zh' }: Props = $props();
+  const s = embedTableText(locale);
   import { fade } from 'svelte/transition';
   import { t } from '../../lib/motion';
   import data from './embed-table.json';
 
   type Mode = 'onehot' | 'random' | 'trained';
   const modes: { id: Mode; label: string }[] = [
-    { id: 'onehot', label: '不学：one-hot' },
-    { id: 'random', label: '随机初始化' },
-    { id: 'trained', label: '训练以后' },
+    { id: 'onehot', label: s.modes.onehot },
+    { id: 'random', label: s.modes.random },
+    { id: 'trained', label: s.modes.trained },
   ];
   let mode: Mode = $state('trained');
   let sel = $state(0);
@@ -45,7 +53,7 @@
 </script>
 
 {#snippet heat({ C, X0, lab }: Geo, cls: string)}
-  <svg viewBox="0 0 {X0 + N * C + 6} {Y0 + N * C + 40}" class="heat {cls}" role="img" aria-label="12 个词两两之间的余弦相似度，同组平均 {f2(inG)}，不同组平均 {f2(outG)}">
+  <svg viewBox="0 0 {X0 + N * C + 6} {Y0 + N * C + 40}" class="heat {cls}" role="img" aria-label={s.heatLabel(f2(inG), f2(outG))}>
       {#each W as w, i}
         <text x={X0 - 8} y={Y0 + i * C + C / 2 + 4.5} class="wl" class:on={i === sel}>{w}</text>
         <text x={X0 + i * C + C / 2} y={Y0 + N * C + 16} class="wc">{w.length > 1 ? w[0] : w}</text>
@@ -58,13 +66,13 @@
         <rect x={X0 + b.a * C} y={Y0 + b.a * C} width={(b.b - b.a + 1) * C} height={(b.b - b.a + 1) * C} rx="3" class="blk" />
       {/each}
       <rect x={X0 - lab} y={Y0 + sel * C} width={N * C + lab} height={C} rx="3" class="selrow" />
-      <text x={X0 + (N * C) / 2} y={Y0 + N * C + 36} class="cap">列的顺序和行相同（两字词只写第一个字）</text>
+      <text x={X0 + (N * C) / 2} y={Y0 + N * C + 36} class="cap">{s.heatCap}</text>
     </svg>
 {/snippet}
 
 <figure class="figure emb">
   <div class="figure-body">
-    <div class="modes" role="radiogroup" aria-label="Embedding 表是怎么来的">
+    <div class="modes" role="radiogroup" aria-label={s.modesLabel}>
       {#each modes as m}<button type="button" class="chip-btn" role="radio" aria-checked={mode === m.id} onclick={() => (mode = m.id)}>{m.label}</button>{/each}
     </div>
 
@@ -73,23 +81,23 @@
       {@render heat(NARROW, 'heat-narrow')}
 
       <div class="side">
-        <div class="pick" role="radiogroup" aria-label="看哪个词的最近邻">
+        <div class="pick" role="radiogroup" aria-label={s.pickLabel}>
           {#each W as w, i}<button type="button" class="step-btn" role="radio" aria-checked={sel === i} onclick={() => (sel = i)}>{w}</button>{/each}
         </div>
         <div class="nb-wrap">
           {#key mode + sel}
             <div class="nb" in:fade={t(2)}>
-              <p class="nb-h">全词表里离“{W[sel]}”最近的 5 个</p>
+              <p class="nb-h">{s.nbHead(W[sel])}</p>
               {#if mode === 'trained'}
                 <ol>
-                  {#each nb as [s, v]}
-                    <li><span class="nt">{tok(s)}</span><span class="nbar" style="width: {v * 100}%"></span><span class="nv num">{v.toFixed(2)}</span></li>
+                  {#each nb as [nt, v]}
+                    <li><span class="nt">{tok(nt)}</span><span class="nbar" style="width: {v * 100}%"></span><span class="nv num">{v.toFixed(2)}</span></li>
                   {/each}
                 </ol>
               {:else if mode === 'random'}
-                <p class="nb-t">随便哪几个词。1024 维的随机方向两两之间的余弦大多落在 ±0.1 以内，谁离谁近只是运气，和意思无关。</p>
+                <p class="nb-t">{s.nbRandom}</p>
               {:else}
-                <p class="nb-t">没有。one-hot 里任何两个不同的词都正交，余弦都是 0，谁也不比谁更近。</p>
+                <p class="nb-t">{s.nbOnehot}</p>
               {/if}
             </div>
           {/key}
@@ -100,34 +108,34 @@
     <div class="readout">
       <div class="stat">
         <span class="v num">{f2(inG)}</span>
-        <span class="k">同组的词，平均余弦</span>
-        <span class="k2">猫狗兔、书纸笔、北京上海……组内两两的平均</span>
+        <span class="k">{s.stats.inG.k}</span>
+        <span class="k2">{s.stats.inG.k2}</span>
       </div>
       <div class="stat">
         <span class="v num">{f2(outG)}</span>
-        <span class="k">不同组的词，平均余弦</span>
-        <span class="k2">{mode === 'trained' ? `全词表随机挑两个词平均 ${data.randomPairMean.toFixed(2)}` : '　'}</span>
+        <span class="k">{s.stats.outG.k}</span>
+        <span class="k2">{mode === 'trained' ? s.stats.outG.k2(data.randomPairMean.toFixed(2)) : '　'}</span>
       </div>
       <div class="stat">
         <span class="v num">{mode === 'onehot' ? '151,936' : '1,024'}</span>
-        <span class="k">每个词用几个数表示</span>
-        <span class="k2">{mode === 'onehot' ? '词表多大就有多少维，只有一位是 1' : '一行 1024 个数（Qwen3-0.6B 的 hidden_size）'}</span>
+        <span class="k">{s.stats.dims.k}</span>
+        <span class="k2">{mode === 'onehot' ? s.stats.dims.k2Onehot : s.stats.dims.k2}</span>
       </div>
       {#key mode}
         <p class="state" in:fade={t(2)}>
           {#if mode === 'onehot'}
-            每个词是一个只有一位是 1 的长向量，任何两个不同的词都正交，输入本身不告诉模型谁和谁像。词和词之间的相似，只能靠后面的权重去学。
+            {s.states.onehot}
           {:else if mode === 'random'}
-            训练开始前，每行是 1024 个随机数。同组和不同组的余弦都在 0 附近，表里还没有任何关于用法的信息。
+            {s.states.random}
           {:else}
-            训练以后，同组的词明显更近：猫和狗 {f2(data.trained[0][1])}，北京和上海 {f2(data.trained[6][7])}。没有人告诉模型它们是一类，相近是训练推出来的。
+            {s.states.trained(f2(data.trained[0][1]), f2(data.trained[6][7]))}
           {/if}
         </p>
       {/key}
     </div>
   </div>
   <figcaption class="caption">
-    “训练以后”是实测：Qwen3-0.6B-Base 的输入 Embedding 表（151,936 × 1024，和输出层共用），每个词都是单独一个 token；最近邻在全部 151,643 个普通词条里找，␣ 表示开头的空格。“随机初始化”是示意：同样 1024 维的正态随机向量。“不学”指直接把 one-hot 向量送进模型。数据由仓库的 scripts/embedding/emb_sim.py 导出。
+    {s.caption}
   </figcaption>
 </figure>
 

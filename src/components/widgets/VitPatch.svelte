@@ -4,6 +4,14 @@
   // each flattened patch has P × P × 3 numbers (RGB), linearly projected to one D-dim vector (Dosovitskiy et al., 2020, arXiv:2010.11929, §3.1, Eq. 1).
   // The third readout is Qwen2-VL's approach: after the ViT, an MLP merges each adjacent 2×2 group of tokens into one before feeding the language model (arXiv:2409.12191, §2.1).
   // The image content is illustrative.
+  // Words come from the locale resources; the page passes the locale.
+  import type { Locale } from '../../i18n';
+  import { vitPatchText } from '../../i18n/widgets/VitPatch';
+  interface Props {
+    locale?: Locale; // page language, which picks the text in src/i18n/widgets/VitPatch.ts
+  }
+  let { locale = 'zh' }: Props = $props();
+  const s = vitPatchText(locale);
   const IMG = 224;
   const stops = [1, 2, 4, 8, 14, 16, 28];
   let si = $state(5);
@@ -14,7 +22,7 @@
   let pairs = $derived(N * N);
   let raw = $derived(P * P * 3);
   let toLm = $derived(N / 4);
-  const big = (n: number) => (n >= 1e8 ? `${(n / 1e8).toFixed(n >= 1e9 ? 0 : 1)} 亿` : n >= 1e4 ? `${(n / 1e4).toFixed(n >= 1e5 ? 0 : 1)} 万` : n.toLocaleString('en-US'));
+  const big = s.count;
   const fmt = (n: number) => n.toLocaleString('en-US');
   // Draw at most this many tokens in the token strip on the right; the rest become “…”
   const SHOW = 56;
@@ -35,17 +43,17 @@
 <figure class="figure vitp" class:dragging>
   <div class="figure-body">
     <div class="slider">
-      <label class="lab" for="vp-p">每块边长 <i>P</i></label>
+      <label class="lab" for="vp-p">{s.patch} <i>P</i></label>
       <div class="track-wrap">
-        <input id="vp-p" type="range" min="0" max={stops.length - 1} step="1" bind:value={si} aria-valuetext="{P} 像素，{fmt(N)} 个 token"
+        <input id="vp-p" type="range" min="0" max={stops.length - 1} step="1" bind:value={si} aria-valuetext={s.patchValue(P, fmt(N))}
           onpointerdown={() => (dragging = true)} onpointerup={() => (dragging = false)} onkeydown={() => (dragging = true)} onkeyup={() => (dragging = false)} onblur={() => (dragging = false)} onpointercancel={() => (dragging = false)} />
-        <div class="ticks" aria-hidden="true">{#each stops as v, i}<span class:on={i === si} style="left: {(i / (stops.length - 1)) * 100}%">{v === 1 ? '1 像素' : v}</span>{/each}</div>
+        <div class="ticks" aria-hidden="true">{#each stops as v, i}<span class:on={i === si} style="left: {(i / (stops.length - 1)) * 100}%">{v === 1 ? s.onePixel : v}</span>{/each}</div>
       </div>
       <output class="num">{P} × {P}</output>
     </div>
 
     <div class="body">
-      <svg viewBox="-2 -2 {IMG + 4} {IMG + 22}" class="pic" role="img" aria-label="224 × 224 的图切成 {g} × {g} 块">
+      <svg viewBox="-2 -2 {IMG + 4} {IMG + 22}" class="pic" role="img" aria-label={s.picLabel(g)}>
         <rect x="0" y="0" width={IMG} height={IMG} class="sky" />
         <circle cx="168" cy="54" r="26" class="sun" />
         <path d={`M 0 ${IMG} L 0 150 ${Array.from({ length: 33 }, (_, i) => { const x = (i / 32) * IMG; return `L ${x} ${150 - 40 * Math.sin((x / IMG) * Math.PI)}`; }).join(' ')} L ${IMG} ${IMG} Z`} class="h1" />
@@ -58,54 +66,54 @@
         {/each}
         <rect x="0" y="0" width={P} height={P} class="first" />
         <rect x="0" y="0" width={IMG} height={IMG} class="frame" />
-        <text x={IMG / 2} y={IMG + 16} class="cap">224 × 224 像素，切成 {g} × {g} 块（示意图）</text>
+        <text x={IMG / 2} y={IMG + 16} class="cap">{s.picCap(g)}</text>
       </svg>
 
       <div class="side">
-        <p class="sh">按行排成一串，每块是一个 token</p>
+        <p class="sh">{s.seq}</p>
         <div class="toks" aria-hidden="true">
           {#each tok as l, k}<span class="tk" class:first={k === 0} style="--l: {l * 100}%"></span>{/each}
-          <span class="more" style="opacity: {N > SHOW ? 1 : 0}">… 共 {fmt(N)} 个</span>
+          <span class="more" style="opacity: {N > SHOW ? 1 : 0}">{s.more(fmt(N))}</span>
         </div>
-        <p class="sh">第一块（左上角，图上描了边）拉平：{P} × {P} 像素 × 3 个颜色 = {fmt(raw)} 个数，乘一个矩阵变成一个向量</p>
+        <p class="sh">{s.flatten(P, fmt(raw))}</p>
       </div>
     </div>
 
     <div class="readout">
       <div class="stat">
         <span class="v num" class:bad={N > 4096}>{fmt(N)}</span>
-        <span class="k">ViT 里的图像 token</span>
-        <span class="k2">(224 ÷ {P})² 个</span>
+        <span class="k">{s.stats.tokens.k}</span>
+        <span class="k2">{s.stats.tokens.k2(P)}</span>
       </div>
       <div class="stat">
         <span class="v num" class:bad={N > 4096}>{big(pairs)}</span>
-        <span class="k">每层每个头要打的分</span>
-        <span class="k2">双向注意力，每对 token 一个：{fmt(N)}²</span>
+        <span class="k">{s.stats.scores.k}</span>
+        <span class="k2">{s.stats.scores.k2(fmt(N))}</span>
       </div>
       <div class="stat">
         <span class="v num">{fmt(toLm)}</span>
-        <span class="k">2×2 合并后送进语言模型</span>
-        <span class="k2">Qwen2-VL 的做法（另加首尾两个特殊 token）</span>
+        <span class="k">{s.stats.merged.k}</span>
+        <span class="k2">{s.stats.merged.k2}</span>
       </div>
       <p class="state" class:bad={N > 4096}>
         {#if P === 1}
-          一个像素一个 token：5 万多个 token，每层每个头要打 25 亿个分，而且每个 token 只有 3 个数，单独看什么意思也没有。
+          {s.states.pixel}
         {:else if P < 8}
-          块还是太小：{fmt(N)} 个 token，打分次数是 {big(pairs)}，比按 16 × 16 切多了 {fmt(Math.round(pairs / 38416))} 倍。
+          {s.states.small(fmt(N), big(pairs), fmt(Math.round(pairs / 38416)))}
         {:else if P === 8}
-          8 × 8：784 个 token，每层每个头打 61 万个分，是按 16 × 16 切的 16 倍。序列长度和块边长的平方成反比。
+          {s.states.p8}
         {:else if P === 16}
-          ViT 论文常用的 16 × 16：196 个 token，每块拉平后 768 个像素值，再投影成 D 维。边长减半，token 数变 4 倍，打分变 16 倍。
+          {s.states.p16}
         {:else if P === 14}
-          Qwen2-VL 的视觉编码器用 14 × 14：256 个 token，2×2 合并后 64 个，加上首尾两个特殊 token 就是论文写的 66 个。
+          {s.states.p14}
         {:else}
-          块越大，序列越短，可每个 token 要概括的像素越多，细节越容易丢：{P} × {P} 时只剩 {fmt(N)} 个 token。
+          {s.states.large(P, fmt(N))}
         {/if}
       </p>
     </div>
   </div>
   <figcaption class="caption">
-    按公式计算：token 数 = (224 ÷ P)²，不算 ViT 的 [class] token；“每层每个头要打的分”是 token 数的平方。图片内容是示意。2×2 合并见 Qwen2-VL 论文 §2.1；Qwen3-VL 起的模型用 16 × 16 的块，同样 2×2 合并。
+    {s.caption}
   </figcaption>
 </figure>
 

@@ -9,6 +9,14 @@
   // 1. However many blocks you split into, the final O is identical (exact in math, not an approximation).
   // 2. Every intermediate step is an "unnormalized, rescaled-by-the-running-max" partial result; it equals the answer only after the last block.
   // The number of scores held on chip at once = the block size, which shrinks as the block count grows; that is what tiling buys.
+  // Words come from the locale resources; the page passes the locale.
+  import type { Locale } from '../../i18n';
+  import { flashOnlineSoftmaxText } from '../../i18n/widgets/FlashOnlineSoftmax';
+  interface Props {
+    locale?: Locale; // page language, which picks the text in src/i18n/widgets/FlashOnlineSoftmax.ts
+  }
+  let { locale = 'zh' }: Props = $props();
+  const tx = flashOnlineSoftmaxText(locale);
   const S = [2.0, 1.0, 3.0, 0.5, 4.0, 1.5, 2.5, 5.0];
   const V = [[1, 0], [0, 1], [1, 1], [2, 1], [0, 2], [1, 3], [2, 0], [3, 2]];
   const N = 8;
@@ -75,15 +83,15 @@
 
 <figure use:experimentReset={restoreDefaults} class="figure fo">
   <div class="figure-body">
-    <div class="controls" role="radiogroup" aria-label="这批分数切成几块">
-      <span class="grp-label">一行 {N} 个分数，切成</span>
+    <div class="controls" role="radiogroup" aria-label={tx.countsLabel}>
+      <span class="grp-label">{tx.counts(N)}</span>
       {#each counts as c}
-        <button type="button" class="chip-btn" role="radio" aria-checked={k === c} onclick={() => (k = c)}>{c} 块</button>
+        <button type="button" class="chip-btn" role="radio" aria-checked={k === c} onclick={() => (k = c)}>{tx.blocks(c)}</button>
       {/each}
     </div>
 
     <div class="strip">
-      <div class="cells" role="img" aria-label="一行 8 个分数，按 {k} 块处理，灰色带表示每一块的范围">
+      <div class="cells" role="img" aria-label={tx.cellsLabel(k)}>
         {#each S as s, i}
           <div class="cell" style="background: {blk(i) % 2 === 0 ? 'var(--fig-fill)' : 'transparent'}">
             <span class="s num">{s.toFixed(1)}</span>
@@ -93,33 +101,33 @@
           </div>
         {/each}
       </div>
-      <p class="strip-note">第一行是分数（已乘过 1/√d），第二行是这一块自己的 e^(s−m)，第三行是这个位置的 v；灰底是一块的范围。</p>
+      <p class="strip-note">{tx.stripNote}</p>
     </div>
 
     <div class="panes">
-      <div class="table-wrap scroll-fade" role="region" aria-label="各分数块的累积结果" use:overflow={{ focusable: true }}>
+      <div class="table-wrap scroll-fade" role="region" aria-label={tx.tableLabel} use:overflow={{ focusable: true }}>
         <table>
           <thead>
-            <tr><th scope="col">块</th><th scope="col">m</th><th scope="col">旧 Õ、ℓ 乘</th><th scope="col">Õ（未归一化）</th><th scope="col">ℓ</th><th scope="col">目前的 O = Õ/ℓ</th></tr>
+            <tr><th scope="col">{tx.cols[0]}</th><th scope="col">{tx.cols[1]}</th><th scope="col">{tx.cols[2]}</th><th scope="col">{tx.cols[3]}</th><th scope="col">{tx.cols[4]}</th><th scope="col">{tx.cols[5]}</th></tr>
           </thead>
           <tbody>
             {#each steps as s, i}
               <tr>
                 <td class="num">{i + 1}</td>
                 <td class="num">{num(s.m)}</td>
-                <td class="num">{i === 0 ? '—' : s.rescale ? s.alpha.toFixed(3) : '1（不变）'}</td>
+                <td class="num">{i === 0 ? '—' : s.rescale ? s.alpha.toFixed(3) : tx.unchanged}</td>
                 <td class="num">{pair(s.acc)}</td>
                 <td class="num">{s.l.toFixed(3)}</td>
                 <td class="num o">{pair(s.O)}</td>
               </tr>
             {/each}
-            <tr class="ref"><td colspan="5">一次性算完整行</td><td class="num o">{pair(Oref)}</td></tr>
+            <tr class="ref"><td colspan="5">{tx.oneShot}</td><td class="num o">{pair(Oref)}</td></tr>
           </tbody>
         </table>
       </div>
-      <ScrollHint text={t('zh').article.tableHint(6)} />
+      <ScrollHint text={t(locale).article.tableHint(6)} />
 
-      <svg class="plane" viewBox="0 0 {PX} {PY}" role="img" aria-label="输出向量的两个分量画成平面上的点，每一步的位置逐渐逼近最终答案">
+      <svg class="plane" viewBox="0 0 {PX} {PY}" role="img" aria-label={tx.planeLabel}>
         <line x1={PAD} y1={gy(0)} x2={PX - PAD + 10} y2={gy(0)} class="axis" />
         <line x1={gx(0)} y1={PY - PAD + 10} x2={gx(0)} y2={PAD - 12} class="axis" />
         <text x={PX - PAD + 14} y={gy(0) + 4} class="axis-label">o₁</text>
@@ -130,36 +138,36 @@
         {#each steps as s, i}
           <circle cx={gx(s.O[0])} cy={gy(s.O[1])} r={i === steps.length - 1 ? 4.6 : 3.3} class="dot" class:now={i === steps.length - 1} />
         {/each}
-        <text x={gx(Oref[0]) + 13} y={gy(Oref[1]) + 16} class="tag">最终答案</text>
-        <text x={PAD - 4} y={PY - 8} class="hint">每块之后的中间结果</text>
+        <text x={gx(Oref[0]) + 13} y={gy(Oref[1]) + 16} class="tag">{tx.answer}</text>
+        <text x={PAD - 4} y={PY - 8} class="hint">{tx.trace}</text>
       </svg>
     </div>
 
     <div class="readout">
       <div class="stat">
         <span class="v num">{pair(last.O)}</span>
-        <span class="k">最后一块算完的 O</span>
-        <span class="k2">{diff === 0 ? '和一次性算的结果逐位相同（float64）' : `和一次性算差 ${diff.toExponential(0)}，是 float64 的舍入`}</span>
+        <span class="k">{tx.stats.out.k}</span>
+        <span class="k2">{tx.stats.out.k2(diff)}</span>
       </div>
       <div class="stat">
         <span class="v num">{blockSize}</span>
-        <span class="k">同时要放下的分数（个）</span>
-        <span class="k2">这一行一次只看 {blockSize} 个，另记 m、ℓ 两个数；真实内核的块是一批行 × 一批列</span>
+        <span class="k">{tx.stats.held.k}</span>
+        <span class="k2">{tx.stats.held.k2(blockSize)}</span>
       </div>
       <p class="state">
         {#if k === 1}
-          只有一块，最大值一次就到手，旧结果不用换算，算完就是答案。标准实现要在显存里放下整张 {N}×{N} 的分数表，分块以后一次只碰 {blockSize} 个。
+          {tx.states.one(N, blockSize)}
         {:else if rescales.length}
-          {k} 块里有 {rescales.length} 次出现了更大的分数，旧的 Õ 和 ℓ 要先乘 e^(m 旧 − m 新)（最小一次 {minAlpha.toFixed(3)}）再累加{same ? `；另外 ${same} 次最大值没变，不用乘` : ''}。最后除以 ℓ，落在同一个点上。
+          {tx.states.rescaled(k, rescales.length, minAlpha.toFixed(3), same)}
         {:else}
-          {k} 块里最大值一次都没有变大，旧结果不用换算；最后除以 ℓ，落在同一个点上。
+          {tx.states.never(k)}
         {/if}
       </p>
     </div>
   </div>
 
   <figcaption class="caption">
-    示意数据，手工构造，不是模型实测：一行 8 个分数，每个位置的 v 取二维（分数条第三行），所以输出 o = Σ pᵢvᵢ 是平面上的一个点。表里被换算系数乘的是未归一化的累积 Õ 和 ℓ；“目前的 O”是 Õ/ℓ，即已经看过的这些 token 的归一化输出，平面图画的也是它。四种切法最后落在同一点：分块只是改变计算顺序，不改数学结果。差别在于每一步同时要放下多少个分数、中间结果要乘几次换算系数。数值见 <code>scripts/flash-attention/block_merge.py</code>。
+    {tx.caption[0]}<code>scripts/flash-attention/block_merge.py</code>{tx.caption[1]}
   </figcaption>
 </figure>
 

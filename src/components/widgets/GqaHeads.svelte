@@ -5,6 +5,15 @@
   // Only one variable changes: the group count. Head count, layer count, head dimension and context length stay put.
   // Sources: config.json of Qwen/Qwen3-0.6B-Base (28 layers, 16 heads, 8 KV groups, head_dim 128) and the size of model.safetensors (1,192,135,096 bytes).
   // Per-token read time is estimated only as "weights + one full pass over the cache" divided by the H100 SXM's 3.35 TB/s; it is an illustrative value.
+  // Words come from the locale resources; the page passes the locale.
+  import type { Locale } from '../../i18n';
+  import { gqaHeadsText } from '../../i18n/widgets/GqaHeads';
+  import Rich from '../common/Rich.svelte';
+  interface Props {
+    locale?: Locale; // page language, which picks the text in src/i18n/widgets/GqaHeads.ts
+  }
+  let { locale = 'zh' }: Props = $props();
+  const s = gqaHeadsText(locale);
   const H = 16, L = 28, D = 128, T = 32768;
   const W = 1192135096;
   const BW = 3.35e12;
@@ -39,16 +48,16 @@
 
 <figure use:experimentReset={restoreDefaults} class="figure gqa">
   <div class="figure-body">
-    <div class="pick" role="radiogroup" aria-label="KV 头的组数">
-      <span class="lab">分成几组</span>
+    <div class="pick" role="radiogroup" aria-label={s.pickLabel}>
+      <span class="lab">{s.pickLead}</span>
       {#each opts as o, i}
-        <button type="button" class="chip-btn" role="radio" aria-checked={gi === i} onclick={() => pickG(i)}>{o} 组<small>{name(o)}</small></button>
+        <button type="button" class="chip-btn" role="radio" aria-checked={gi === i} onclick={() => pickG(i)}>{s.groups(o)}<small>{name(o)}</small></button>
       {/each}
     </div>
-    <p class="why-opts">16 个 query 头分成几组，每组共用一组 K、V，组数就是要存几组 K、V。头要平均分到每一组里，所以组数只能是 16 的约数。</p>
+    <p class="why-opts">{s.why}</p>
 
-    <DiagramWindow label="query 头与 KV 组的共享关系图">
-      <svg viewBox="0 0 580 160" class="heads" role="img" aria-label="{H} 个 query 头分成 {g} 组，每组 {per} 个头共用一组 K、V">
+    <DiagramWindow label={s.windowLabel}>
+      <svg viewBox="0 0 580 160" class="heads" role="img" aria-label={s.aria(H, g, per)}>
         <defs>
           <pattern id="gqa-hk" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="4" class="hk" /></pattern>
           <pattern id="gqa-hv" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="4" class="hv" /></pattern>
@@ -70,42 +79,42 @@
             <rect x={-BWd / 2} y={VY} width={BWd} height={BH} rx="3" fill="url(#gqa-hv)" />
           </g>
         {/each}
-        <text x="496" y={VY + 17} class="side">v：{g} 组</text>
-        <text x="496" y={KY + 17} class="side">k：{g} 组</text>
-        <text x="496" y={QY + 17} class="side">q：{H} 个头</text>
-        <text x="496" y={KY + 36} class="side soft">斜线 = 缓存</text>
+        <text x="496" y={VY + 17} class="side">{s.vGroups(g)}</text>
+        <text x="496" y={KY + 17} class="side">{s.kGroups(g)}</text>
+        <text x="496" y={QY + 17} class="side">{s.qHeads(H)}</text>
+        <text x="496" y={KY + 36} class="side soft">{s.cached}</text>
       </svg>
     </DiagramWindow>
 
     <div class="readout">
       <div class="stat">
         <span class="v num">{(cache / GiB).toFixed(cache / GiB < 1 ? 2 : 1)}<small>GiB</small></span>
-        <span class="k">32K 上下文的 KV cache</span>
-        <span class="k2">28 层 × <b>{g} 组</b> × 128 维 × K、V 两份 × 2 字节 × 32,768 个 token</span>
+        <span class="k">{s.stats.cache.k}</span>
+        <span class="k2"><Rich parts={s.stats.cache.k2(g)} /></span>
       </div>
       <div class="stat">
         <span class="v num">{Math.round(share * 100)}<small>%</small></span>
-        <span class="k">每步要读的字节里缓存占多少</span>
-        <span class="k2">缓存 <b>{(cache / GiB).toFixed(2)} GiB</b>，权重 1.11 GiB（1.19 GB，固定不变）；只生成一条序列时每个词约 {ms.toFixed(1)} ms（示意）</span>
+        <span class="k">{s.stats.share.k}</span>
+        <span class="k2"><Rich parts={s.stats.share.k2((cache / GiB).toFixed(2), ms.toFixed(1))} /></span>
       </div>
       <div class="stat">
-        <span class="v num">{fit}<small>条</small></span>
-        <span class="k">一张 80 GB 显卡放几条</span>
-        <span class="k2">每条 32K 个 token；只放 KV cache，不放权重</span>
+        <span class="v num">{fit}<small>{s.fitUnit}</small></span>
+        <span class="k">{s.stats.fit.k}</span>
+        <span class="k2">{s.stats.fit.k2}</span>
       </div>
       <p class="state">
         {#if g === H}
-          每个头各存一组 K、V，这就是 MHA。缓存比 Qwen3-0.6B 实际用的 8 组大一倍，生成时读的字节里 86% 是缓存。
+          {s.states.mha}
         {:else if g === 1}
-          16 个头共用一组 K、V，这就是 MQA，缓存是 MHA 的 1/16。代价不在读数里：共用越多，每个头能用的 K、V 表示越少，实际影响要看训练和任务（见下文的表）。
+          {s.states.mqa}
         {:else}
-          {prevG !== g ? `${prevG} 组 → ${g} 组：` : ''}每 {per} 个头共用一组 K、V，缓存是 MHA 的 1/{per}{g === 8 ? '，这是 Qwen3-0.6B 实际的设置' : ''}。组数每减半，缓存和要读的缓存字节都减半。
+          {s.states.gqa(prevG !== g ? prevG : null, g, per)}
         {/if}
       </p>
     </div>
   </div>
   <figcaption class="caption">
-    Qwen3-0.6B 的层数、query 头数、每头维度都不变，只改分几组。缓存按 BF16 算，按只生成一条序列算；权重固定按 1.19 GB 算（实际上 K、V 投影的参数也随组数变，16 组约 1.22 GiB，1 组约 1.01 GiB）；同时服务很多条时，权重只读一次，缓存的占比更高。“每个词约几 ms”只按把权重和整份缓存从显存读一遍、除以 H100 SXM 的 3.35 TB/s 估算，不是实测；这么小的模型，实际耗时常常被其他开销盖过。1 GiB = 2<sup>30</sup> 字节，80 GB = 80 × 10<sup>9</sup> 字节。这里只算存储：把训练好的模型减少组数，一般要继续训练才能用（下一节会看到为什么）。
+    <Rich parts={s.caption} />
   </figcaption>
 </figure>
 
@@ -134,6 +143,6 @@
   .v small { font-size: 0.95rem; font-weight: 600; margin-left: 0.25rem; color: var(--soft); letter-spacing: 0; }
   .k { font-size: 0.78rem; color: var(--soft); margin-top: 0.3rem; }
   .k2 { font-size: 0.72rem; color: var(--soft); margin-top: 0.1rem; line-height: 1.5; min-height: calc(1.5em * 3); }
-  .k2 b { color: var(--ink); font-weight: 650; }
+  .k2 :global(b) { color: var(--ink); font-weight: 650; }
   .state { grid-column: 1 / -1; min-height: calc(1.7em * 2); margin: 0.2rem 0 0; font-family: var(--font-serif); font-size: 1rem; line-height: 1.7; color: var(--text); }
 </style>

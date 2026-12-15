@@ -7,6 +7,14 @@
   // Illustrative assumptions: the router picks 8 of the 256 experts uniformly at random; experts are split onto GPUs in contiguous ranges of expert index; a token sent to several experts on the same GPU is sent only once;
   //   each target GPU receives one FP8 copy of the token's hidden vector (7168 bytes) and returns one BF16 vector (14336 bytes).
   // The computation matches scripts/expert-parallel/ep_traffic.py.
+  // Words come from the locale resources; the page passes the locale.
+  import type { Locale } from '../../i18n';
+  import { epFanoutText } from '../../i18n/widgets/EpFanout';
+  interface Props {
+    locale?: Locale; // page language, which picks the text in src/i18n/widgets/EpFanout.ts
+  }
+  let { locale = 'zh' }: Props = $props();
+  const tx = epFanoutText(locale);
   import { appear } from '../../lib/motion';
   const E = 256, K = 8, H = 7168, FF = 2048, LAYERS = 58;
   const EXPERT_PARAMS = 3 * H * FF;
@@ -61,14 +69,14 @@
 </script>
 
 {#snippet grid(g: Geo)}
-  <svg viewBox="0 0 {g.VW} {g.VH}" class="grid {g.cls}" role="img" aria-label="256 个路由专家平均放在 {G} 张卡上，每卡 {cur.m} 个。例子 token 选中的 8 个专家落在 {exRemote} 张卡上">
+  <svg viewBox="0 0 {g.VW} {g.VH}" class="grid {g.cls}" role="img" aria-label={tx.gridLabel(G, cur.m, exRemote)}>
     {#if g.narrow}
-      <text x={g.GX} y="14" class="head">256 个路由专家，每格 1 个</text>
-      <text x={g.GX} y="30" class="head">按索引从左到右、从上到下</text>
+      <text x={g.GX} y="14" class="head">{tx.headNarrow[0]}</text>
+      <text x={g.GX} y="30" class="head">{tx.headNarrow[1]}</text>
     {:else}
-      <text x="4" y="22" class="head">256 个路由专家</text>
-      <text x="4" y="38" class="head">每格 1 个，按索引</text>
-      <text x="4" y="54" class="head">从左到右、从上到下</text>
+      <text x="4" y="22" class="head">{tx.headWide[0]}</text>
+      <text x="4" y="38" class="head">{tx.headWide[1]}</text>
+      <text x="4" y="54" class="head">{tx.headWide[2]}</text>
     {/if}
     <!-- expert cells -->
     {#each Array(E) as _, e}
@@ -85,24 +93,24 @@
     {#if g.narrow}
       {@const ly = g.GY + CP * CP}
       <g class="note">
-        <text x={g.GX} y={ly + 22} class="head ink">例子 token 选的 8 个专家，落在 {exRemote} 张卡上</text>
+        <text x={g.GX} y={ly + 22} class="head ink">{tx.exampleOn(exRemote)}</text>
         <rect x={g.GX} y={ly + 32} width="11" height="11" rx="2" class="exp sel" />
-        <text x={g.GX + 18} y={ly + 42} class="head">被选中的专家</text>
+        <text x={g.GX + 18} y={ly + 42} class="head">{tx.legend.chosen}</text>
         <rect x={g.GX} y={ly + 52} width="11" height="11" rx="2" class="gpu hit" />
-        <text x={g.GX + 18} y={ly + 62} class="head">要收到这个 token 的卡</text>
+        <text x={g.GX + 18} y={ly + 62} class="head">{tx.legend.hit}</text>
         <rect x={g.GX} y={ly + 72} width="11" height="11" rx="2" class="gpu" />
-        <text x={g.GX + 18} y={ly + 82} class="head">用不到的卡</text>
+        <text x={g.GX + 18} y={ly + 82} class="head">{tx.legend.idle}</text>
       </g>
     {:else}
       <g class="note">
-        <text x="468" y="22" class="head ink">例子 token 选的 8 个专家</text>
+        <text x="468" y="22" class="head ink">{tx.example}</text>
         <rect x="468" y="30" width="11" height="11" rx="2" class="exp sel" />
-        <text x="486" y="40" class="head">被选中的专家</text>
+        <text x="486" y="40" class="head">{tx.legend.chosen}</text>
         <rect x="468" y="50" width="11" height="11" rx="2" class="gpu hit" />
-        <text x="486" y="60" class="head">要收到这个 token 的卡</text>
+        <text x="486" y="60" class="head">{tx.legend.hit}</text>
         <rect x="468" y="70" width="11" height="11" rx="2" class="gpu" />
-        <text x="486" y="80" class="head">用不到的卡</text>
-        <text x="468" y="106" class="head ink">这个例子落在 {exRemote} 张卡上</text>
+        <text x="486" y="80" class="head">{tx.legend.idle}</text>
+        <text x="468" y="106" class="head ink">{tx.exampleLands(exRemote)}</text>
       </g>
     {/if}
   </svg>
@@ -112,56 +120,56 @@
   <div class="figure-body">
     <div class="controls">
       <div class="slider">
-        <label class="lab" for="ep-g">卡数 <i>G</i></label>
+        <label class="lab" for="ep-g">{tx.cards} <i>G</i></label>
         <div class="track-wrap">
-          <input id="ep-g" type="range" min="0" max={stops.length - 1} step="1" value={si} aria-valuetext="{G} 张卡，每卡 {cur.m} 个专家"
+          <input id="ep-g" type="range" min="0" max={stops.length - 1} step="1" value={si} aria-valuetext={tx.gValue(G, cur.m)}
             oninput={(e) => setSi(+e.currentTarget.value)}
             onpointerdown={() => (dragging = true)} onpointerup={() => (dragging = false)} onkeydown={() => (dragging = true)} onkeyup={() => (dragging = false)} onblur={() => (dragging = false)} onpointercancel={() => (dragging = false)} onlostpointercapture={() => (dragging = false)} />
           <div class="ticks" aria-hidden="true">
             {#each stops as v, k}<span class:on={k === si} style="left: {(k / (stops.length - 1)) * 100}%">{v}</span>{/each}
           </div>
         </div>
-        <output class="num" for="ep-g">{G} 卡</output>
+        <output class="num" for="ep-g">{tx.gOut(G)}</output>
       </div>
     </div>
 
     {@render grid(WIDE)}
     {@render grid(NARROW)}
-    <div class="swapbar"><button type="button" class="tab" onclick={() => token++}>换一个 token</button></div>
+    <div class="swapbar"><button type="button" class="tab" onclick={() => token++}>{tx.swap}</button></div>
 
     <div class="readout">
       <div class="stat">
-        <span class="v num">{cur.m}<small>个专家/卡</small></span>
-        <span class="k">每张卡放几个专家</span>
-        <span class="k2">256 ÷ {G}。{prevSi === si ? '' : `上一档：${prev.m}`}</span>
+        <span class="v num">{cur.m}<small>{tx.stats.m.unit}</small></span>
+        <span class="k">{tx.stats.m.k}</span>
+        <span class="k2">{tx.stats.m.k2(G, prevSi === si ? null : prev.m)}</span>
       </div>
       <div class="stat">
-        <span class="v num">{f1(cur.remote)}<small>张</small></span>
-        <span class="k">每个 token 平均要发给几张别的卡</span>
-        <span class="k2">路由均匀随机时的期望；这一层每个 token 共 {f1(cur.kib)} KiB 来回。{prevSi === si ? '' : `上一档：${f1(prev.remote)} 张`}</span>
+        <span class="v num">{f1(cur.remote)}<small>{tx.stats.remote.unit}</small></span>
+        <span class="k">{tx.stats.remote.k}</span>
+        <span class="k2">{tx.stats.remote.k2(f1(cur.kib), prevSi === si ? null : f1(prev.remote))}</span>
       </div>
       <div class="stat">
         <span class="v num" class:bad={tooBig}>{cur.gb < 10 ? f1(cur.gb) : cur.gb.toFixed(0)}<small>GB</small></span>
-        <span class="k">每张卡的专家权重（FP8，58 层）</span>
-        <span class="k2">{tooBig ? '超过一张 80 GB 的卡；' : ''}不含注意力权重和 KV cache。{prevSi === si ? '' : `上一档：${prev.gb < 10 ? f1(prev.gb) : prev.gb.toFixed(0)} GB`}</span>
+        <span class="k">{tx.stats.gb.k}</span>
+        <span class="k2">{tx.stats.gb.k2(tooBig, prevSi === si ? null : prev.gb < 10 ? f1(prev.gb) : prev.gb.toFixed(0))}</span>
       </div>
       <p class="state">
         {#if G === 1}
-          256 个专家都在同一张卡上，不用通信。可是 58 层的专家权重共 654 GB（FP8），一张卡放不下。
+          {tx.states.one}
         {:else if G === 256}
-          每卡 1 个专家，每个 token 的 8 个专家落在 8 张不同的卡上。V3 解码还把共享专家当成一个必选的路由专家放在另外的卡上，所以每个 token 去 9 张。每卡的专家权重降到 2.6 GB。
+          {tx.states.all}
         {:else if prevSi === si}
-          现在是 {G} 张卡，每卡 {cur.m} 个专家、{cur.gb.toFixed(0)} GB 专家权重；每个 token 平均要发给 {f1(cur.remote)} 张别的卡。往左拖看卡少时权重放不放得下，往右拖看通信会不会跟着涨。
+          {tx.states.now(G, cur.m, cur.gb.toFixed(0), f1(cur.remote))}
         {:else if G <= 8}
-          卡数从 {stops[prevSi]} 变成 {G}：每卡的专家权重 {prev.gb < 10 ? f1(prev.gb) : prev.gb.toFixed(0)} → {cur.gb.toFixed(0)} GB，要发给的别的卡 {f1(prev.remote)} → {f1(cur.remote)} 张。卡少的时候两个数都在大幅变化。
+          {tx.states.few(stops[prevSi], G, prev.gb < 10 ? f1(prev.gb) : prev.gb.toFixed(0), cur.gb.toFixed(0), f1(prev.remote), f1(cur.remote))}
         {:else}
-          卡数从 {stops[prevSi]} 变成 {G}：每卡的专家权重 {prev.gb < 10 ? f1(prev.gb) : prev.gb.toFixed(0)} → {cur.gb < 10 ? f1(cur.gb) : cur.gb.toFixed(0)} GB，而要发给的别的卡只从 {f1(prev.remote)} 变成 {f1(cur.remote)} 张：已经快到上限 8（每个 token 只选 8 个专家），再加卡几乎不增加每个 token 的通信。
+          {tx.states.many(stops[prevSi], G, prev.gb < 10 ? f1(prev.gb) : prev.gb.toFixed(0), cur.gb < 10 ? f1(cur.gb) : cur.gb.toFixed(0), f1(prev.remote), f1(cur.remote))}
         {/if}
       </p>
     </div>
   </div>
   <figcaption class="caption">
-    示意：专家数、每个 token 选的专家数、隐藏维度、层数取自 DeepSeek-V3 的 config.json（256 个路由专家，每个 token 选 8 个；hidden_size 7168；61 层里前 3 层是稠密 FFN，58 个 MoE 层；每个专家 3 × 7168 × 2048 = 4404 万参数；权重 FP8，每个参数 1 字节）。假设路由器均匀随机选专家；一个 token 发到同一张卡只发一次，发出用 FP8（7 KiB，不计缩放因子），收回用 BF16（14 KiB），这是 V3 训练时的做法（技术报告 arXiv 2412.19437 §3.3.3）；DeepEP 也支持 FP8 分发。真实路由并不均匀，V3 还先挑 8 组里的 4 组专家（config 的 n_group、topk_group），训练和预填充时限制每个 token 最多去 4 个节点（§3.2.2）；这些都没画。共享专家、冗余专家不在图里。V3 解码实际部署在 320 张卡上：每卡一个专家，其中 64 张放冗余专家和共享专家（§3.4.2）。计算脚本：scripts/expert-parallel/ep_traffic.py。
+    {tx.caption}
   </figcaption>
 </figure>
 

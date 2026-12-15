@@ -7,6 +7,15 @@
   // Every step is computed live in the browser; scripts/gated-deltanet/delta_widgets.py checked the errors with the same numbers.
   // Drawing: k is drawn as orange and v as green signed mini-bars; cells of S are neutral gray, shade = absolute value, with the number written in the cell; cells changed in this step get an outline.
   // On the right, read back with each key: the gray bar is the read-out S k, the green box is the v this key should map to.
+  // Words come from the locale resources; the page passes the locale.
+  import type { Locale } from '../../i18n';
+  import { deltaWriteText } from '../../i18n/widgets/DeltaWrite';
+  import Rich from '../common/Rich.svelte';
+  interface Props {
+    locale?: Locale; // page language, which picks the text in src/i18n/widgets/DeltaWrite.ts
+  }
+  let { locale = 'zh' }: Props = $props();
+  const s = deltaWriteText(locale);
   type Vec = [number, number, number, number];
   const kA: Vec = [1, 0, 0, 0], kB: Vec = [0, 1, 0, 0], kC: Vec = [0.6, 0, 0.8, 0];
   const vA: Vec = [0.9, 0.3, -0.5, 0.2], vB: Vec = [-0.4, 0.8, 0.3, -0.6], vC: Vec = [0.6, -0.5, 0.1, 0.6], vA2: Vec = [0.2, 0.6, -0.6, 0.5];
@@ -16,7 +25,7 @@
     { name: 'C', label: 'C', k: kC, v: vC },
     { name: 'A', label: 'A′', k: kA, v: vA2 },
   ];
-  const steps = ['写入 A', '写入 B', '写入 C', '改写 A'];
+  const steps = s.steps;
 
   let rule = $state<'sum' | 'delta'>('sum');
   let step = $state(0);
@@ -48,23 +57,8 @@
     return { n, on: written(n, step), o, t, err: norm(o.map((x, i) => x - t[i])) / norm(t) };
   }));
   const pct = (e: number) => `${Math.round(e * 100)}`;
-  // Render k_A, v_C in the status sentence as italic with subscripts (only handles the hard-coded sentences in this file)
-  const fmt = (s: string) => s.replace(/([kvS])_([A-C])(ᵀ?)/g, '<i>$1</i><sub>$2</sub>$3').replace(/ S /g, ' <i>S</i> ');
-
-  const states: Record<'sum' | 'delta', string[]> = {
-    sum: [
-      'S 从全 0 开始。写入就是把 v_A k_Aᵀ 加进去：k_A 只有第 1 维是 1，v_A 整个落进第 1 列。用 k_A 读，S k_A 取出的正是第 1 列。',
-      'k_B 和 k_A 正交，v_B 落进第 2 列，和第 1 列互不相干，A、B 都读得准。',
-      'k_C 和 k_A 的余弦是 0.6，v_C k_Cᵀ 有一部分落进第 1 列：用 k_A 读会多出 0.6 × v_C。反过来用 k_C 读，也混进了 0.6 × v_A。',
-      '同一个 key 再写一次，累加只会把新值叠在旧值上：用 k_A 读出的是旧值 + 新值 + 0.6 × v_C。累加没有“改写”这个动作。',
-    ],
-    delta: [
-      'S 从全 0 开始，用 k_A 读出的预测是 0，预测错的部分就是整个 v_A，写进第 1 列。第一次写入和累加完全一样。',
-      'k_B 下的预测也是 0（第 2 列是空的），写入整个 v_B。正交的 key 互不干扰。',
-      '先用 k_C 读出 S 的预测（0.6 × v_A），只写入 v_C − 0.6 × v_A。写完用 k_C 读正好是 v_C；但改动沿着 k_C 也落进了第 1 列，A 被拉偏 0.6 ×（v_C − 0.6 × v_A）。',
-      '再写 A：预测是被 C 拉偏过的第 1 列，只写入新值和它的差。这里 k_A 只有第 1 维非零、β = 1，所以第 1 列整列换成新值，A 读回来是准的；一般的 key 会同时改动好几列。这次改动又拉偏了和 k_A 不正交的 C。',
-    ],
-  };
+  // Render k_A, v_C and S in the status sentence as italic with subscripts (the notation used in s.states)
+  const fmt = (t: string) => t.replace(/([kvS])_([A-C])(ᵀ?)/g, '<i>$1</i><sub>$2</sub>$3').replace(/ S /g, ' <i>S</i> ');
 
   // layout
   const PIT = 11, BW = 8, BH = 15;           // mini-bars: pitch, width, unit height
@@ -86,7 +80,7 @@
 </script>
 
 {#snippet pic(g: Geo)}
-  <svg viewBox="0 0 {g.VW} {g.VH}" class="pic {g.cls}" role="img" aria-label="{rule === 'sum' ? '直接累加' : 'delta 规则'}，第 {step + 1} 步：用 A、B、C 读回的误差分别是 {reads.map((r) => (r.on ? pct(r.err) + '%' : '未写入')).join('、')}">
+  <svg viewBox="0 0 {g.VW} {g.VH}" class="pic {g.cls}" role="img" aria-label={s.aria(s.ruleName[rule], step + 1, reads.map((r) => (r.on ? pct(r.err) + '%' : null)))}>
     <!-- Write list: all four steps are always shown; steps not reached yet are faded -->
     <text x={KX + 2 * PIT - 1} y="20" class="var k-c">k</text>
     <text x={VX + 2 * PIT - 1} y="20" class="var v-c">v</text>
@@ -100,10 +94,10 @@
         {#each w.v as x, j}<rect x="0" y={-BH} width={BW} height={BH} class="vb" style={bar(VX + j * PIT, ROW(i), x)} />{/each}
       </g>
     {/each}
-    <text x={g.note[0]} y={g.note[1]} class={g.noteCls}>A 与 B 正交；A 与 C 的余弦是 0.6</text>
+    <text x={g.note[0]} y={g.note[1]} class={g.noteCls}>{s.keysNote}</text>
 
     <!-- State matrix S: rows are v dimensions, columns are k dimensions -->
-    <text x={g.MX + 2 * g.MC} y={g.mHeadY} class="head">状态 S（v 维 × k 维）</text>
+    <text x={g.MX + 2 * g.MC} y={g.mHeadY} class="head">{s.matrixHead}</text>
     {#each S as row, i}
       {#each row as x, j}
         <rect x={g.MX + j * g.MC} y={g.MY + i * g.MC} width={g.MC - 3} height={g.MC - 3} rx="3" class="cell" style="fill-opacity: {0.04 + Math.min(Math.abs(x), 1.5) / 1.5 * 0.5}" />
@@ -112,28 +106,28 @@
       {/each}
     {/each}
     {#each [1, 2, 3, 4] as c, j}<text x={g.MX + j * g.MC + (g.MC - 3) / 2} y={g.MY + 4 * g.MC + 12} class="ax">{c}</text>{/each}
-    <text x={g.MX + 4 * g.MC + 4} y={g.MY + 4 * g.MC + 12} class="ax start">列</text>
+    <text x={g.MX + 4 * g.MC + 4} y={g.MY + 4 * g.MC + 12} class="ax start">{s.column}</text>
     <g class="leg">
       <rect x={g.MX} y={g.MY + 4 * g.MC + 24} width="11" height="11" rx="2" class="hit on" />
-      <text x={g.MX + 17} y={g.MY + 4 * g.MC + 33} class="note start">这一步改动过的格子</text>
+      <text x={g.MX + 17} y={g.MY + 4 * g.MC + 33} class="note start">{s.changedLegend}</text>
     </g>
 
     <!-- read back with each key -->
-    <text x={g.RX + 70} y="20" class="head">用 key 读回 S k</text>
+    <text x={g.RX + 70} y="20" class="head">{s.readHead}</text>
     {#each reads as r, i}
       <g class="rrow" class:off={!r.on}>
         <text x={g.RX + 14} y={RY(i) + 4.5} class="name">{r.n}</text>
         <line x1={g.RX + 34} y1={RY(i)} x2={g.RX + 34 + 4 * PIT + 3} y2={RY(i)} class="base" />
         {#each r.o as x, j}<rect x="0" y={-BH} width={BW} height={BH} class="ob" style={bar(g.RX + 37 + j * PIT, RY(i), x)} />{/each}
         {#each r.t as x, j}<rect x="0" y={-BH} width={BW} height={BH} class="tb" style={bar(g.RX + 37 + j * PIT, RY(i), x)} />{/each}
-        <text x={g.RX + 100} y={RY(i) + 4.5} class="err num" class:bad={r.err > 0.005}>{r.on ? `差 ${pct(r.err)}%` : '还没写'}</text>
+        <text x={g.RX + 100} y={RY(i) + 4.5} class="err num" class:bad={r.err > 0.005}>{r.on ? s.error(pct(r.err)) : s.notYet}</text>
       </g>
     {/each}
     <g class="leg">
       <rect x={g.RX + 34} y="182" width="9" height="11" rx="1" class="ob" />
-      <text x={g.RX + 49} y="191" class="note start">读出的 S k</text>
+      <text x={g.RX + 49} y="191" class="note start">{s.readLegend[0]}</text>
       <rect x={g.RX + 34} y="200" width="9" height="11" rx="1" class="tb" />
-      <text x={g.RX + 49} y="209" class="note start">该对应的 v</text>
+      <text x={g.RX + 49} y="209" class="note start">{s.readLegend[1]}</text>
     </g>
   </svg>
 {/snippet}
@@ -141,11 +135,11 @@
 <figure class="figure dw">
   <div class="figure-body">
     <div class="controls">
-      <div class="modes" role="radiogroup" aria-label="写入规则">
-        <button type="button" class="chip-btn" role="radio" aria-checked={rule === 'sum'} onclick={() => (rule = 'sum')}>直接累加（线性注意力）</button>
-        <button type="button" class="chip-btn" role="radio" aria-checked={rule === 'delta'} onclick={() => (rule = 'delta')}>delta 规则</button>
+      <div class="modes" role="radiogroup" aria-label={s.modesLabel}>
+        <button type="button" class="chip-btn" role="radio" aria-checked={rule === 'sum'} onclick={() => (rule = 'sum')}>{s.modes.sum}</button>
+        <button type="button" class="chip-btn" role="radio" aria-checked={rule === 'delta'} onclick={() => (rule = 'delta')}>{s.modes.delta}</button>
       </div>
-      <ol class="steps" aria-label="写到哪一步">
+      <ol class="steps" aria-label={s.stepsLabel}>
         {#each steps as label, s}
           <li><button type="button" class="step-btn" aria-pressed={step === s} onclick={() => (step = s)}>{label}</button></li>
         {/each}
@@ -159,16 +153,16 @@
       {#each reads as r}
         <div class="stat">
           <span class="v num" class:bad={r.on && r.err > 0.005}>{r.on ? pct(r.err) : '—'}<small>{r.on ? '%' : ''}</small></span>
-          <span class="k">用 <i>k</i><sub>{r.n}</sub> 读回来差多少</span>
-          <span class="k2">{r.on ? (r.err < 0.005 ? '读出的正是该对应的 v' : '‖S k − v‖ ÷ ‖v‖') : '这个 key 还没写入'}</span>
+          <span class="k"><Rich parts={s.statLabel(r.n)} /></span>
+          <span class="k2">{r.on ? (r.err < 0.005 ? s.statExact : '‖S k − v‖ ÷ ‖v‖') : s.statUnwritten}</span>
         </div>
       {/each}
-      <p class="state">{@html fmt(states[rule][step])}</p>
-      <div class="next-row"><button type="button" class="chip-btn next-btn" onclick={() => (step = step >= steps.length - 1 ? 0 : step + 1)}>{step >= steps.length - 1 ? '从头再来' : '下一步 →'}</button></div>
+      <p class="state">{@html fmt(s.states[rule][step])}</p>
+      <div class="next-row"><button type="button" class="chip-btn next-btn" onclick={() => (step = step >= steps.length - 1 ? 0 : step + 1)}>{step >= steps.length - 1 ? s.restart : s.next}</button></div>
     </div>
   </div>
   <figcaption class="caption">
-    示意：手工取的 4 维 key 和 value，key 都是单位向量。delta 规则取 β = 1、不衰减（α = 1）；真实模型的 β 在 0 到 1 之间，由当前词算出来，key 也是 128 维。“差多少”是读出值和该对应的 value 之差的长度，除以 value 的长度；100% 相当于什么都没读出来。两种规则的数都在浏览器里按公式现算。
+    {s.caption}
   </figcaption>
 </figure>
 
@@ -228,8 +222,8 @@
   .k { font-size: 0.78rem; color: var(--soft); margin-top: 0.3rem; }
   .k2 { font-size: 0.72rem; color: var(--soft); margin-top: 0.1rem; line-height: 1.5; min-height: calc(1.5em * 2); }
   .state { grid-column: 1 / -1; min-height: calc(1.7em * 3); margin: 0.2rem 0 0; font-family: var(--font-serif); font-size: 1rem; line-height: 1.7; color: var(--text); }
-  .state :global(i), .k i { font-family: 'KaTeX_Math', 'Times New Roman', serif; }
-  .state :global(sub), .k sub { font-size: 0.72em; }
+  .state :global(i), .k :global(i) { font-family: 'KaTeX_Math', 'Times New Roman', serif; }
+  .state :global(sub), .k :global(sub) { font-size: 0.72em; }
   .next-row { grid-column: 1 / -1; margin-top: 0.2rem; }
   .next-btn { min-width: 6.5rem; }
   @media (prefers-reduced-motion: reduce) {

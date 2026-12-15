@@ -6,6 +6,14 @@
   // Illustrative parts: the token IDs (in order of first appearance, plus 101), the two multipliers 40001 and 9973, and the four primes 11, 13, 17, 19.
   //   In the real model every prime is above 16 million and the tables are far larger; the tables are shrunk here so collisions become visible within a single passage.
   // Same numbers as scripts/ngram-embedding/engram_numbers.py.
+  // Words come from the locale resources; the page passes the locale.
+  import type { Locale } from '../../i18n';
+  import { engramHashText } from '../../i18n/widgets/EngramHash';
+  interface Props {
+    locale?: Locale; // page language, which picks the text in src/i18n/widgets/EngramHash.ts
+  }
+  let { locale = 'zh' }: Props = $props();
+  const s = engramHashText(locale);
   import { fade } from 'svelte/transition';
   import { t } from '../../lib/motion';
 
@@ -56,7 +64,7 @@
   <!-- Lines are balanced (11 cells → 6 + 5, not 10 + 1); the width stays maxPerLine cells so every head has the same cell size -->
   {@const lines = Math.ceil(p / maxPerLine)}
   {@const perLine = Math.ceil(p / lines)}
-  <svg viewBox="0 0 {maxPerLine * (CW + GAP)} {lines * (CW + GAP) - GAP}" class="cells {cls}" role="img" aria-label="头 {hi + 1}：{g.text} 落在第 {rowOf(g, p)} 行">
+  <svg viewBox="0 0 {maxPerLine * (CW + GAP)} {lines * (CW + GAP) - GAP}" class="cells {cls}" role="img" aria-label={s.cellsLabel(hi + 1, g.text, rowOf(g, p))}>
     {#each Array(p) as _, r}
       {@const c = count(p, r)}
       {@const mine = r === rowOf(g, p)}
@@ -70,15 +78,15 @@
 
 <figure class="figure egh">
   <div class="figure-body">
-    <div class="pick" role="radiogroup" aria-label="哈希头的个数">
-      <span class="lab">每种 n-gram 用几个哈希头</span>
+    <div class="pick" role="radiogroup" aria-label={s.headsLabel}>
+      <span class="lab">{s.heads}</span>
       {#each [1, 2, 3, 4] as v}
-        <button type="button" class="chip-btn" role="radio" aria-checked={k === v} onclick={() => setK(v)}>{v} 个</button>
+        <button type="button" class="chip-btn" role="radio" aria-checked={k === v} onclick={() => setK(v)}>{s.headsValue(v)}</button>
       {/each}
     </div>
 
-    <p class="hint">“中国四大发明包括：造纸术、指南针、火药和印刷术。”里的 15 个不同的 2-gram，点一个看它落在哪几行</p>
-    <div class="sent" role="radiogroup" aria-label="要查的 2-gram">
+    <p class="hint">{s.hint}</p>
+    <div class="sent" role="radiogroup" aria-label={s.gramsLabel}>
       {#each grams as gi (gi.key)}
         <button type="button" class="tok" role="radio" aria-checked={gi.key === sel} class:pair={gi.key === sel} class:hit={fullSet.has(gi.key)} onclick={() => (sel = gi.key)}>{gi.text}</button>
       {/each}
@@ -88,38 +96,38 @@
       {#each PRIMES as p, hi}
         {@const on = hi < k}
         <div class="trow" style="opacity: {on ? 1 : 0.28}" aria-hidden={!on}>
-          <span class="tl">头 {hi + 1}<small>{p} 行</small></span>
+          <span class="tl">{s.head(hi + 1)}<small>{s.rows(p)}</small></span>
           {@render cells(p, hi, 19, 'cells-wide')}
           {@render cells(p, hi, NARROW_PER_LINE, 'cells-narrow')}
-          <span class="same">{#key `${sel}-${hi}`}<span in:fade={t(2)}>{others(p).length ? '同一行还有：' + others(p).map((x) => x.text).join('、') : '这一行只有它'}</span>{/key}</span>
+          <span class="same">{#key `${sel}-${hi}`}<span in:fade={t(2)}>{others(p).length ? s.sameRow(s.list(others(p).map((x) => x.text))) : s.alone}</span>{/key}</span>
         </div>
       {/each}
     </div>
 
     <div class="readout">
       <div class="stat">
-        <span class="v num" class:bad={full.length > 0}>{full.length}<small>个</small></span>
-        <span class="k">和“{g.text}”在每个头都冲突</span>
-        <span class="k2">{full.length ? full.map((x) => x.text).join('、') + '：取回的向量完全一样，查表分不开' : '对每个别的 2-gram，都至少有一个头把两者分开'}</span>
+        <span class="v num" class:bad={full.length > 0}>{full.length}<small>{s.stats.full.unit}</small></span>
+        <span class="k">{s.stats.full.k(g.text)}</span>
+        <span class="k2">{full.length ? s.stats.full.k2Hit(s.list(full.map((x) => x.text))) : s.stats.full.k2None}</span>
       </div>
       <div class="stat">
-        <span class="v num" class:bad={pairs > 0}>{pairs}<small>对</small></span>
-        <span class="k">整段话里在每个头都冲突的 2-gram</span>
-        <span class="k2">一共 {grams.length} 个不同的 2-gram；随机哈希的期望约 {fmtE(expect(k))} 对</span>
+        <span class="v num" class:bad={pairs > 0}>{pairs}<small>{s.stats.pairs.unit}</small></span>
+        <span class="k">{s.stats.pairs.k}</span>
+        <span class="k2">{s.stats.pairs.k2(grams.length, fmtE(expect(k)))}</span>
       </div>
       {#key `${k}-${sel}`}<p class="state" in:fade={t(2)}>
         {#if k === 1 && full.length}
-          {prevK !== k ? `哈希头从 ${prevK} 个改成 1 个：` : ''}只有一张 11 行的表，15 个 2-gram 挤进 11 行。“{g.text}”所在的那一行还有别人，取回来的是几个 2-gram 混在一起学出来的同一个向量。
+          {s.states.one(prevK !== k ? s.changed(prevK, k) : '', g.text)}
         {:else if full.length}
-          {prevK !== k ? `哈希头从 ${prevK} 个改成 ${k} 个：` : ''}多一个头，就多一个各自独立的行号。“{g.text}”和“{full.map((x) => x.text).join('、')}”还是在每个头都同一行，查表分不开它们，只能靠门按上下文压低。
+          {s.states.stuck(prevK !== k ? s.changed(prevK, k) : '', g.text, s.list(full.map((x) => x.text)))}
         {:else}
-          {prevK !== k ? `哈希头从 ${prevK} 个改成 ${k} 个：` : ''}对任意另一个 2-gram，总有至少一个头把它和“{g.text}”分到不同的行（每个头上都可能有别人和它同一行）。把 {k} 个头取回的向量拼在一起，它的行号组合就和别人都不一样。
+          {s.states.apart(prevK !== k ? s.changed(prevK, k) : '', g.text, k)}
         {/if}
       </p>{/key}
     </div>
   </div>
   <figcaption class="caption">
-    示意：句子按 Engram 论文图 7 的切法分成 16 个 token；token ID、乘数和每个头的行数（11、13、17、19）都是为了看得到哈希冲突而选的小数字。哈希写法照 DeepSeek-V4.1-Flash 的 inference/engram.py：token ID 乘奇数后异或，再对每个头的质数取余。V4.1 每个头的表有 1600 万行以上，每个 token 查 2、3、4 三种长度，各 8 个头。脚本：scripts/ngram-embedding/engram_numbers.py。
+    {s.caption}
   </figcaption>
 </figure>
 

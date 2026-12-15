@@ -1,7 +1,15 @@
 <script lang="ts">
   // At a single position, three ways to handle a draft token and the output distribution each produces.
   // p (target model) and q (draft) are hand-written illustrative distributions; values match scripts/speculative-decoding/accept_demo.py.
-  const words = ['好', '热', '冷', '不错', '糟'];
+  // Words come from the locale resources; the page passes the locale.
+  import type { Locale } from '../../i18n';
+  import { specAcceptText } from '../../i18n/widgets/SpecAccept';
+  interface Props {
+    locale?: Locale; // page language, which picks the text in src/i18n/widgets/SpecAccept.ts
+  }
+  let { locale = 'zh' }: Props = $props();
+  const s = specAcceptText(locale);
+  const words = s.words;
   const p = [0.45, 0.25, 0.15, 0.1, 0.05];
   const q = [0.7, 0.1, 0.05, 0.1, 0.05];
   const mins = p.map((a, i) => Math.min(a, q[i]));
@@ -13,12 +21,12 @@
 
   type Way = { id: string; label: string; kept: number[]; redraw: number[]; accept: number; note: string };
   const ways: Way[] = [
-    { id: 'raw', label: '草稿直接用', kept: q, redraw: [0, 0, 0, 0, 0], accept: 1,
-      note: '草稿全收。快是快了，可输出按草稿的分布走：“好”从 45% 变成 70%，“热”和“冷”被压低。草稿的偏好混进了结果。' },
-    { id: 'match', label: '各抽一个，相同才收', kept: p.map((a, i) => a * q[i]), redraw: p.map((a, i) => a * (1 - q[i])), accept: pq,
-      note: '大模型自己也抽一个，和草稿一样才收下，不一样就用大模型抽的。输出分布是对的，可只有 36% 的时候能收下草稿，大多数草稿都浪费了。' },
-    { id: 'spec', label: '投机采样', kept: mins, redraw: res.map((r) => (1 - alpha) * r), accept: alpha,
-      note: '草稿比大模型更爱“好”（70% 对 45%），只按 45/70 的概率收下；其余词草稿给得不比大模型多，全收。被拒的 25% 从大模型多出来的部分（“热”“冷”）里重抽。合起来正好是大模型的分布。' },
+    { id: 'raw', label: s.ways.raw.label, kept: q, redraw: [0, 0, 0, 0, 0], accept: 1,
+      note: s.ways.raw.note },
+    { id: 'match', label: s.ways.match.label, kept: p.map((a, i) => a * q[i]), redraw: p.map((a, i) => a * (1 - q[i])), accept: pq,
+      note: s.ways.match.note },
+    { id: 'spec', label: s.ways.spec.label, kept: mins, redraw: res.map((r) => (1 - alpha) * r), accept: alpha,
+      note: s.ways.spec.note },
   ];
   let wi = $state(2);
   let way = $derived(ways[wi]);
@@ -31,13 +39,13 @@
 
 <figure class="figure sa">
   <div class="figure-body">
-    <div class="controls" role="radiogroup" aria-label="怎么处理草稿模型猜的词">
+    <div class="controls" role="radiogroup" aria-label={s.waysLabel}>
       {#each ways as w, i}
         <button type="button" class="chip-btn" role="radio" aria-checked={wi === i} onclick={() => (wi = i)}>{w.label}</button>
       {/each}
     </div>
 
-    <div class="cols" role="img" aria-label="五个词的输出概率：{words.map((w, i) => `${w} ${pct(out[i])}`).join('，')}">
+    <div class="cols" role="img" aria-label={s.colsLabel(words.map((w, i) => `${w} ${pct(out[i])}`))}>
       {#each words as wd, i}
         <div class="col">
           <div class="plot">
@@ -45,38 +53,38 @@
               <div class="seg redraw" style="height: {h(way.redraw[i])}%"></div>
               <div class="seg kept" style="height: {h(way.kept[i])}%"></div>
             </div>
-            <div class="mark p" style="bottom: {h(p[i])}%" title="大模型 {pct(p[i])}"></div>
-            <div class="mark q" style="bottom: {h(q[i])}%" title="草稿 {pct(q[i])}"></div>
+            <div class="mark p" style="bottom: {h(p[i])}%" title={s.target(pct(p[i]))}></div>
+            <div class="mark q" style="bottom: {h(q[i])}%" title={s.draft(pct(q[i]))}></div>
           </div>
           <span class="word">{wd}</span>
-          <span class="nums num">大 {pct(p[i])} · 草 {pct(q[i])}</span>
-          <span class="outv num" class:badt={Math.abs(out[i] - p[i]) > 0.005}>输出 {pct(out[i])}</span>
+          <span class="nums num">{s.pair(pct(p[i]), pct(q[i]))}</span>
+          <span class="outv num" class:badt={Math.abs(out[i] - p[i]) > 0.005}>{s.out(pct(out[i]))}</span>
         </div>
       {/each}
     </div>
     <div class="legend" aria-hidden="true">
-      <span><i class="sw sw-kept"></i>收下草稿得到的</span>
-      <span><i class="sw sw-redraw"></i>不收时由大模型补的</span>
-      <span><i class="ln ln-p"></i>大模型自己的概率 p</span>
-      <span><i class="ln ln-q"></i>草稿的概率 q</span>
+      <span><i class="sw sw-kept"></i>{s.legend.kept}</span>
+      <span><i class="sw sw-redraw"></i>{s.legend.redraw}</span>
+      <span><i class="ln ln-p"></i>{s.legend.p}</span>
+      <span><i class="ln ln-q"></i>{s.legend.q}</span>
     </div>
 
     <div class="readout">
       <div class="stat">
         <span class="v num">{pct(way.accept)}</span>
-        <span class="k">草稿被收下的概率</span>
-        <span class="k2">越高，大模型一次前向能多出越多个词</span>
+        <span class="k">{s.stats.accept.k}</span>
+        <span class="k2">{s.stats.accept.k2}</span>
       </div>
       <div class="stat">
-        <span class="v num" class:bad={dev > 0.005}>{dev > 0.005 ? `差 ${Math.round(dev * 100)} 个百分点` : '完全一样'}</span>
-        <span class="k">输出分布和大模型自己采样比</span>
-        <span class="k2">按每个词的最大差别算</span>
+        <span class="v num" class:bad={dev > 0.005}>{s.stats.dev.v(dev > 0.005 ? Math.round(dev * 100) : null)}</span>
+        <span class="k">{s.stats.dev.k}</span>
+        <span class="k2">{s.stats.dev.k2}</span>
       </div>
       <p class="state">{way.note}</p>
     </div>
   </div>
   <figcaption class="caption">
-    示意数据：一个位置上，大模型和草稿模型的概率分布是手写的，已经按同样的温度、top-p 调整过。柱子是输出每个词的概率：实色是“草稿猜了这个词并被收下”，灰色是“草稿被拒、大模型补了这个词”。投机采样的规则见 Leviathan 等 2022（arXiv 2211.17192）§2.3 与 Chen 等 2023（arXiv 2302.01318）。数值和 20 万次抽样的验证见 <code>scripts/speculative-decoding/accept_demo.py</code>。
+    {s.caption[0]}<code>scripts/speculative-decoding/accept_demo.py</code>{s.caption[1]}
   </figcaption>
 </figure>
 

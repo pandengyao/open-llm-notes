@@ -9,11 +9,20 @@
   // - With cache: only the last row is computed. Earlier tokens' k and v are read from the cache (hatched); the earlier rows' q, scores and outputs were used only at the time, so they are drawn as dashed outlines, meaning not stored.
   // The whole figure uses only four styles: solid = newly computed this step, hatched = read from cache, dashed outline = used but not stored, red outline = repeats the previous step.
   // The sentence is split by Qwen3's tokenizer into 8 tokens (“了一” is one token); the first 4 are the prompt.
+  // Words come from the locale resources; the page passes the locale.
+  import type { Locale } from '../../i18n';
+  import { kvStepsText } from '../../i18n/widgets/KvSteps';
+  import Rich from '../common/Rich.svelte';
+  interface Props {
+    locale?: Locale; // page language, which picks the text in src/i18n/widgets/KvSteps.ts
+  }
+  let { locale = 'zh' }: Props = $props();
+  const s = kvStepsText(locale);
   const words = ['我', '昨天', '在', '书店', '买', '了一', '本', '小说'];
   const after = '。';
   const P = 4;
   const N = words.length;
-  const steps = ['读提示词', ...words.slice(P).map((w) => `接上“${w}”`)];
+  const steps = [s.steps.prompt, ...words.slice(P).map((w) => s.steps.append(w))];
 
   let step = $state(0);              // 0 = read the prompt; 1..4 = append 买, 了一, 本, 小说 in turn
   let cache = $state(false);
@@ -65,13 +74,13 @@
 <figure use:experimentReset={restoreDefaults} class="figure kv">
   <div class="figure-body">
     <div class="controls">
-      <div class="modes" role="radiogroup" aria-label="要不要缓存">
-        <button type="button" class="chip-btn" role="radio" aria-checked={!cache} onclick={() => (cache = false)}>没有缓存</button>
-        <button type="button" class="chip-btn" role="radio" aria-checked={cache} onclick={() => (cache = true)}>有缓存</button>
+      <div class="modes" role="radiogroup" aria-label={s.modesLabel}>
+        <button type="button" class="chip-btn" role="radio" aria-checked={!cache} onclick={() => (cache = false)}>{s.noCache}</button>
+        <button type="button" class="chip-btn" role="radio" aria-checked={cache} onclick={() => (cache = true)}>{s.cache}</button>
       </div>
-      <ol class="steps" aria-label="生成到哪一步">
-        {#each steps as label, s}
-          <li><button type="button" class="step-btn" aria-pressed={step === s} onclick={() => (step = s)}>{label}</button></li>
+      <ol class="steps" aria-label={s.stepsLabel}>
+        {#each steps as label, si}
+          <li><button type="button" class="step-btn" aria-pressed={step === si} onclick={() => (step = si)}>{label}</button></li>
         {/each}
       </ol>
     </div>
@@ -79,33 +88,33 @@
     <div class="readout">
       <div class="stat">
         <span class="v num">{qNow}</span>
-        <span class="k">这一步算的 q</span>
-        <span class="k2">{step === 0 ? '提示词每个词一个' : cache ? '只有新词自己的' : `其中 ${t - 1} 个是重算`}</span>
+        <span class="k">{s.stats.q.k}</span>
+        <span class="k2">{s.stats.q.k2(step, cache, t)}</span>
       </div>
       <div class="stat">
         <span class="v num">{qNow}</span>
-        <span class="k">这一步算的 k、v</span>
-        <span class="k2">{step === 0 ? '提示词每个词一组' : cache ? `另外 ${t - 1} 组从缓存读` : `${t} 组都要算，其中 ${t - 1} 组是重算`}</span>
+        <span class="k">{s.stats.kv.k}</span>
+        <span class="k2">{s.stats.kv.k2(step, cache, t)}</span>
       </div>
       <div class="stat">
         <span class="v num">{dotsNow}</span>
-        <span class="k">这一步的 q·k 打分</span>
-        <span class="k2">{step === 0 ? `提示词的下三角，${dotsNow} 次` : `累计 ${dotsSum} 次；${cache ? '没有缓存' : '有缓存'}累计 ${dotsSumOther} 次`}</span>
+        <span class="k">{s.stats.dots.k}</span>
+        <span class="k2">{s.stats.dots.k2(step, cache, dotsNow, dotsSum, dotsSumOther)}</span>
       </div>
       <p class="state">
         {#if step === 0}
-          先把提示词“我昨天在书店”一次读完：4 个词可以同时算，矩阵的 4 行都要算，最后一行的输出用来预测“买”。{cache ? '同时把这 4 组 k、v 存进缓存。' : '点“下一步”，看接上“买”以后会怎样。'}
+          {s.states.prompt(cache)}
         {:else if !cache}
-          接上“{current}”以后，整句又从头算了一遍。前 {t - 1} 行和它们的 k、v <span class="bad-t">和上一步一模一样</span>：前面的词看不到后面的词，新词来了，它们的结果不会变。
+          <Rich parts={s.states.redo(current, t - 1)} />
         {:else}
-          只算最后一行：“{current}”的 q 和 {t} 个 k 打分，按权重把 v 加起来。前面词的 k、v 从缓存里读；<span class="good-t">它们的 q 只在自己那一行用过一次</span>，以后没有哪一行会再用，所以不用存。
+          <Rich parts={s.states.cached(current, t)} />
         {/if}
       </p>
-      <div class="next-row"><button type="button" class="chip-btn next-btn" onclick={() => (step = step >= steps.length - 1 ? 0 : step + 1)}>{step >= steps.length - 1 ? '从头再来' : '下一步 →'}</button></div>
+      <div class="next-row"><button type="button" class="chip-btn next-btn" onclick={() => (step = step >= steps.length - 1 ? 0 : step + 1)}>{s.next(step >= steps.length - 1)}</button></div>
     </div>
 
-    <DiagramWindow label="K、V 缓存和注意力打分矩阵">
-      <svg viewBox="0 0 584 {H}" class="mat" role="img" aria-label="{steps[step]}，{cache ? '有缓存' : '没有缓存'}：这一步算了 {qNow} 个 q、{qNow} 组 k 和 v、{dotsNow} 次 q·k，缓存里有 {stored} 组">
+    <DiagramWindow label={s.windowLabel}>
+      <svg viewBox="0 0 584 {H}" class="mat" role="img" aria-label={s.matLabel(steps[step], cache, qNow, dotsNow, stored)}>
         <defs>
           <pattern id="kv-hatch-k" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="4" class="hatch-k" /></pattern>
           <pattern id="kv-hatch-v" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="4" class="hatch-v" /></pattern>
@@ -113,31 +122,31 @@
         </defs>
 
         <!-- columns: the tokens being attended to, with their k and v -->
-        <text x="118" y="20" class="head end">被看的词</text>
+        <text x="118" y="20" class="head end">{s.heads.keys}</text>
         {#each words as w, j}
           <text x={cx(j) + CELL / 2} y="20" class="word" class:off={j >= t}>{w}</text>
         {/each}
         <text x="118" y={KY + 17} class="var k-c end">k</text>
-        <text x="104" y={KY + 16} class="role end">和 q 比</text>
+        <text x="104" y={KY + 16} class="role end">{s.roles.k}</text>
         <text x="118" y={VY + 17} class="var v-c end">v</text>
-        <text x="104" y={VY + 16} class="role end">按权重相加</text>
+        <text x="104" y={VY + 16} class="role end">{s.roles.v}</text>
 
         <!-- rows: the tokens being computed -->
-        <text x="80" y={Y0 - 10} class="head end">正在算的词</text>
+        <text x="80" y={Y0 - 10} class="head end">{s.heads.rows}</text>
         <text x={QX + QW / 2} y={Y0 - 10} class="var q-c">q</text>
-        <text x={cx(0)} y={Y0 - 10} class="head start">每格是一次 q·k 打分</text>
+        <text x={cx(0)} y={Y0 - 10} class="head start">{s.heads.cells}</text>
         <text x={OX + OW / 2} y={Y0 - 10} class="var">o</text>
-        <text x={OX + OW + 8} y={Y0 - 10} class="head start">这一层的输出</text>
+        <text x={OX + OW + 8} y={Y0 - 10} class="head start">{s.heads.out}</text>
 
         <!-- k and v merged into one box: with a cache, it is the KV cache. The box widens with the number of tokens processed -->
         <rect x={cx(0) - 4} y={KY - 4} height={VY + RH - KY + 8} rx="6" class="kv-box" class:on={cache} style="width: {boxW}px" />
         <g class="swap" class:on={cache}>
           <text x="444" y={KY + 14} class="cache-t">KV cache</text>
-          <text x="444" y={KY + 32} class="cache-s">{step === 0 ? `存入 ${P} 组` : `已有 ${t - 1} 组，新存 1 组`}</text>
+          <text x="444" y={KY + 32} class="cache-s">{step === 0 ? s.cacheNote.first(P) : s.cacheNote.later(t)}</text>
         </g>
         <g class="swap" class:on={!cache}>
-          <text x="444" y={KY + 14} class="cache-t soft">没有缓存</text>
-          <text x="444" y={KY + 32} class="cache-s">每一步重算全部 k、v</text>
+          <text x="444" y={KY + 14} class="cache-t soft">{s.noCache}</text>
+          <text x="444" y={KY + 32} class="cache-s">{s.cacheNote.none}</text>
         </g>
 
         <!-- Every cell is always present; only its state changes. On a step or mode change, the same cell cross-fades from one style to another,
@@ -171,23 +180,23 @@
         <!-- The last row's output passes through the later layers and becomes the next token: the whole group moves down with the current row -->
         <g class="follow" style="transform: translateY({cy(t - 1)}px)">
           <line x1={OX + OW + 6} y1="16" x2="526" y2="16" class="arrow" marker-end="url(#kv-arrow)" />
-          <text x={OX + OW + 10} y="9" class="via">后面的层</text>
+          <text x={OX + OW + 10} y="9" class="via">{s.via}</text>
           <rect x="530" y="3" width="40" height="26" rx="5" class="tok" />
           {#key next}<text x="550" y="21" class="next" in:appear={{ d: 2 }}>{next}</text>{/key}
         </g>
-        <text x={cx(N - 1) + CELL} y={cy(0) + 20} class="mask-t">右上角：看不到后面的词</text>
+        <text x={cx(N - 1) + CELL} y={cy(0) + 20} class="mask-t">{s.mask}</text>
 
         <!-- Bracket on the right: encloses the earlier rows; its length follows the step -->
         <g class="swap" class:on={step > 0}>
           <path d={br} style="d: path('{br}')" class="bracket" class:soft={cache} />
           <g class="follow" style="transform: translateY({(by1 + by2) / 2}px)">
             <g class="swap" class:on={cache}>
-              <text x="504" y="-3" class="side ink">前几步算过</text>
-              <text x="504" y="14" class="side">用完不存</text>
+              <text x="504" y="-3" class="side ink">{s.side.cached[0]}</text>
+              <text x="504" y="14" class="side">{s.side.cached[1]}</text>
             </g>
             <g class="swap" class:on={!cache}>
-              <text x="504" y="-3" class="side bad">重复计算</text>
-              <text x="504" y="14" class="side">和上一步一样</text>
+              <text x="504" y="-3" class="side bad">{s.side.redo[0]}</text>
+              <text x="504" y="14" class="side">{s.side.redo[1]}</text>
             </g>
           </g>
         </g>
@@ -195,15 +204,15 @@
     </DiagramWindow>
 
     <ul class="legend" aria-hidden="true">
-      <li><span class="sw sw-new"></span>实心：这一步新算</li>
-      <li><span class="sw sw-cache"></span>斜线：从缓存读</li>
-      <li><span class="sw sw-gone"></span>虚线框：用完不存</li>
-      <li><span class="sw sw-redo"></span>红框：和上一步重复</li>
+      <li><span class="sw sw-new"></span>{s.legend.fresh}</li>
+      <li><span class="sw sw-cache"></span>{s.legend.cached}</li>
+      <li><span class="sw sw-gone"></span>{s.legend.gone}</li>
+      <li><span class="sw sw-redo"></span>{s.legend.redo}</li>
     </ul>
 
   </div>
   <figcaption class="caption">
-    图里只画了一层里的一个注意力头。每一行是一个正在算的词：用它的 q 和前文每个词的 k 打分（一格一次），分数经 softmax 变成权重，再按权重把 v 加起来，得到这一层的输出 o，o 再送进后面的层。前面的词看不到后面的词，所以只有下三角。“了一”在 Qwen3 的分词里是一个 token。真实模型的每一层、每一组 KV 头都有这样一份 k、v，下面的计算器把它们加起来。
+    {s.caption}
   </figcaption>
 </figure>
 
@@ -297,8 +306,8 @@
   .k { font-size: 0.78rem; color: var(--soft); margin-top: 0.3rem; }
   .k2 { font-size: 0.72rem; color: var(--soft); margin-top: 0.1rem; line-height: 1.5; min-height: calc(1.5em * 2); }
   .state { grid-column: 1 / -1; min-height: calc(1.7em * 2); margin: 0.2rem 0 0; font-family: var(--font-serif); font-size: 1rem; line-height: 1.7; color: var(--text); }
-  .bad-t { color: var(--c-bad-ink); }
-  .good-t { color: var(--ink); font-weight: 600; }
+  figure :global(.bad-t) { color: var(--c-bad-ink); }
+  figure :global(.good-t) { color: var(--ink); font-weight: 600; }
   @container (max-width: 34rem) {
     .steps { flex-wrap: wrap; justify-content: center; border-left: 0; padding-left: 0; }
   }

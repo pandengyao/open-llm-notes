@@ -7,6 +7,15 @@
   // - The total bar uses a log scale (1 MiB to 4 TiB): each doubling of length moves the bar one small tick, so the reader sees it grow steadily;
   //   the model is drawn solid, the baseline (MHA in every layer) hollow, the previous model leaves a dashed tick, and the 80 GB GPU is a vertical line.
   // - The breakdown bar is a 100% stack: which kinds of layers make up this model's cache, and which parts don't grow with length.
+  // Words come from the locale resources; the page passes the locale.
+  import type { Locale } from '../../i18n';
+  import { kvCalcText } from '../../i18n/widgets/KvCalc';
+  import Rich from '../common/Rich.svelte';
+  interface Props {
+    locale?: Locale; // page language, which picks the text in src/i18n/widgets/KvCalc.ts
+  }
+  let { locale = 'zh' }: Props = $props();
+  const s = kvCalcText(locale);
   import { kvModels, kvBytes, fmtBytes, type KvModel } from '../../data/kv';
   import { fade } from 'svelte/transition';
   import ModelPicker from '../common/ModelPicker.svelte';
@@ -72,13 +81,13 @@
 <figure use:experimentReset={restoreDefaults} class="figure calc" id="kv-calc" class:dragging data-ready={mounted ? '' : undefined}>
   <div class="figure-body">
     <div class="pick">
-      <ModelPicker value={id} onpick={(v) => { const x = kvModels.find((k) => k.id === v); if (x) pick(x); }} ids={kvModels.map((k) => k.id)} label="模型" />
+      <ModelPicker value={id} onpick={(v) => { const x = kvModels.find((k) => k.id === v); if (x) pick(x); }} ids={kvModels.map((k) => k.id)} label={s.model} />
     </div>
 
     <div class="slider">
-      <label class="lab" for="kv-len">上下文长度</label>
+      <label class="lab" for="kv-len">{s.length}</label>
       <div class="track-wrap">
-        <input id="kv-len" type="range" min="0" max={lens.length - 1} step="1" bind:value={li} aria-valuetext="{L} 个 token"
+        <input id="kv-len" type="range" min="0" max={lens.length - 1} step="1" bind:value={li} aria-valuetext={s.lengthValue(L)}
           onpointerdown={() => (dragging = true)} onpointerup={() => (dragging = false)} onkeydown={() => (dragging = true)} onkeyup={() => (dragging = false)} onblur={() => (dragging = false)} onpointercancel={() => (dragging = false)} onlostpointercapture={() => (dragging = false)} />
         {#if m.maxLen < lens[lens.length - 1]}
           <div class="beyond" aria-hidden="true" style="--at: {limitAt}"></div>
@@ -87,47 +96,47 @@
           {#each lens as v, i}<span class:on={i === li} class:over={v > m.maxLen} style="left: {(i / (lens.length - 1)) * 100}%">{lenLabel(v)}</span>{/each}
         </div>
       </div>
-      <output class="num" for="kv-len">{L.toLocaleString('en-US')}<small> 个 token</small></output>
+      <output class="num" for="kv-len">{L.toLocaleString('en-US')}<small>{s.lengthUnit}</small></output>
     </div>
     <p class="limit-note" class:warn={over}>
-      {#if over}超过了 {m.short} 的 {lenLabel(m.maxLen)}（{m.maxLenNote}）。{m.extLen ? `${m.extLen}；` : ''}斜线那段只是按公式外推，{m.extLen ? '效果要另外验证' : '模型并不能真的读这么长'}。
-      {:else if m.maxLen < lens[lens.length - 1]}{m.short} 原生最长 {lenLabel(m.maxLen)}，超过的部分滑块上画斜线。
-      {:else}{m.short} 原生支持到 {lenLabel(m.maxLen)}，滑块上的长度都在范围内。{/if}
+      {#if over}{s.limit.over(m.short, lenLabel(m.maxLen), m.maxLenNote, m.extLen)}
+      {:else if m.maxLen < lens[lens.length - 1]}{s.limit.partial(m.short, lenLabel(m.maxLen))}
+      {:else}{s.limit.full(m.short, lenLabel(m.maxLen))}{/if}
     </p>
 
     <div class="bars">
-      <span class="rl">总量</span>
+      <span class="rl">{s.total}</span>
       <div class="scale">
         <div class="axis" aria-hidden="true">
           {#each scaleTicks as tk}<span class="tk" style="left: {lx(tk.b)}%">{tk.t}</span>{/each}
-          <span class="gpu-l" style="left: {lx(GPU)}%">80 GB 显卡</span>
+          <span class="gpu-l" style="left: {lx(GPU)}%">{s.gpu}</span>
         </div>
         <div class="lane">
           {#each Array(SPAN - 1) as _, i}<span class="cell-line" class:major={i === 9 || i === 19} style="left: {((i + 1) / SPAN) * 100}%" aria-hidden="true"></span>{/each}
           <span class="gpu" style="left: {lx(GPU)}%" aria-hidden="true"></span>
           <!-- The hollow baseline bar moves its right end (clip-path) so the stroke width stays constant; the solid bar uses scaleX and touches only the compositing layer -->
-          <span class="bar base" style="clip-path: inset(0 {100 - lx(base.total)}% 0 0)" title="对照组：{fmt(base.total)} {unit(base.total)}"></span>
+          <span class="bar base" style="clip-path: inset(0 {100 - lx(base.total)}% 0 0)" title={s.named(s.base, `${fmt(base.total)} ${unit(base.total)}`)}></span>
           <span class="base-end" style="transform: translateX({lx(base.total)}cqw)" aria-hidden="true"></span>
-          <span class="bar main" class:over style="transform: scaleX({lx(r.total) / 100})" title="{m.short}：{fmt(r.total)} {unit(r.total)}"></span>
+          <span class="bar main" class:over style="transform: scaleX({lx(r.total) / 100})" title={s.named(m.short, `${fmt(r.total)} ${unit(r.total)}`)}></span>
           {#if prevM && prevId !== id}<span class="ghost" class:flip={lx(prevNow) > 80} style="transform: translateX({lx(prevNow)}cqw)" in:fade={t(2)}><span class="ghost-l">{prevM.short}</span></span>{/if}
         </div>
         <div class="keys">
           <span><i class="key main"></i>{m.short} <b class="num">{fmt(r.total)} {unit(r.total)}</b></span>
-          <span><i class="key base"></i>对照：每层都是 MHA <b class="num">{fmt(base.total)} {unit(base.total)}</b></span>
-          {#if prevM && prevId !== id}<span><i class="key prev"></i>上一个：{prevM.short} <b class="num">{fmt(prevNow)} {unit(prevNow)}</b></span>{/if}
+          <span><i class="key base"></i>{s.keys.base} <b class="num">{fmt(base.total)} {unit(base.total)}</b></span>
+          {#if prevM && prevId !== id}<span><i class="key prev"></i>{s.keys.prev(prevM.short)} <b class="num">{fmt(prevNow)} {unit(prevNow)}</b></span>{/if}
         </div>
       </div>
 
-      <span class="rl">占比</span>
+      <span class="rl">{s.share}</span>
       <div>
         <div class="stack">
           {#each segs as p (p.label)}
-            <span class="seg" style="flex: 0 0 {(p.bytes / r.total) * 100}%; background: {p.color}" title="{p.label}：{fmt(p.bytes)} {unit(p.bytes)}"></span>
+            <span class="seg" style="flex: 0 0 {(p.bytes / r.total) * 100}%; background: {p.color}" title={s.named(p.label, `${fmt(p.bytes)} ${unit(p.bytes)}`)}></span>
           {/each}
         </div>
         {#key id}<ul class="legend" in:fade={t(2)}>
           {#each segs as p (p.label)}
-            <li><span class="sw" style="background: {p.color}"></span>{p.label}<span class="num">{fmt(p.bytes)} {unit(p.bytes)}</span>{#if p.fixed === 'state'}<span class="fixed">固定大小</span>{:else if p.fixed === 'window' && p.n(L * 2) === p.n(L)}<span class="fixed">已存满</span>{/if}</li>
+            <li><span class="sw" style="background: {p.color}"></span>{p.label}<span class="num">{fmt(p.bytes)} {unit(p.bytes)}</span>{#if p.fixed === 'state'}<span class="fixed">{s.fixed.state}</span>{:else if p.fixed === 'window' && p.n(L * 2) === p.n(L)}<span class="fixed">{s.fixed.window}</span>{/if}</li>
           {/each}
         </ul>{/key}
       </div>
@@ -136,35 +145,35 @@
     <div class="readout">
       <div class="stat">
         <span class="v num">{(perTok / KiB).toFixed(1)}<small>KiB</small></span>
-        <span class="k">每多 1 个 token，缓存多多少</span>
-        <span class="k2">只算随长度增长的部分{m.grouped ? '；压缩条目按长期平均算' : ''}</span>
+        <span class="k">{s.stats.perTok.k}</span>
+        <span class="k2">{s.stats.perTok.k2(m.grouped)}</span>
       </div>
       <div class="stat">
-        <span class="v num">{ratio >= 10 ? ratio.toFixed(0) : ratio.toFixed(1)}<small>倍</small></span>
-        <span class="k">对照组是它的几倍</span>
-        <span class="k2">同样层数、头数，每层都用 MHA</span>
+        <span class="v num">{ratio >= 10 ? ratio.toFixed(0) : ratio.toFixed(1)}<small>{s.stats.ratio.unit}</small></span>
+        <span class="k">{s.stats.ratio.k}</span>
+        <span class="k2">{s.stats.ratio.k2}</span>
       </div>
       <div class="stat">
         <!-- The metric is always "how many sequences fit on one GPU"; never switch units between 条 (sequences) and 张 (GPUs). When not even one sequence fits, state separately how many GPUs are needed -->
-        <span class="v num" class:bad={fit < 1}>{fit >= 1 ? Math.floor(fit).toLocaleString('en-US') : '不足 1'}<small>条</small></span>
-        <span class="k">一张 80 GB 显卡放得下几条</span>
-        <span class="k2">{fit >= 1 ? '假设显卡只放 KV cache，不放权重' : `一条就要 ${Math.ceil(1 / fit)} 张卡的容量（只算 KV cache）`}</span>
+        <span class="v num" class:bad={fit < 1}>{fit >= 1 ? Math.floor(fit).toLocaleString('en-US') : s.stats.fit.none}<small>{s.stats.fit.unit}</small></span>
+        <span class="k">{s.stats.fit.k}</span>
+        <span class="k2">{s.stats.fit.k2(fit)}</span>
       </div>
       {#key id}<p class="state" in:fade={t(2)}>
-        {m.why}{#if grow}长度再翻一倍，缓存变成现在的 {grow.toFixed(grow > 1.95 ? 0 : 2)} 倍{fixedShare > 0.05 ? `：现在有 ${(fixedShare * 100).toFixed(0)}% 是不随长度增长的部分` : ''}。{/if}
+        {m.why}{#if grow}{s.grow(grow.toFixed(grow > 1.95 ? 0 : 2), fixedShare > 0.05 ? (fixedShare * 100).toFixed(0) : null)}{/if}
       </p>{/key}
     </div>
   </div>
   <details class="how">
-    <summary>{m.name} 是怎么算的</summary>
+    <summary>{s.how(m.name)}</summary>
     <ul>
-      {#each m.parts as p (p.label)}<li><span class="sw" style="background: {p.color}"></span><span><strong>{p.label}</strong>：{p.how}{p.width === 4 ? '，每个数 4 字节' : ''}</span></li>{/each}
-      {#if m.source}<li><span aria-hidden="true"></span><a href={m.source}>查阅缓存实现</a></li>{/if}
-      <li><span class="sw base-sw"></span><span><strong>对照组</strong>：{m.mhaHow}，每个 token 共 {m.mha.toLocaleString('en-US')} 个数，随长度线性增长。这是一个假想的存储基线，不代表同样参数、同样效果的模型</span></li>
+      {#each m.parts as p (p.label)}<li><span class="sw" style="background: {p.color}"></span><span><strong>{p.label}</strong>{s.colon}{p.how}{p.width === 4 ? s.fourBytes : ''}</span></li>{/each}
+      {#if m.source}<li><span aria-hidden="true"></span><a href={m.source}>{s.source}</a></li>{/if}
+      <li><span class="sw base-sw"></span><span><strong>{s.base}</strong>{s.baseline(m.mhaHow, m.mha.toLocaleString('en-US'))}</span></li>
     </ul>
   </details>
   <figcaption class="caption">
-    只算 KV cache（线性注意力层算它的固定状态），不算模型权重和中间激活。K、V 按 BF16（每个数 2 字节）算，K、V 部分换成 FP8 就减半。总量条是对数刻度：一小格是翻一倍。缓存全部随长度增长时，长度滑块拖一格，条正好长一格；有固定大小部分的模型长不满一格。1 GiB = 2<sup>30</sup> 字节，显卡的 80 GB 是 80 × 10<sup>9</sup> 字节。每层每个 token 存多少个数取自各模型的 config.json，少数来自推理代码和权重形状，算法点开上面“是怎么算的”。{#if m.caveat}<br /><span class="cav">{m.caveat}</span>{/if}
+    <Rich parts={s.caption} />{#if m.caveat}<br /><span class="cav">{m.caveat}</span>{/if}
   </figcaption>
 </figure>
 

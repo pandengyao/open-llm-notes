@@ -5,6 +5,15 @@
   // The reader changes one variable: how many weight sets. “只允许一套” (one set only) averages the 16 heads' full distributions (opening token included) and replaces all 16 rows with that one distribution:
   // the opening-token column becomes the average opening share, and the in-sentence part is likewise renormalized without the opening token. This is not a retrained single-head model;
   // it only shows "how much each head's original allocation would have to change if every head were forced to use the same weights".
+  // Words come from the locale resources; the page passes the locale.
+  import type { Locale } from '../../i18n';
+  import { mhaHeadsText } from '../../i18n/widgets/MhaHeads';
+  import Rich from '../common/Rich.svelte';
+  interface Props {
+    locale?: Locale; // page language, which picks the text in src/i18n/widgets/MhaHeads.ts
+  }
+  let { locale = 'zh' }: Props = $props();
+  const s = mhaHeadsText(locale);
   import data from './attention-data.json';
 
   const toks: string[] = data.tokens;          // index 0 is the opening token
@@ -39,29 +48,29 @@
 <figure class="figure mh">
   <div class="figure-body">
     <div class="pick">
-      <div class="group" role="radiogroup" aria-label="几套注意力分配">
-        <button type="button" class="chip-btn" role="radio" aria-checked={!one} onclick={() => setOne(false)}>16 个头，各一套</button>
-        <button type="button" class="chip-btn" role="radio" aria-checked={one} onclick={() => setOne(true)}>只允许一套（16 套取平均）</button>
+      <div class="group" role="radiogroup" aria-label={s.modesLabel}>
+        <button type="button" class="chip-btn" role="radio" aria-checked={!one} onclick={() => setOne(false)}>{s.modes.many}</button>
+        <button type="button" class="chip-btn" role="radio" aria-checked={one} onclick={() => setOne(true)}>{s.modes.one}</button>
       </div>
-      <div class="group" role="group" aria-label="看哪一层">
-        <span class="lab">第几层</span>
+      <div class="group" role="group" aria-label={s.layersLabel}>
+        <span class="lab">{s.layersLead}</span>
         {#each layers as l, i}
-          <button type="button" class="ex-btn" aria-pressed={li === i} onclick={() => setLayer(i)}>第 {l.layer + 1} 层</button>
+          <button type="button" class="ex-btn" aria-pressed={li === i} onclick={() => setLayer(i)}>{s.layer(l.layer + 1)}</button>
         {/each}
       </div>
     </div>
 
-    <div class="heat" role="img" aria-label="{one ? '一套' : '16 套'}注意力权重：当前词“小说”对句子里每个词的权重">
+    <div class="heat" role="img" aria-label={s.aria(one)}>
       <div class="hrow hhead">
         <span class="hn"></span>
-        <span class="hs">开头拿走</span>
+        <span class="hs">{s.startHead}</span>
         {#each words as t}<span class="ht">{t}</span>{/each}
-        <span class="hm">最大的给了</span>
+        <span class="hm">{s.topHead}</span>
       </div>
       {#each rows as r, i}
         {@const mx = Math.max(...r)}
         <div class="hrow">
-          <span class="hn num">头 {i + 1}</span>
+          <span class="hn num">{s.head(i + 1)}</span>
           <span class="hs num">{pct0(starts[i])}%</span>
           {#each r as p, j}
             <span class="cell" class:peak={p === mx} style="--p: {p}"><span class="cv num" class:light={p > 0.45}>{p >= 0.05 ? pct0(p) : ''}</span></span>
@@ -73,27 +82,27 @@
 
     <div class="readout">
       <div class="stat">
-        <span class="v num">{one ? 1 : distinct}<small>个</small></span>
-        <span class="k">16 个头的句内最大权重落在几个不同的词上（不含开头）</span>
-        <span class="k2">{one ? `都给了“${words[topAvg]}”：只有一套权重，只能有一个最大的` : '每个头只有一套权重，各自挑出一个最大的'}</span>
+        <span class="v num">{one ? 1 : distinct}<small>{s.distinctUnit}</small></span>
+        <span class="k">{s.stats.distinct.k}</span>
+        <span class="k2">{s.stats.distinct.k2(one, words[topAvg])}</span>
       </div>
       <div class="stat">
         <span class="v num">{(one ? lossAvg : pairTv).toFixed(2)}</span>
-        <span class="k">{one ? '每个头的句内分配平均要改变多少' : '任意两个头的句内分配平均相差多少'}</span>
-        <span class="k2">去掉开头后重新归一，再算总变差距离：0 表示完全一样，1 表示毫无重叠</span>
+        <span class="k">{s.stats.tv.k(one)}</span>
+        <span class="k2">{s.stats.tv.k2}</span>
       </div>
       <p class="state">
         {#if one}
-          {note === 'layer' ? `换到第 ${L.layer + 1} 层：` : '换成一套：'}16 行连同开头一列变得一模一样，每个头都把 {pct0(avgStart)}% 放在开头。每个头原来在句内的分配（去掉开头再归一），平均要把 {lossAvg.toFixed(2)} 的权重挪到别的词上，才能变成这一套；取回来的 <i>v</i> 也只剩这一种加权平均。
+          {note === 'layer' ? s.layerChanged(L.layer + 1) : s.toOne}<Rich parts={s.states.one(pct0(avgStart), lossAvg.toFixed(2))} />
         {:else}
-          {note === 'layer' ? `换到第 ${L.layer + 1} 层：` : ''}同一个词、同一时刻，16 个头各有一套权重，句内最大的分别落在 {distinct} 个不同的词上，两个头平均相差 {pairTv.toFixed(2)}。{meanStart > 0.3 ? `这一层平均有 ${pct0(meanStart)}% 的权重放在开头上（sink），表里没有算进去。` : ''}
+          {note === 'layer' ? s.layerChanged(L.layer + 1) : ''}{s.states.many(distinct, pairTv.toFixed(2))}{meanStart > 0.3 ? s.states.sink(pct0(meanStart)) : ''}
         {/if}
       </p>
     </div>
   </div>
 
   <figcaption class="caption">
-    真实数据：Qwen3-0.6B-Base，句子“我昨天在书店买了一本小说”，前面加了一个 &lt;|endoftext|&gt; 当开头，当前词是最后一个词“小说”。每格是这个头给这个词的权重（%，小于 5% 不写数字），已经去掉开头标记、在句子的 8 个词里重新归一；开头拿走的份额写在左边一列。这个模型 16 个 query 头共用 8 组 K、V，相邻两个头的 K、V 是同一份，但 <i>q</i> 不同，权重也不同。“只允许一套”只是把 16 个头含开头标记的完整权重取平均，再按同样的口径拆出开头一列和句内各词，不是重新训练的单头模型：单头模型自己会学成什么样，这里没有测。
+    <Rich parts={s.caption} />
   </figcaption>
 </figure>
 
@@ -105,7 +114,7 @@
   .ex-btn:active { transform: scale(0.97); }
   .ex-btn:hover { color: var(--ink); background: var(--wash); }
   .ex-btn[aria-pressed='true'] { color: var(--ink); background: var(--wash); border-color: var(--soft); }
-  i { font-family: 'KaTeX_Math', serif; font-size: 1.08em; }
+  figure :global(i) { font-family: 'KaTeX_Math', serif; font-size: 1.08em; }
 
   .heat { max-width: 44rem; margin: 1.1rem auto 0; display: flex; flex-direction: column; gap: 2px; }
   .hrow { display: grid; grid-template-columns: 3rem 3.6rem repeat(8, minmax(0, 1fr)) 4.6rem; gap: 2px; align-items: stretch; height: 1.35rem; }

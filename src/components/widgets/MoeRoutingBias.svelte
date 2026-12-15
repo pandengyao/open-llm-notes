@@ -6,6 +6,14 @@
   // - Score s = x·e_i + q_i: x is 8-dim standard normal, e_i is the expert centroid (×0.3), and q_i tracks 1.0 × (load / mean − 1) at rate 0.1.
   // - The bias b_i is added only for selection (pick the two with the highest s + b), never to the output weights; after each step, b is decreased by γ for experts loaded above the mean and increased by γ for those below
   //   (DeepSeek-V3, arXiv 2412.19437 §2.1.2). The slider changes only γ.
+  // Words come from the locale resources; the page passes the locale.
+  import type { Locale } from '../../i18n';
+  import { moeRoutingBiasText } from '../../i18n/widgets/MoeRoutingBias';
+  interface Props {
+    locale?: Locale; // page language, which picks the text in src/i18n/widgets/MoeRoutingBias.ts
+  }
+  let { locale = 'zh' }: Props = $props();
+  const s = moeRoutingBiasText(locale);
   const E = 8, K = 2, D = 8, T = 256, STEPS = 300, ETA = 0.1, A = 1.0;
   const stops = [0, 0.005, 0.01, 0.02, 0.05, 0.1];
   let gi = $state(0);
@@ -58,7 +66,7 @@
   // Line of "busiest / mean" over training: 300 steps
   const W = 260, H = 56, MAXR = 4;
   let line = $derived(res.hist.map((v, s) => `${s === 0 ? 'M' : 'L'} ${((s / (STEPS - 1)) * W).toFixed(1)} ${(H - (Math.min(v, MAXR) / MAXR) * H).toFixed(1)}`).join(' '));
-  const fmtG = (g: number) => (g === 0 ? '0（不加偏置）' : String(g));
+  const fmtG = (g: number) => (g === 0 ? s.gNone : String(g));
 
   function restoreDefaults() {
     gi = 0;
@@ -71,7 +79,7 @@
   <div class="figure-body">
     <div class="controls">
       <div class="slider">
-        <label class="lab" for="mrb-g">偏置每步调多少 γ</label>
+        <label class="lab" for="mrb-g">{s.gamma}</label>
         <div class="track-wrap">
           <input id="mrb-g" type="range" min="0" max={stops.length - 1} step="1" value={gi} oninput={(e) => pick(+(e.currentTarget as HTMLInputElement).value)} aria-valuetext="γ = {gamma}"
             onpointerdown={() => (dragging = true)} onpointerup={() => (dragging = false)} onkeydown={() => (dragging = true)} onkeyup={() => (dragging = false)} onblur={() => (dragging = false)} onpointercancel={() => (dragging = false)} onlostpointercapture={() => (dragging = false)} />
@@ -83,9 +91,9 @@
       </div>
     </div>
 
-    <div class="chart" role="img" aria-label="训练 300 步后 8 个专家各自收到的 token 比例，最忙的是平均的 {peak.toFixed(2)} 倍">
+    <div class="chart" role="img" aria-label={s.chartLabel(peak.toFixed(2))}>
       <div class="plot">
-        <i class="even" style="bottom: 25%"><span>平均 25%</span></i>
+        <i class="even" style="bottom: 25%"><span>{s.mean}</span></i>
         {#each share as p, i}
           <div class="col">
             <span class="pct num" style="bottom: calc({Math.max(p * 100, 0.8)}% + 4px)">{Math.round(p * 100)}%</span>
@@ -94,44 +102,44 @@
         {/each}
       </div>
       <div class="names">
-        {#each share as _, i}<span>专家 {i + 1}<small class="num">b = {res.b[i] >= 0 ? '+' : '−'}{Math.abs(res.b[i]).toFixed(2)}</small></span>{/each}
+        {#each share as _, i}<span>{s.expert(i + 1)}<small class="num">b = {res.b[i] >= 0 ? '+' : '−'}{Math.abs(res.b[i]).toFixed(2)}</small></span>{/each}
       </div>
     </div>
 
     <div class="readout">
       <div class="stat">
-        <span class="v num" class:bad={peak > 2}>{peak.toFixed(2)}<small>倍</small></span>
-        <span class="k">最忙的专家是平均的几倍</span>
-        <span class="k2">第 300 步；1 倍是完全均匀，4 倍是两个专家包下所有 token</span>
+        <span class="v num" class:bad={peak > 2}>{peak.toFixed(2)}<small>{s.stats.peak.unit}</small></span>
+        <span class="k">{s.stats.peak.k}</span>
+        <span class="k2">{s.stats.peak.k2}</span>
       </div>
       <div class="stat">
-        <span class="v num" class:bad={idle > 0}>{idle}<small>个</small></span>
-        <span class="k">几乎闲着的专家</span>
-        <span class="k2">分到的不到全部选择的 2%</span>
+        <span class="v num" class:bad={idle > 0}>{idle}<small>{s.stats.idle.unit}</small></span>
+        <span class="k">{s.stats.idle.k}</span>
+        <span class="k2">{s.stats.idle.k2}</span>
       </div>
       <div class="stat trend">
         <svg viewBox="-2 -4 {W + 4} {H + 18}" class="spark" aria-hidden="true">
           <line x1="0" x2={W} y1={H - H / MAXR} y2={H - H / MAXR} class="one" />
           <path d={line} class="trace" />
-          <text x="0" y={H + 13} class="ax">第 1 步</text>
-          <text x={W} y={H + 13} class="ax end">第 300 步</text>
+          <text x="0" y={H + 13} class="ax">{s.stats.line.first}</text>
+          <text x={W} y={H + 13} class="ax end">{s.stats.line.last}</text>
         </svg>
-        <span class="k">训练过程中“最忙 / 平均”怎么变</span>
-        <span class="k2">虚线是 1 倍</span>
+        <span class="k">{s.stats.line.k}</span>
+        <span class="k2">{s.stats.line.k2}</span>
       </div>
       {#key gi}<p class="state">
         {#if gamma === 0}
-          不做均衡：开头哪个专家碰巧多分到一点，它就学得更好、下一步分数更高，几十步以后两个专家包下了全部 token，其余 6 个几乎收不到训练信号。这就是路由坍缩。
+          {s.states.none}
         {:else if peak > 2}
-          {prevG !== gamma ? `γ 从 ${prevG} 改成 ${gamma}：` : ''}偏置调得太慢，追不上“富者越富”的速度，负载还是集中在少数专家上。偏置只改挑选，不改输出权重。
+          {s.states.slow(prevG !== gamma ? s.changed(prevG, gamma) : '')}
         {:else}
-          {prevG !== gamma ? `γ 从 ${prevG} 改成 ${gamma}：` : ''}每一步给忙的专家减一点偏置、给闲的加一点，8 个专家都分到了 token。偏置只加在挑选上，被选中以后乘输出的权重仍然用原来的分数。
+          {s.states.ok(prevG !== gamma ? s.changed(prevG, gamma) : '')}
         {/if}
       </p>{/key}
     </div>
   </div>
   <figcaption class="caption">
-    示意模拟，不是真实模型的训练：8 个专家、每个 token 选 2 个、每步 256 个 token、共 300 步；为了只看路由，把“被选得多 → 学得更好 → 分数更高”简化成每个专家一个随负载变化的分数加成。偏置的更新规则照 DeepSeek-V3 论文 §2.1.2：负载高于平均减 γ，低于平均加 γ。柱子是第 300 步每个专家收到的 token 比例（每个 token 选两个，所以平均是 25%）。γ 的数值只在这个模拟里有意义，DeepSeek-V3 用的是 0.001（§4.2）。同一套数字可以用仓库里的 scripts/moe-routing/collapse_sim.py 复算。
+    {s.caption}
   </figcaption>
 </figure>
 

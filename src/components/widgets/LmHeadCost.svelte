@@ -3,22 +3,30 @@
   // Vocab size, hidden size and tying come from config.json (vocab_size, hidden_size, tie_word_embeddings);
   // total and active parameters come from the README (for Qwen3-0.6B, counted tensor by tensor from the safetensors). Computation: scripts/lm-head/lm_head_share.py.
   // The “每个 token 的矩阵乘法” (matmul per token) readout is estimated as the number of weights each token is multiplied by: dense models = total params − the lookup-only input table; MoE = the README's active params.
+  // Words come from the locale resources; the page passes the locale.
+  import type { Locale } from '../../i18n';
+  import { lmHeadCostText } from '../../i18n/widgets/LmHeadCost';
+  interface Props {
+    locale?: Locale; // page language, which picks the text in src/i18n/widgets/LmHeadCost.ts
+  }
+  let { locale = 'zh' }: Props = $props();
+  const s = lmHeadCostText(locale);
   import { fade } from 'svelte/transition';
   import { t } from '../../lib/motion';
   type M = { id: string; name: string; vocab: number; d: number; tie: boolean; total: number; active?: number; src: string; note: string };
   const models: M[] = [
-    { id: 'q06', name: 'Qwen3-0.6B', vocab: 151936, d: 1024, tie: true, total: 596049920, src: '总参数由 safetensors 逐个张量数出', note: '小模型：词表十五万，隐藏维度只有 1024，这张表就占了全部参数的四分之一多。再单独放一张输出层，参数要多出 26%，所以共用。' },
-    { id: 'g31', name: 'Gemma 4 31B', vocab: 262144, d: 5376, tie: true, total: 30.7e9, src: 'README：30.7B，含约 550M 视觉编码器', note: '词表有 26 万，比 Qwen3 大得多，一张表 14 亿参数；在 31B 里只占不到 5%，它仍然共用。' },
-    { id: 'q27', name: 'Qwen3.8-27B', vocab: 248320, d: 5120, tie: false, total: 27e9, src: 'README：27B，含视觉编码器', note: '规模和 Gemma 4 31B 相近，两张表各用各的，合计占 9.4%。同样大小的模型，共不共用两家选得不一样。' },
-    { id: 'oss', name: 'gpt-oss-120b', vocab: 201088, d: 2880, tie: false, total: 117e9, active: 5.1e9, src: 'README：117B，每个 token 激活 5.1B', note: 'MoE：两张表只占总参数的 1%，可每个 token 只用 5.1B 参数，输出层每次都要整张乘一遍，占了其中约 11%。' },
-    { id: 'dsv3', name: 'DeepSeek-V3', vocab: 129280, d: 7168, tie: false, total: 671e9, active: 36.6e9, src: 'README_WEIGHTS：671B，激活 36.6B（含 0.9B 输出层）', note: '两张表在 671B 里只占 0.28%，共用省下的不到 0.14%，不值得为它限制模型。' },
+    { id: 'q06', name: 'Qwen3-0.6B', vocab: 151936, d: 1024, tie: true, total: 596049920, ...s.models.q06 },
+    { id: 'g31', name: 'Gemma 4 31B', vocab: 262144, d: 5376, tie: true, total: 30.7e9, ...s.models.g31 },
+    { id: 'q27', name: 'Qwen3.8-27B', vocab: 248320, d: 5120, tie: false, total: 27e9, ...s.models.q27 },
+    { id: 'oss', name: 'gpt-oss-120b', vocab: 201088, d: 2880, tie: false, total: 117e9, active: 5.1e9, ...s.models.oss },
+    { id: 'dsv3', name: 'DeepSeek-V3', vocab: 129280, d: 7168, tie: false, total: 671e9, active: 36.6e9, ...s.models.dsv3 },
   ];
   let mi = $state(0);
   let m = $derived(models[mi]);
   let table = $derived(m.vocab * m.d);
   let paramShare = $derived(((m.tie ? 1 : 2) * table) / m.total);
   let headShare = $derived(table / (m.active ?? (m.tie ? m.total : m.total - table)));
-  const yi = (x: number) => (x >= 1e8 ? `${(x / 1e8).toFixed(x >= 1e9 ? 1 : 2)} 亿` : `${(x / 1e4).toFixed(0)} 万`);
+  const yi = s.count;
   const pct = (x: number) => (x < 0.01 ? (x * 100).toFixed(2) : (x * 100).toFixed(1));
   // bar width: at least 2px, otherwise 0.14% is invisible
   const w = (x: number) => `max(2px, ${x * 100}%)`;
@@ -26,27 +34,27 @@
 
 <figure class="figure lmc">
   <div class="figure-body">
-    <div class="modes" role="radiogroup" aria-label="选一个模型">
+    <div class="modes" role="radiogroup" aria-label={s.modelsLabel}>
       {#each models as x, i}<button type="button" class="chip-btn" role="radio" aria-checked={mi === i} onclick={() => (mi = i)}>{x.name}</button>{/each}
     </div>
 
     <div class="bars">
       <div class="row">
-        <span class="rl">全部参数</span>
-        <span class="lane" role="img" aria-label="输入表和输出层占全部参数的 {pct(paramShare)}%">
+        <span class="rl">{s.params}</span>
+        <span class="lane" role="img" aria-label={s.paramsLabel(pct(paramShare))}>
           <span class="seg emb" style="width: {w(table / m.total)}"></span>
           <span class="seg head" class:shared={m.tie} style="width: {w(table / m.total)}"></span>
         </span>
         <span class="rv num">{pct(paramShare)}%</span>
       </div>
       <div class="legend">
-        <span><i class="sw emb"></i>输入表</span>
-        <span><i class="sw head"></i>输出层（各用一张）</span>
-        <span><i class="sw shared"></i>输出层和输入表共用，这一段不占参数</span>
+        <span><i class="sw emb"></i>{s.legend.emb}</span>
+        <span><i class="sw head"></i>{s.legend.head}</span>
+        <span><i class="sw shared"></i>{s.legend.shared}</span>
       </div>
       <div class="row">
-        <span class="rl">每个 token 的矩阵乘法</span>
-        <span class="lane" role="img" aria-label="输出层占每个 token 矩阵乘法的 {pct(headShare)}%">
+        <span class="rl">{s.matmul}</span>
+        <span class="lane" role="img" aria-label={s.matmulLabel(pct(headShare))}>
           <span class="seg head solid" style="width: {w(headShare)}"></span>
         </span>
         <span class="rv num">{pct(headShare)}%</span>
@@ -56,24 +64,24 @@
     <div class="readout">
       <div class="stat">
         <span class="v num">{yi(table)}</span>
-        <span class="k">一张表的参数</span>
-        <span class="k2">{m.vocab.toLocaleString('en-US')} 个 token × {m.d.toLocaleString('en-US')} 维</span>
+        <span class="k">{s.stats.table.k}</span>
+        <span class="k2">{s.stats.table.k2(m.vocab.toLocaleString('en-US'), m.d.toLocaleString('en-US'))}</span>
       </div>
       <div class="stat">
-        <span class="v">{m.tie ? '共用' : '各一张'}</span>
-        <span class="k">输入表和输出层</span>
-        <span class="k2">config 的 tie_<wbr>word_<wbr>embeddings 是 {m.tie ? 'true' : 'false'}</span>
+        <span class="v">{s.stats.tie.v(m.tie)}</span>
+        <span class="k">{s.stats.tie.k}</span>
+        <span class="k2">{s.stats.tie.pre}tie_<wbr>word_<wbr>embeddings{s.stats.tie.post}{m.tie ? 'true' : 'false'}</span>
       </div>
       <div class="stat">
         <span class="v num">{pct(headShare)}<small>%</small></span>
-        <span class="k">输出层占每个 token 的乘法</span>
-        <span class="k2">{m.active ? `按激活参数 ${m.active / 1e9}B 算` : m.tie ? '稠密模型，按全部参数算' : '稠密模型，按全部参数减去输入表算'}</span>
+        <span class="k">{s.stats.head.k}</span>
+        <span class="k2">{s.stats.head.k2(m.active, m.tie)}</span>
       </div>
       {#key mi}<p class="state" in:fade={t(2)}>{m.note}</p>{/key}
     </div>
   </div>
   <figcaption class="caption">
-    词表、隐藏维度和是否共用取自各模型的 config.json；总参数和激活参数取自 README（{m.src}）。“每个 token 的矩阵乘法”按每个 token 乘过的权重个数估算，不算注意力打分和查表；共用时那张表在输出层被整张乘一遍，所以算进去。脚本：scripts/lm-head/lm_head_share.py。
+    {s.caption(m.src)}
   </figcaption>
 </figure>
 

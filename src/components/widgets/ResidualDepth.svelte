@@ -6,6 +6,14 @@
   // Plain stack: h ← RMSNorm(W·ReLU(h)), each layer replaces the whole vector; every layer normalizes, so the RMS stays at 1 and values neither vanish nor explode.
   // Residual: h ← h + 0.15·W2·ReLU(W1·RMSNorm(h)), each layer only adds an update onto the trunk.
   // The figure shows the result for the first set of random weights; the small readout text is the median over 32 sets. Dragging the layer count deepens the same network and the bars slide to new values; switching the stacking scheme is a different network, cross-faded as a whole.
+  // Words come from the locale resources; the page passes the locale.
+  import type { Locale } from '../../i18n';
+  import { residualDepthText } from '../../i18n/widgets/ResidualDepth';
+  interface Props {
+    locale?: Locale; // page language, which picks the text in src/i18n/widgets/ResidualDepth.ts
+  }
+  let { locale = 'zh' }: Props = $props();
+  const s = residualDepthText(locale);
   type Row = { L: number; self: number; pair: number; rms: number; ex_self: number; ex_pair: number; outA: number[]; outB: number[] };
   const modes = data.modes as unknown as Record<'plain' | 'res', Row[]>;
   const stops: number[] = data.stops;
@@ -47,9 +55,9 @@
 
 {#snippet strips(g: Geo)}
   {@const BW = g.PW / D}
-  <svg viewBox="0 0 {g.VW} {g.VH}" class="strips {g.cls}" role="img" aria-label="穿过 {stops[step]} 层以后，输出和自己输入的余弦 {f2(row.ex_self)}，两个输出之间的余弦 {f2(row.ex_pair)}">
-    <text x={g.headIn[0]} y={g.headIn[1]} class="head">输入（两个互相垂直的向量）</text>
-    <text x={g.headOut[0]} y={g.headOut[1]} class="head">穿过 {stops[step]} 层以后</text>
+  <svg viewBox="0 0 {g.VW} {g.VH}" class="strips {g.cls}" role="img" aria-label={s.stripsLabel(stops[step], f2(row.ex_self), f2(row.ex_pair))}>
+    <text x={g.headIn[0]} y={g.headIn[1]} class="head">{s.headIn}</text>
+    <text x={g.headOut[0]} y={g.headOut[1]} class="head">{s.headOut(stops[step])}</text>
     {#each g.names as n}<text x={n.x} y={n.y + 5} class="name">{n.r === 0 ? 'A' : 'B'}</text>{/each}
     {#each [0, 1] as r}
       {@const yi = g.inY[r]}
@@ -70,7 +78,7 @@
       {/key}
     {/each}
     <path d={g.arrow} class="arrow" marker-end="url(#rd-arrow-{g.cls})" />
-    <text x={g.mid[0]} y={g.mid[1]} class={g.midCls}>{stops[step]} 层</text>
+    <text x={g.mid[0]} y={g.mid[1]} class={g.midCls}>{s.layers(stops[step])}</text>
     <defs><marker id="rd-arrow-{g.cls}" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M 0 0.5 L 7.5 4 L 0 7.5 Z" class="arrow-head" /></marker></defs>
   </svg>
 {/snippet}
@@ -78,14 +86,14 @@
 <figure class="figure rd" class:dragging>
   <div class="figure-body">
     <div class="controls">
-      <div class="modes" role="radiogroup" aria-label="怎么堆">
-        <button type="button" class="chip-btn" role="radio" aria-checked={mode === 'plain'} onclick={() => (mode = 'plain')}>普通堆叠：每层整个换掉</button>
-        <button type="button" class="chip-btn" role="radio" aria-checked={mode === 'res'} onclick={() => (mode = 'res')}>残差：每层只加一个改动量</button>
+      <div class="modes" role="radiogroup" aria-label={s.modesLabel}>
+        <button type="button" class="chip-btn" role="radio" aria-checked={mode === 'plain'} onclick={() => (mode = 'plain')}>{s.modes.plain}</button>
+        <button type="button" class="chip-btn" role="radio" aria-checked={mode === 'res'} onclick={() => (mode = 'res')}>{s.modes.res}</button>
       </div>
       <div class="slider">
-        <label class="lab" for="rd-l">层数</label>
+        <label class="lab" for="rd-l">{s.depth}</label>
         <div class="track-wrap">
-          <input id="rd-l" type="range" min="0" max={stops.length - 1} step="1" bind:value={step} aria-valuetext="{stops[step]} 层"
+          <input id="rd-l" type="range" min="0" max={stops.length - 1} step="1" bind:value={step} aria-valuetext={s.layers(stops[step])}
             onpointerdown={() => (dragging = true)} onpointerup={() => (dragging = false)} onkeydown={() => (dragging = true)} onkeyup={() => (dragging = false)} onblur={() => (dragging = false)} onpointercancel={() => (dragging = false)} onlostpointercapture={() => (dragging = false)} />
           <div class="ticks" aria-hidden="true">
             {#each stops as v, i}<span class:on={i === step} style="left: {(i / (stops.length - 1)) * 100}%">{v}</span>{/each}
@@ -101,38 +109,38 @@
     <div class="readout">
       <div class="stat">
         <span class="v num">{f2(row.ex_self)}</span>
-        <span class="k">输出 A 和输入 A 的余弦</span>
-        <span class="k2">1 是方向没变，0 是方向正交；32 个随机网络的中位数 {f2(row.self)}</span>
+        <span class="k">{s.stats.self.k}</span>
+        <span class="k2">{s.stats.self.k2(f2(row.self))}</span>
       </div>
       <div class="stat">
         <span class="v num" class:bad={lost}>{f2(row.ex_pair)}</span>
-        <span class="k">输出 A 和输出 B 的余弦</span>
-        <span class="k2">输入时是 0；越接近 1，两个输出的方向越难区分。中位数 {f2(row.pair)}</span>
+        <span class="k">{s.stats.pair.k}</span>
+        <span class="k2">{s.stats.pair.k2(f2(row.pair))}</span>
       </div>
       <div class="stat">
         <span class="v num">{row.rms.toFixed(2)}</span>
-        <span class="k">输出的均方根</span>
-        <span class="k2">输入是 1。数值没有消失，也没有爆炸</span>
+        <span class="k">{s.stats.rms.k}</span>
+        <span class="k2">{s.stats.rms.k2}</span>
       </div>
       {#key mode + step}
         <p class="state" class:bad={lost} in:fade={t(2)}>
           {#if mode === 'plain' && stops[step] === 1}
-            只过 1 层，输出的方向就和输入几乎正交（每层都整个换掉向量），方向变了不等于丢了信息；A、B 的输出还分得开。往右拖，看更深时会怎样。
+            {s.states.plainOne}
           {:else if mode === 'plain' && !lost}
-            {stops[step]} 层以后，两个本来垂直的输入，输出的余弦已经到 {f2(row.ex_pair)}：越来越像同一个向量。
+            {s.states.plainMid(stops[step], f2(row.ex_pair))}
           {:else if mode === 'plain'}
-            {stops[step]} 层以后，A 和 B 的输出方向几乎一样：这个没训练过的网络对这两个输入的区分已经很弱。均方根一直是 1，问题不在数值大小。
+            {s.states.plainDeep(stops[step])}
           {:else if stops[step] <= 16}
-            每层只加一个小改动，{stops[step]} 层以后输出仍然主要是输入本身，A、B 也分得开。切回“普通堆叠”比一比。
+            {s.states.resShallow(stops[step])}
           {:else}
-            {stops[step]} 层的改动累积起来，输出离输入远了一些（余弦 {f2(row.ex_self)}），A、B 仍分得开；训练会决定每层加什么。
+            {s.states.resDeep(stops[step], f2(row.ex_self))}
           {/if}
         </p>
       {/key}
     </div>
   </div>
   <figcaption class="caption">
-    示意：宽 48 维、随机初始化、没训练过的网络，权重按 He 初始化，不加偏置。普通堆叠每层是“线性变换 + ReLU + RMSNorm”；残差每层是 Pre-Norm 的两层小网络，输出乘 0.15 再加回主干。图上是一套随机权重的结果，小字是 32 套的中位数。脚本在 scripts/residual/depth_toy.py。
+    {s.caption}
   </figcaption>
 </figure>
 

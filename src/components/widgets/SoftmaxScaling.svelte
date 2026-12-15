@@ -9,6 +9,15 @@
   //   which is good for first seeing clearly that "softmax collapses once the dimension gets large".
   // - Random vectors: for each dimension, actually generate a set of q and k (each component mean 0, variance 1); the scores are real dot products.
   //   The reader can see for themselves that dot products grow like √d, and that after dividing by √d the spread is roughly stable but never exactly the same.
+  // Words come from the locale resources; the page passes the locale.
+  import type { Locale } from '../../i18n';
+  import { softmaxScalingText } from '../../i18n/widgets/SoftmaxScaling';
+  import Rich from '../common/Rich.svelte';
+  interface Props {
+    locale?: Locale; // page language, which picks the text in src/i18n/widgets/SoftmaxScaling.ts
+  }
+  let { locale = 'zh' }: Props = $props();
+  const s = softmaxScalingText(locale);
 
   const stops = [1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024];
   let step = $state(2);             // default d = 4
@@ -18,7 +27,7 @@
   let seed = $state(0);
   const N = 8;
   // “我昨天在书店买了一本小说” splits into exactly 8 tokens under Qwen3's tokenizer; the last one, “小说” (novel), is the current token itself
-  const words = ['我', '昨天', '在', '书店', '买', '了一', '本', '小说'];
+  const words = s.words;
 
   // Each set has scores with mean ≈ 0 and std ≈ 1 (equivalent to q·k/√d), with the top score on a different token. Example A is the set used in the article's walkthrough.
   const sets = [
@@ -89,16 +98,12 @@
   const pct = (x: number) => (x * 100 < 0.1 && x > 0 ? '<0.1' : (x * 100).toFixed(1));
   // keep more digits when scores are tiny, to avoid showing 0.0 and -0.0
   const num = (x: number) => { const a = Math.abs(x); const t = a >= 10 ? x.toFixed(0) : a >= 1 ? x.toFixed(1) : a >= 0.1 ? x.toFixed(2) : x.toFixed(3); return t.replace(/^-0(\.0+)?$/, '0'); };
-  let captionMode = $derived({
-    none: random ? '这里固定同一组向量，每往右一格，参与点积的分量多一倍，新加的分量可能换掉得分最高的词。单个样本可能变尖，也可能变平；√d 描述的是很多样本的平均尺度。' : '不缩放时，原始点积随维度按 √d 变大。',
-    sqrt: random ? '除以 √d 抵消了这份变大，拖动滑块时权重的起伏大致稳定。' : '示例里分数正好按 √d 变大，除以 √d 后完全抵消，所以拖动时不变；切到“随机向量”看真实点积。',
-    d: '除以 d 缩过了头，维度越大，分数越挤在 0 附近。',
-  });
+  let modeNote = $derived(s.modeNote[mode](random));
 
   const modes = [
-    { id: 'none', label: '不缩放', sqrt: false },
-    { id: 'sqrt', label: '除以 √d', sqrt: true },
-    { id: 'd', label: '除以 d', sqrt: false },
+    { id: 'none', label: s.modes.none, sqrt: false },
+    { id: 'sqrt', label: s.modes.sqrt, sqrt: true },
+    { id: 'd', label: s.modes.d, sqrt: false },
   ] as const;
   const formula = { none: 'q·k', sqrt: 'q·k / √d', d: 'q·k / d' } as const;
   const sq = '<span class="sqrt"><span class="sqrt-sign">√</span><span class="sqrt-arg">d</span></span>';
@@ -115,46 +120,46 @@
 <figure use:experimentReset={restoreDefaults} class="figure sm" class:dragging>
   <div class="controls">
     <div class="slider">
-      <label class="lab" for="sd-d">每头维度 <i>d</i></label>
+      <label class="lab" for="sd-d"><Rich parts={s.dimension} /></label>
       <div class="track-wrap">
-        <input id="sd-d" type="range" min="0" max={stops.length - 1} step="1" bind:value={step} aria-valuetext="{d} 维"
+        <input id="sd-d" type="range" min="0" max={stops.length - 1} step="1" bind:value={step} aria-valuetext={s.dims(d)}
           onpointerdown={() => (dragging = true)} onpointerup={() => (dragging = false)} onkeydown={() => (dragging = true)} onkeyup={() => (dragging = false)} onblur={() => (dragging = false)} onpointercancel={() => (dragging = false)} onlostpointercapture={() => (dragging = false)} />
         <div class="ticks" aria-hidden="true">
           {#each stops as v, i}<span class:on={i === step} style="left: {(i / (stops.length - 1)) * 100}%">{v}</span>{/each}
         </div>
-        <div class="real-band" aria-hidden="true" style="--from: {6 / (stops.length - 1)}; --to: {8 / (stops.length - 1)}"><span>每头常见维度</span></div>
+        <div class="real-band" aria-hidden="true" style="--from: {6 / (stops.length - 1)}; --to: {8 / (stops.length - 1)}"><span>{s.commonBand}</span></div>
       </div>
-      <output class="num" for="sd-d">{d}<small> 维</small></output>
+      <output class="num" for="sd-d">{d}<small>{s.dimsUnit}</small></output>
     </div>
 
     <div class="settings">
       <div class="control-group">
-        <p class="control-title" id="sd-mode">缩放方式</p>
+        <p class="control-title" id="sd-mode">{s.modeTitle}</p>
         <div class="options" role="radiogroup" aria-labelledby="sd-mode">
           {#each modes as m}
-            <button type="button" class="chip-btn" role="radio" aria-label={m.label} aria-checked={mode === m.id} onclick={() => (mode = m.id)}>{#if m.sqrt}除以 {@html sq}{:else}{m.label}{/if}</button>
+            <button type="button" class="chip-btn" role="radio" aria-label={m.label} aria-checked={mode === m.id} onclick={() => (mode = m.id)}>{#if m.sqrt}<Rich parts={s.divideBySqrt} />{:else}{m.label}{/if}</button>
           {/each}
         </div>
       </div>
       <div class="control-group">
-        <p class="control-title" id="sd-source">分数来源</p>
+        <p class="control-title" id="sd-source">{s.sourceTitle}</p>
         <div class="options" role="group" aria-labelledby="sd-source">
-          {#each sets as _, i}<button type="button" class="chip-btn ex-btn" aria-pressed={seed === i} onclick={() => (seed = i)}>示例 {'ABC'[i]}</button>{/each}
+          {#each sets as _, i}<button type="button" class="chip-btn ex-btn" aria-pressed={seed === i} onclick={() => (seed = i)}>{s.example('ABC'[i])}</button>{/each}
           <button type="button" class="chip-btn ex-btn" aria-pressed={seed === 3} onclick={() => (seed = 3)}
-            title={draw === 19 ? '第一组是预选的典型样本' : undefined}>随机向量</button>
+            title={draw === 19 ? s.randomTitle : undefined}>{s.random}</button>
         </div>
         <button type="button" class="swap" class:on={random} tabindex={random ? 0 : -1} aria-hidden={!random}
-          aria-label="换一组随机样本" onclick={() => draw++}>换一组</button>
+          aria-label={s.redrawLabel} onclick={() => draw++}>{s.redraw}</button>
       </div>
     </div>
   </div>
 
   <div class="figure-body">
   <div class="plot-title">
-    <strong>Softmax 权重<span class="plot-unit">（%）</span></strong>
-    <span class="plot-key">均分基线 12.5%</span>
+    <strong>{s.plotTitle}<span class="plot-unit">{s.plotUnit}</span></strong>
+    <span class="plot-key">{s.plotKey}</span>
   </div>
-  <div class="chart" role="img" aria-label="当前词对含自身的 8 个 token 的注意力权重，最大的是“{words[top]}”，占 {pct(maxP)}%">
+  <div class="chart" role="img" aria-label={s.aria(words[top], pct(maxP))}>
     {#each probs as p, i}
       <div class="col">
         <div class="track">
@@ -167,46 +172,46 @@
     {/each}
   </div>
 
-  <p class="score-key">词下方是送进 softmax 的分数 <span class="formula">{@html formula[mode].replaceAll('√d', sq)}</span></p>
+  <p class="score-key">{s.scoreKey} <span class="formula">{@html formula[mode].replaceAll('√d', sq)}</span></p>
 
   <div class="readout">
     <div class="stat">
       <span class="v num" class:bad={state === 'collapse'}>{pct(maxP)}%</span>
-      <span class="k">最大的权重</span>
-      <span class="k2">8 个词平分是 12.5%</span>
+      <span class="k">{s.stats.max.k}</span>
+      <span class="k2">{s.stats.max.k2}</span>
     </div>
     <div class="stat">
       <span class="v num" class:bad={sensPct < 0.1}>{sensText(sensPct)}</span>
-      <span class="k">权重对分数的敏感度</span>
-      <span class="k2">不必到 100%；本演示把 10% 以下算作饱和</span>
+      <span class="k">{s.stats.sensitivity.k}</span>
+      <span class="k2">{s.stats.sensitivity.k2}</span>
     </div>
     <p class="comparison">
       {#if mode === 'none'}
-        保持维度和样本不变，切换缩放方式可对照这两个读数。
+        {s.comparisonHint}
       {:else}
-        同一组分数不缩放时，最高权重 <b class="num">{pct(Math.max(...unscaled))}%</b>，敏感度 <b class="num">{sensText(unscaledSens)}</b>。
+        <Rich parts={s.comparison(pct(Math.max(...unscaled)) + '%', sensText(unscaledSens))} />
       {/if}
     </p>
     <p class="state" class:bad={state === 'collapse'}>
       {#if state === 'collapse'}
-        几乎全部注意力都给了“{words[top]}”，softmax 已经饱和：分数变一点，权重几乎不动。
+        {s.states.collapse(words[top])}
       {:else if state === 'flat'}
-        权重在 {pct(minP)}% 到 {pct(maxP)}% 之间，几乎一样平均，初始化时分不出哪个词更重要；softmax 没有饱和，模型可以把 q、k 学大。
+        {s.states.flat(pct(minP), pct(maxP))}
       {:else if state === 'dull'}
-        权重开始集中到“{words[top]}”上，分数变一点，权重已经不太跟着动了。
+        {s.states.dull(words[top])}
       {:else if mode === 'none' && !atEnd && !random}
-        权重有高有低，分数变一点，权重也会跟着变。维度变大时分数差距也会变大，继续往右拖试试。
+        {s.states.okDrag}
       {:else}
-        权重有高有低，分数变一点，权重也会跟着变。
+        {s.states.ok}
       {/if}
     </p>
-    <p class="mode-note">{@html captionMode[mode].replaceAll('√d', sq)}</p>
-    {#if random}<p class="batch">这一组 8 个原始点积的均方根约 <b class="num">{spread.toFixed(1)}</b>，{@html sq} = <b class="num">{Math.sqrt(d).toFixed(1)}</b>。另一批固定的 200 组里，不缩放时有 <b class="num">{batch.bad}</b> 组低于 10%，除以 {@html sq} 后有 <b class="num">{batch.badScaled}</b> 组。</p>{/if}
+    <p class="mode-note"><Rich parts={modeNote} /></p>
+    {#if random}<p class="batch"><Rich parts={s.batch(spread.toFixed(1), Math.sqrt(d).toFixed(1), batch.bad, batch.badScaled)} /></p>{/if}
   </div>
   </div>
 
   <figcaption class="caption">
-    当前词是“小说”，最后一根柱子是它自己。每个词下方的小数字是送进 softmax 的分数。示例 A、B、C 只换各个词的分数；“随机向量”用真的随机向量算点积：第一组是为了便于观察预选的典型样本，“换一组随机样本”换一套新的随机数；下面 200 组的统计用的是另一批固定样本。
+    {s.caption}
   </figcaption>
 </figure>
 
@@ -224,7 +229,7 @@
   .lab { font-size: 0.88rem; color: var(--text); white-space: nowrap; }
   .slider output { font-size: 1.17rem; font-weight: 650; color: var(--ink); text-align: right; white-space: nowrap; }
   .slider output small { margin-inline-start: 0.18em; font-size: 0.78rem; font-weight: 500; color: var(--soft); }
-  i { font-family: 'KaTeX_Math', serif; font-size: 1.08em; }
+  figure :global(i) { font-family: 'KaTeX_Math', serif; font-size: 1.08em; }
   .settings { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); align-items: end; gap: var(--space-3) var(--space-6); margin-top: var(--space-3); }
   .control-group { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
   .control-title { grid-area: 1 / 1; margin: 0; font-size: 0.82rem; font-weight: 600; color: var(--text); line-height: 1.65rem; }
@@ -270,10 +275,10 @@
   .state.bad { color: var(--c-bad-ink); }
   .comparison, .mode-note, .batch { grid-column: 1 / -1; margin: 0; font-size: 0.83rem; line-height: 1.6; color: var(--soft); }
   .comparison { margin-top: var(--space-2); }
-  .comparison b { color: var(--ink); font-weight: 650; }
+  .comparison :global(b) { color: var(--ink); font-weight: 650; }
   .mode-note { min-height: 2lh; }
   .batch { padding-top: var(--space-2); border-top: 1px solid var(--line); }
-  .batch b { color: var(--ink); font-weight: 650; }
+  .batch :global(b) { color: var(--ink); font-weight: 650; }
   @container (max-width: 34rem) {
     .settings { grid-template-columns: minmax(0, 1fr); }
   }

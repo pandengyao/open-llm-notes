@@ -2,6 +2,14 @@
   // Prefix tree (radix tree): requests arrive one after another; see how long each one's hit is and how the tree grows, splits and evicts.
   // Values match scripts/radix-attention/radix_demo.py; token lengths are illustrative.
   // A radix tree stores a whole run of tokens on each edge: an unbranched chain is merged into one node, and a node is split when a new request shares only part of it.
+  // Words come from the locale resources; the page passes the locale.
+  import type { Locale } from '../../i18n';
+  import { radixTreeText } from '../../i18n/widgets/RadixTree';
+  interface Props {
+    locale?: Locale; // page language, which picks the text in src/i18n/widgets/RadixTree.ts
+  }
+  let { locale = 'zh' }: Props = $props();
+  const tx = radixTreeText(locale);
   type St = 'hit' | 'new' | 'idle' | 'evict';
   type N = { id: string; label: string; len: number; d: number; y: number; p: string; st: St; w?: number };
   type Step = { tab: string; req: { name: string; len: number; hit: boolean }[]; nodes: N[]; note: string };
@@ -14,42 +22,42 @@
   function full(st: Partial<Record<string, St>>, withF: boolean, withS2: boolean): N[] {
     const s = late(st);
     const ns: N[] = [
-      { id: 'sys', label: '系统提示', len: L.sys, d: pos.sys[0], y: pos.sys[1], p: 'root', st: s('sys') },
-      { id: 'docA', label: '文档 A', len: L.A, d: pos.docA[0], y: pos.docA[1], p: 'sys', st: s('docA') },
-      { id: 'qa1', label: '问题 1 + 回答 1', len: L.q1 + L.a1, d: pos.qa1[0], y: pos.qa1[1], p: 'docA', st: s('qa1') },
-      { id: 'q2', label: '问题 2', len: L.q2, d: pos.q2[0], y: pos.q2[1], p: 'docA', st: s('q2') },
-      { id: 'b3', label: '文档 B + 问题 3', len: L.B + L.q3, d: pos.b3[0], y: pos.b3[1], p: 'sys', st: s('b3') },
+      { id: 'sys', label: tx.parts.sys, len: L.sys, d: pos.sys[0], y: pos.sys[1], p: 'root', st: s('sys') },
+      { id: 'docA', label: tx.parts.docA, len: L.A, d: pos.docA[0], y: pos.docA[1], p: 'sys', st: s('docA') },
+      { id: 'qa1', label: tx.nodes.qa1, len: L.q1 + L.a1, d: pos.qa1[0], y: pos.qa1[1], p: 'docA', st: s('qa1') },
+      { id: 'q2', label: tx.parts.q2, len: L.q2, d: pos.q2[0], y: pos.q2[1], p: 'docA', st: s('q2') },
+      { id: 'b3', label: tx.nodes.b3, len: L.B + L.q3, d: pos.b3[0], y: pos.b3[1], p: 'sys', st: s('b3') },
     ];
-    if (withF) ns.push({ id: 'f', label: '追问', len: L.f, d: pos.f[0], y: pos.f[1], p: 'qa1', st: s('f') });
-    if (withS2) ns.push({ id: 's2', label: '另一提示 + 问题 4', len: L.s2 + L.q4, d: pos.s2[0], y: pos.s2[1], p: 'root', st: s('s2') });
+    if (withF) ns.push({ id: 'f', label: tx.parts.follow, len: L.f, d: pos.f[0], y: pos.f[1], p: 'qa1', st: s('f') });
+    if (withS2) ns.push({ id: 's2', label: tx.nodes.s2, len: L.s2 + L.q4, d: pos.s2[0], y: pos.s2[1], p: 'root', st: s('s2') });
     return ns;
   }
 
   const steps: Step[] = [
-    { tab: '请求 1', req: [{ name: '系统提示', len: L.sys, hit: false }, { name: '文档 A', len: L.A, hit: false }, { name: '问题 1', len: L.q1, hit: false }],
+    { tab: tx.tabs[0], req: [{ name: tx.parts.sys, len: L.sys, hit: false }, { name: tx.parts.docA, len: L.A, hit: false }, { name: tx.parts.q1, len: L.q1, hit: false }],
       nodes: [
-        { id: 'sys', label: '系统提示 + 文档 A + 问题 1 + 回答 1', len: L.sys + L.A + L.q1 + L.a1, d: 1, y: 80, p: 'root', st: 'new', w: 236 },
+        { id: 'sys', label: tx.nodes.sysAll, len: L.sys + L.A + L.q1 + L.a1, d: 1, y: 80, p: 'root', st: 'new', w: 236 },
       ],
-      note: '树是空的，4240 个 token 全部要算。算完不丢弃：提示和生成的 300 个 token 的回答都留在树上。没有分叉的一整串只占一个节点，这是基数树（radix tree）和每个 token 一个节点的前缀树（trie）不同的地方。' },
-    { tab: '请求 2', req: [{ name: '系统提示', len: L.sys, hit: true }, { name: '文档 A', len: L.A, hit: true }, { name: '问题 2', len: L.q2, hit: false }],
+      note: tx.notes[0] },
+    { tab: tx.tabs[1], req: [{ name: tx.parts.sys, len: L.sys, hit: true }, { name: tx.parts.docA, len: L.A, hit: true }, { name: tx.parts.q2, len: L.q2, hit: false }],
       nodes: [
-        { id: 'sys', label: '系统提示 + 文档 A', len: L.sys + L.A, d: 1, y: 80, p: 'root', st: 'hit' },
-        { id: 'qa1', label: '问题 1 + 回答 1', len: L.q1 + L.a1, d: 2, y: 48, p: 'sys', st: 'idle' },
-        { id: 'q2', label: '问题 2', len: L.q2, d: 2, y: 112, p: 'sys', st: 'new' },
+        { id: 'sys', label: tx.nodes.sysA, len: L.sys + L.A, d: 1, y: 80, p: 'root', st: 'hit' },
+        { id: 'qa1', label: tx.nodes.qa1, len: L.q1 + L.a1, d: 2, y: 48, p: 'sys', st: 'idle' },
+        { id: 'q2', label: tx.parts.q2, len: L.q2, d: 2, y: 112, p: 'sys', st: 'new' },
       ],
-      note: '前 4200 个 token 和请求 1 一样，直接用缓存，只算“问题 2”这 35 个。原来那个节点只有前一段相同，于是在“问题”之前拆成两段，下面长出两个分支。拆节点只改树的记录，缓存本身不需要移动。' },
-    { tab: '请求 3', req: [{ name: '系统提示', len: L.sys, hit: true }, { name: '文档 B', len: L.B, hit: false }, { name: '问题 3', len: L.q3, hit: false }],
+      note: tx.notes[1] },
+    { tab: tx.tabs[2], req: [{ name: tx.parts.sys, len: L.sys, hit: true }, { name: tx.parts.docB, len: L.B, hit: false }, { name: tx.parts.q3, len: L.q3, hit: false }],
       nodes: full({ sys: 'hit', b3: 'new' }, false, false),
-      note: '只有系统提示相同，命中 1200 个，文档 B 和问题 3 的 2550 个要重新算。“系统提示 + 文档 A”这个节点又被拆开一次。' },
-    { tab: '请求 4', req: [{ name: '系统提示', len: L.sys, hit: true }, { name: '文档 A', len: L.A, hit: true }, { name: '问题 1', len: L.q1, hit: true }, { name: '回答 1', len: L.a1, hit: true }, { name: '追问', len: L.f, hit: false }],
+      note: tx.notes[2] },
+    { tab: tx.tabs[3], req: [{ name: tx.parts.sys, len: L.sys, hit: true }, { name: tx.parts.docA, len: L.A, hit: true }, { name: tx.parts.q1, len: L.q1, hit: true }, { name: tx.parts.a1, len: L.a1, hit: true }, { name: tx.parts.follow, len: L.f, hit: false }],
       nodes: full({ sys: 'hit', docA: 'hit', qa1: 'hit', f: 'new' }, true, false),
-      note: '请求 1 那段对话的第二轮：上一轮的提示和模型的回答都在树上，4570 个 token 里命中 4540 个，只算新的追问。多轮对话正是前缀复用节省最多的场景。' },
-    { tab: '请求 5', req: [{ name: '另一个系统提示', len: L.s2, hit: false }, { name: '问题 4', len: L.q4, hit: false }],
+      note: tx.notes[3] },
+    { tab: tx.tabs[4], req: [{ name: tx.parts.sys2, len: L.s2, hit: false }, { name: tx.parts.q4, len: L.q4, hit: false }],
       nodes: full({ s2: 'new' }, true, true),
-      note: '开头就不一样，一个 token 也没命中，从根上长出一个新分支。前缀缓存只认从第一个 token 开始的相同部分：中间有一段相同也用不上，因为那段的 K、V 取决于它前面的所有 token。' },
-    { tab: '显存满了', req: [],
+      note: tx.notes[4] },
+    { tab: tx.tabs[5], req: [],
       nodes: full({ q2: 'evict' }, true, true),
-      note: '要给新请求腾地方时，先淘汰最久没用过的叶子。这里是“问题 2”，上次用到还是请求 2。先删叶子，共同的祖先（系统提示、文档 A）还能继续被其他请求复用，等它们自己变成叶子才会被淘汰。正在处理的请求用到的节点不能删。' },
+      note: tx.notes[5] },
   ];
 
   let si = $state(0);
@@ -84,7 +92,7 @@
 
 {#snippet nodeText(n: N, w: number)}
   <text x="8" y="14.5" class="lab">{n.label}</text>
-  <text x="8" y="28" class="len">{fmt(n.len)} 个 token</text>
+  <text x="8" y="28" class="len">{tx.tokens(fmt(n.len))}</text>
   {#if n.st === 'evict'}<path d="M {w - 13} 6 l 7 7 m 0 -7 l -7 7" class="x" />{/if}
 {/snippet}
 
@@ -99,27 +107,27 @@
 
 <figure class="figure rx">
   <div class="figure-body">
-    <ol class="steps" aria-label="第几条请求">
+    <ol class="steps" aria-label={tx.stepsLabel}>
       {#each steps as s, i}
         <li><button type="button" class="step-btn" aria-pressed={si === i} onclick={() => (si = i)}>{s.tab}</button></li>
       {/each}
     </ol>
 
-    <div class="req" aria-label="这条请求的内容">
+    <div class="req" aria-label={tx.reqLabel}>
       {#if step.req.length}
-        <span class="req-label">这条请求</span>
+        <span class="req-label">{tx.req}</span>
         <div class="req-bar">
           {#each step.req as r}
             <span class="part" class:hit={r.hit} style="--grow: {Math.max(r.len, 260)}">{r.name} <b class="num">{fmt(r.len)}</b></span>
           {/each}
         </div>
       {:else}
-        <span class="req-label">没有新请求</span>
+        <span class="req-label">{tx.noReq}</span>
         <div class="req-bar empty"></div>
       {/if}
     </div>
 
-    <svg viewBox="0 0 {W} {H}" class="tree tree-wide" role="img" aria-label="前缀树当前的样子">
+    <svg viewBox="0 0 {W} {H}" class="tree tree-wide" role="img" aria-label={tx.treeLabel}>
       <circle cx={X0} cy={RY} r="5" class="root" />
       {#each step.nodes as n (n.id)}
         {@const par = n.p === 'root' ? null : byId[n.p]}
@@ -135,7 +143,7 @@
       {@render hatchDef('rx-hatch')}
     </svg>
 
-    <svg viewBox="0 0 {WN} {HN}" class="tree tree-narrow" role="img" aria-label="前缀树当前的样子">
+    <svg viewBox="0 0 {WN} {HN}" class="tree tree-narrow" role="img" aria-label={tx.treeLabel}>
       <circle cx={RX0} cy="6" r="4.5" class="root" />
       {#each rows as n, i (n.id)}
         {@const par = n.p === 'root' ? null : byId[n.p]}
@@ -151,28 +159,28 @@
       {@render hatchDef('rx-hatch-n')}
     </svg>
     <div class="legend" aria-hidden="true">
-      <span><i class="sw sw-hit"></i>这次命中（直接用缓存）</span>
-      <span><i class="sw sw-new"></i>这次新计算、加入树中</span>
-      <span><i class="sw sw-idle"></i>留在树上，这次没用到</span>
-      <span><i class="sw sw-evict"></i>被淘汰</span>
+      <span><i class="sw sw-hit"></i>{tx.legend.hit}</span>
+      <span><i class="sw sw-new"></i>{tx.legend.fresh}</span>
+      <span><i class="sw sw-idle"></i>{tx.legend.idle}</span>
+      <span><i class="sw sw-evict"></i>{tx.legend.evict}</span>
     </div>
 
     <div class="readout">
       <div class="stat">
         <span class="v num">{step.req.length ? `${fmt(hit)} / ${fmt(total)}` : '—'}</span>
-        <span class="k">这条请求命中的 token</span>
-        <span class="k2">{step.req.length ? `只需预填充 ${fmt(total - hit)} 个` : '这一步没有新请求'}</span>
+        <span class="k">{tx.stats.hit.k}</span>
+        <span class="k2">{tx.stats.hit.k2(step.req.length ? fmt(total - hit) : null)}</span>
       </div>
       <div class="stat">
         <span class="v num">{fmt(sums.run)}</span>
-        <span class="k">到这一步累计预填充的 token</span>
-        <span class="k2">不复用前缀要算 {fmt(sums.all)} 个</span>
+        <span class="k">{tx.stats.run.k}</span>
+        <span class="k2">{tx.stats.run.k2(fmt(sums.all))}</span>
       </div>
       <p class="state">{step.note}</p>
     </div>
   </div>
   <figcaption class="caption">
-    示意数据：各段的长度是假设的，树里只画了请求 1 生成的回答（请求 4 是那段对话的下一轮），其余请求的回答省略。一个节点的缓存是这段 token 在每一层的 K、V。计算见 <code>scripts/radix-attention/radix_demo.py</code>；淘汰规则（先删最久没用的叶子、正在用的节点不删）见 SGLang 论文 §3。
+    {tx.caption[0]}<code>scripts/radix-attention/radix_demo.py</code>{tx.caption[1]}
   </figcaption>
 </figure>
 

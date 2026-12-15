@@ -5,34 +5,42 @@
   // All numbers are measured (scripts/gqa/, rerun 2026-11-26): first 8 × 1024 tokens of the WikiText-2 raw test set, float32, transformers 5.17.
   // The original model's perplexity is 16.59. Every tab includes a row for the original model; five rows of equal height, so the text below doesn't move when switching tabs.
   // Bars start at the original model's 16.59, so their length reads as "how many factors of 10 worse"; a dashed line at 151,936 marks blind uniform guessing.
-  // Reveal: the guessing question above asks the reader to guess first; this chart starts covered and is shown only when the reader clicks “看实测结果” (show measured results) or any row.
+  // Reveal: the guessing question above asks the reader to guess first; this chart starts covered and is shown only when the reader clicks the reveal button or any row.
+  // Words come from the locale resources; the page passes the locale.
+  import type { Locale } from '../../i18n';
+  import { gqaMergeText } from '../../i18n/widgets/GqaMerge';
+  interface Props {
+    locale?: Locale; // page language, which picks the text in src/i18n/widgets/GqaMerge.ts
+  }
+  let { locale = 'zh' }: Props = $props();
+  const s = gqaMergeText(locale);
   type Row = { id: string; label: string; ppl: number; note: string };
   const BASE = 16.59;
-  const base: Row = { id: 'base', label: '原模型：8 组', ppl: BASE, note: '基线。困惑度 16.6 可以粗略理解成每一步像在 17 个词里均匀地挑。' };
+  const base: Row = { id: 'base', ...s.rows.base, ppl: BASE };
   const sets: { id: string; label: string; cond: string; rows: Row[] }[] = [
-    { id: 'groups', label: '合成几组', cond: '相邻的 KV 组取平均（或复制），全部 28 层；8 × 1024 个 token，不补训练', rows: [
-      { id: 'g16', label: '复制成 16 组（MHA 的形状）', ppl: 16.59, note: '一点也不变：组内的 K、V 本来就一样，复制一份等于什么都没改。' },
+    { id: 'groups', ...s.sets.groups, rows: [
+      { id: 'g16', ...s.rows.g16, ppl: 16.59 },
       base,
-      { id: 'g4', label: '两两取平均：4 组', ppl: 302024, note: '比均匀随机猜测（约 15 万）还差一倍。两组原来的 K、V 表示被平均改掉了，是可能的原因；这个实验没有单独验证。' },
-      { id: 'g2', label: '取平均：2 组', ppl: 4349827, note: '再合并一半，退化得更彻底。' },
-      { id: 'g1', label: '取平均：1 组（MQA 的形状）', ppl: 7575216, note: '所有头共用一组。困惑度 757 万，比均匀随机猜测还差 50 倍：模型给真正下一个词的概率比随机猜测还低。这是没训练就改成 MQA 形状的代价，不是 MQA 本身的代价：训练好的 MQA 只比 MHA 差一点。' },
+      { id: 'g4', ...s.rows.g4, ppl: 302024 },
+      { id: 'g2', ...s.rows.g2, ppl: 4349827 },
+      { id: 'g1', ...s.rows.g1, ppl: 7575216 },
     ] },
-    { id: 'ways', label: '怎么合并', cond: '8 组合成 4 组，全部 28 层；两种合并办法对比', rows: [
+    { id: 'ways', ...s.sets.ways, rows: [
       base,
-      { id: 'mean', label: '两两取平均：4 组', ppl: 302024, note: '两组 K、V 的投影矩阵逐元素取平均。' },
-      { id: 'first', label: '每两组只留前一组：4 组', ppl: 3097495, note: '直接丢掉一半的 K、V，比取平均还差 10 倍。GQA 论文也发现取平均比只留一组好。' },
+      { id: 'mean', ...s.rows.mean, ppl: 302024 },
+      { id: 'first', ...s.rows.first, ppl: 3097495 },
     ] },
-    { id: 'layers', label: '合并哪些层', cond: '相邻 KV 组取平均，8 组合成 4 组；只改选中的层，其余层保持原样', rows: [
+    { id: 'layers', ...s.sets.layers, rows: [
       base,
-      { id: 'l1', label: '只合并第 1 层', ppl: 662, note: '只动最靠近输入的那一层，困惑度就到了 662。为什么偏偏是第 1 层，这里还没查清楚。' },
-      { id: 'l14', label: '只合并第 14 层', ppl: 17.27, note: '只动中间一层，几乎没有影响。' },
-      { id: 'l28', label: '只合并第 28 层', ppl: 17.72, note: '只动最后一层，也几乎没有影响。' },
-      { id: 'skip1', label: '只放过第 1 层，其余合成 4 组', ppl: 2952, note: '第 1 层不动，其余 27 层照样合并：从 30 万降到 2,952，仍然比原模型差 178 倍。其余层都已合并时，恢复第 1 层能挽回约 47% 的额外交叉熵；但各层的影响会相互作用，这不等于第 1 层单独贡献一半。' },
+      { id: 'l1', ...s.rows.l1, ppl: 662 },
+      { id: 'l14', ...s.rows.l14, ppl: 17.27 },
+      { id: 'l28', ...s.rows.l28, ppl: 17.72 },
+      { id: 'skip1', ...s.rows.skip1, ppl: 2952 },
     ] },
-    { id: 'kv', label: '只合并 K 或 V', cond: '相邻组取平均，全部 28 层；只改 K 投影或只改 V 投影', rows: [
+    { id: 'kv', ...s.sets.kv, rows: [
       base,
-      { id: 'k', label: '只合并 K（V 不动）', ppl: 1975, note: '只动 key：每个头还是用自己的 q，但拿来比的 key 被混在一起，这一层的打分先乱了。' },
-      { id: 'v', label: '只合并 V（K 不动）', ppl: 642, note: '只动 value：在一层里输入不变时，这一层的打分不受影响，交出去的内容被混在一起。但这里 28 层全改了，变化会传给后面每一层的打分。比只合并 K 好一些，但同样明显退化。' },
+      { id: 'k', ...s.rows.k, ppl: 1975 },
+      { id: 'v', ...s.rows.v, ppl: 642 },
     ] },
   ];
   const ROWS = Math.max(...sets.map((x) => x.rows.length));
@@ -40,7 +48,7 @@
   let set = $derived(sets[si]);
   let revealed = $state(false);
   let pick = $state('');
-  // On a tab switch or a click on “看实测结果”, select the first broken row of that tab by default; once the reader clicks a row themselves, keep it and never override it
+  // On a tab switch or a click on the reveal button, select the first broken row of that tab by default; once the reader clicks a row themselves, keep it and never override it
   const firstBad = (i: number) => sets[i].rows.find((r) => r.ppl > BASE * 2)?.id ?? sets[i].rows[0].id;
   function tab(i: number) { si = i; if (revealed) pick = firstBad(i); }
   let row = $derived(set.rows.find((r) => r.id === pick));
@@ -62,16 +70,16 @@
   const LO = 1, HI = 7;
   const lx = (p: number) => ((Math.log10(p) - LO) / (HI - LO)) * 100;
   const ticks = [10, 100, 1e3, 1e4, 1e5, 1e6, 1e7];
-  const tickLabel: Record<number, string> = { 10: '10', 100: '100', 1e3: '1 千', 1e4: '1 万', 1e5: '10 万', 1e6: '100 万', 1e7: '1 千万' };
+  const tickLabel = s.ticks;
   const GUESS = 151936;
   const fmt = (p: number) => (p < 100 ? p.toFixed(2) : Math.round(p).toLocaleString('en-US'));
   const bad = (p: number) => p > BASE * 2;
-  const ratio = (r: number) => (r < 1.005 ? '不变' : r < 10 ? `× ${r.toFixed(2)}` : `× ${Math.round(r).toLocaleString('en-US')}`);
+  const ratio = s.ratio;
 </script>
 
 <figure class="figure merge">
   <div class="figure-body">
-    <div class="tabs" role="tablist" aria-label="合并方式">
+    <div class="tabs" role="tablist" aria-label={s.tabsLabel}>
       {#each sets as st, i}
         <button type="button" role="tab" class="tab" id="gm-tab-{i}" aria-controls="gm-panel" aria-selected={si === i} tabindex={si === i ? 0 : -1} onclick={() => tab(i)} onkeydown={(e) => tabKey(e, i)}>{st.label}</button>
       {/each}
@@ -105,9 +113,9 @@
         {/each}
         </div>{/key}
       </div>
-      <div class="foot-row" aria-hidden="true"><span></span><span class="axis"><span class="guess-l" style="left: {lx(GUESS)}%">均匀随机猜测 15 万</span></span><span></span></div>
+      <div class="foot-row" aria-hidden="true"><span></span><span class="axis"><span class="guess-l" style="left: {lx(GUESS)}%">{s.guess}</span></span><span></span></div>
       {#if !revealed}
-        <div class="cover" out:fade={t(1)}><button type="button" class="chip-btn reveal" onclick={reveal}>看实测结果</button><span class="cover-hint">先在上面猜一猜</span></div>
+        <div class="cover" out:fade={t(1)}><button type="button" class="chip-btn reveal" onclick={reveal}>{s.reveal}</button><span class="cover-hint">{s.revealHint}</span></div>
       {/if}
     </div>
     </div>
@@ -115,17 +123,17 @@
     <div class="readout">
       <div class="stat">
         <span class="v num" class:bad={row && bad(row.ppl)}>{row ? fmt(row.ppl) : '—'}</span>
-        <span class="k">困惑度（越低越好）</span>
+        <span class="k">{s.stats.ppl}</span>
       </div>
       <div class="stat">
         <span class="v num">{row ? ratio(row.ppl / BASE) : '—'}</span>
-        <span class="k">和原模型比（{BASE}）</span>
+        <span class="k">{s.stats.ratio(BASE)}</span>
       </div>
-      {#key row?.id ?? ''}<p class="state" in:fade={t(2)}>{row ? row.note : '先在上面猜一猜，再点“看实测结果”。'}</p>{/key}
+      {#key row?.id ?? ''}<p class="state" in:fade={t(2)}>{row ? row.note : s.prompt}</p>{/key}
     </div>
   </div>
   <figcaption class="caption">
-    Qwen3-0.6B-Base 实测：WikiText-2 测试集前 8 × 1024 个 token，float32，合并后不再训练。柱子是对数刻度，从原模型的 16.59 画起，每一格是 10 倍；虚线是从 151,936 个词里均匀随机猜测的困惑度。点任意一行，下面写它的数字和说明。脚本在仓库的 scripts/gqa/ 下。
+    {s.caption}
   </figcaption>
 </figure>
 

@@ -6,6 +6,15 @@
   //   - Same vector: score = h·h / √1024, where h is the vector entering the attention layer (already RMSNorm'ed); no q/k projection.
   //   - Separate projections: the model's own weights averaged over its 16 heads (RoPE and the causal mask included).
   // The reader changes one variable: the scoring method. The layer is a secondary choice, only for checking whether the effect shows up in just one layer.
+  // Words come from the locale resources; the page passes the locale.
+  import type { Locale } from '../../i18n';
+  import { attnQkvText } from '../../i18n/widgets/AttnQkv';
+  import Rich from '../common/Rich.svelte';
+  interface Props {
+    locale?: Locale; // page language, which picks the text in src/i18n/widgets/AttnQkv.ts
+  }
+  let { locale = 'zh' }: Props = $props();
+  const s = attnQkvText(locale);
   import data from './attention-data.json';
 
   const toks: string[] = data.tokens;
@@ -41,26 +50,26 @@
 <figure use:experimentReset={restoreDefaults} class="figure qkv">
   <div class="figure-body">
     <div class="pick">
-      <div class="group" role="radiogroup" aria-label="打分方式">
-        <button type="button" class="chip-btn" role="radio" aria-checked={mode === 'raw'} onclick={() => pick('raw', li)}>同一个向量当 q、k</button>
-        <button type="button" class="chip-btn" role="radio" aria-checked={mode === 'qkv'} onclick={() => pick('qkv', li)}>q、k 各有投影（16 个头平均）</button>
+      <div class="group" role="radiogroup" aria-label={s.modesLabel}>
+        <button type="button" class="chip-btn" role="radio" aria-checked={mode === 'raw'} onclick={() => pick('raw', li)}>{s.modes.raw}</button>
+        <button type="button" class="chip-btn" role="radio" aria-checked={mode === 'qkv'} onclick={() => pick('qkv', li)}>{s.modes.qkv}</button>
       </div>
-      <div class="group" role="group" aria-label="看哪一层">
-        <span class="lab">第几层</span>
+      <div class="group" role="group" aria-label={s.layersLabel}>
+        <span class="lab">{s.layersLead}</span>
         {#each layers as l, i}
-          <button type="button" class="ex-btn" aria-pressed={li === i} onclick={() => pick(mode, i)}>第 {l.layer + 1} 层</button>
+          <button type="button" class="ex-btn" aria-pressed={li === i} onclick={() => pick(mode, i)}>{s.layer(l.layer + 1)}</button>
         {/each}
       </div>
     </div>
 
-    <div class="chart" role="img" aria-label="“小说”对前面各个词的注意力权重，句子里最大的一个是“{toks[top]}”，{pct(probs[top])}%；开头标记 {pct(start)}%">
+    <div class="chart" role="img" aria-label={s.aria(toks[top], pct(probs[top]), pct(start))}>
       {#each probs as p, i}
         <div class="col">
           <div class="track" style="--h: {Math.max(p * 100, 0.8)}">
             <span class="pct num" class:peak={i === top}>{pct(p)}%</span>
             <div class="bar" class:peak={i === top} class:start={i === 0}></div>
           </div>
-          {#if i === 0}<span class="word soft">开头</span><span class="tag">分隔符</span>{:else}<span class="word">{toks[i]}</span><span class="tag">{i === n - 1 ? '自己' : ''}</span>{/if}
+          {#if i === 0}<span class="word soft">{s.start}</span><span class="tag">{s.separator}</span>{:else}<span class="word">{toks[i]}</span><span class="tag">{i === n - 1 ? s.self : ''}</span>{/if}
         </div>
       {/each}
     </div>
@@ -68,26 +77,26 @@
     <div class="readout">
       <div class="stat">
         <span class="v num">{pct(self)}<small>%</small></span>
-        <span class="k">“小说”给自己的权重</span>
-        <span class="k2">这一句里，最后一个词对自己的权重</span>
+        <span class="k">{s.stats.self.k}</span>
+        <span class="k2">{s.stats.self.k2}</span>
       </div>
       <div class="stat">
         <span class="v num">{pct0(mode === 'raw' ? st.raw_self_top : st.qkv_self_top)}<small>%</small></span>
-        <span class="k">最大权重落在自己身上的位置占比</span>
-        <span class="k2">WikiText-2 的 512 个 token；{mode === 'raw' ? '每个位置算一次' : '16 个头 × 每个位置'}</span>
+        <span class="k">{s.stats.selfTop.k}</span>
+        <span class="k2">{s.stats.selfTop.k2[mode]}</span>
       </div>
       <p class="state">
         {#if mode === 'raw'}
-          {#if note === 'layer'}换到第 {L.layer + 1} 层：{/if}同一个向量既当 q 又当 k，分数是 h<sub>i</sub>·h<sub>j</sub>，第 i 个词给第 j 个词的分数和第 j 个词给第 i 个词的一样；自己和自己的点积是它的长度平方，在 {pct0(st.raw_self_top)}% 的位置上都是最高的，权重多半落在自己身上。
+          {#if note === 'layer'}{s.layerChanged(L.layer + 1)}{/if}<Rich parts={s.rawState(pct0(st.raw_self_top))} />
         {:else}
-          {#if note === 'layer'}换到第 {L.layer + 1} 层：{/if}q、k 各用自己的投影，“小说”给自己 {pct0(self)}%，句子里最多的给了“{toks[top]}”（{pct0(probs[top])}%）。{#if start > 0.3}另有 {pct0(start)}% 放在开头的分隔符上：没有要找的东西时，权重总得有个去处，这叫 sink。{:else if L.layer === 0}第 1 层的头多半看自己和前一两个词。{/if}
+          {#if note === 'layer'}{s.layerChanged(L.layer + 1)}{/if}{s.qkvState(pct0(self), toks[top], pct0(probs[top]))}{#if start > 0.3}{s.sink(pct0(start))}{:else if L.layer === 0}{s.firstLayer}{/if}
         {/if}
       </p>
     </div>
   </div>
 
   <figcaption class="caption">
-    真实数据：Qwen3-0.6B-Base（28 层，每层 16 个 query 头，8 组 K、V），句子“我昨天在书店买了一本小说”，前面加了一个 &lt;|endoftext|&gt; 当开头（预训练时文档之间的分隔符，斜线柱），看最后一个词“小说”。“同一个向量”一栏用进入注意力层的向量 <i>h</i>（已做 RMSNorm）直接算 <i>h</i>·<i>h</i> / √1024，没有 q、k 投影，也没有 RoPE；这是为了对照而做的计算，不是模型实际的前向。“各有投影”一栏是模型自己的权重，16 个头取平均。占比统计用 WikiText-2 测试集前 512 个 token，位置 0 只能看自己，不计入。脚本 scripts/attention/attn_export.py。
+    <Rich parts={s.caption} />
   </figcaption>
 </figure>
 
@@ -113,7 +122,7 @@
   .word { font-family: var(--font-serif); font-size: 1.02rem; color: var(--ink); margin-top: 0.7rem; white-space: nowrap; }
   .word.soft { color: var(--soft); }
   .tag { font-size: 0.7rem; color: var(--soft); min-height: 1.1em; margin-top: 0.1rem; white-space: nowrap; }
-  i { font-family: 'KaTeX_Math', serif; font-size: 1.08em; }
+  figure :global(i) { font-family: 'KaTeX_Math', serif; font-size: 1.08em; }
 
   .readout { max-width: 46rem; margin: 1.25rem auto 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 2.5rem; row-gap: 0.6rem; align-items: start; }
   .stat { display: flex; flex-direction: column; }

@@ -7,13 +7,22 @@
   // Quantization rule: symmetric narrow range, K = 2^(b−1) − 1, grid −K…K, step Δ = max|w| / K, round to the nearest grid point.
   // The “整个矩阵的输出误差” (whole-matrix output error) readout is computed over all 1024 × 3072 weights of this layer and 512 real input tokens as
   // ‖ŴX − WX‖ / ‖WX‖ (scripts/quantization/bits_ladder.py, the first 512 tokens of the WikiText-2 test set).
+  // Words come from the locale resources; the page passes the locale.
+  import type { Locale } from '../../i18n';
+  import { quantGridText } from '../../i18n/widgets/QuantGrid';
+  import Rich from '../common/Rich.svelte';
+  interface Props {
+    locale?: Locale; // page language, which picks the text in src/i18n/widgets/QuantGrid.ts
+  }
+  let { locale = 'zh' }: Props = $props();
+  const s = quantGridText(locale);
   const W = [0.009827, -0.012268, -0.035156, 0.000166, 0.005707, -0.006592, -0.009399, 0.022827, -0.012756, -0.002838, -0.048584, -0.01062, -0.008423, 0.097168, -0.010803, -0.01178];
   const BITS = [2, 3, 4, 8] as const;
   type Bits = (typeof BITS)[number];
   const grans = [
-    { id: 'tensor', label: '整个矩阵共用一个步长', max: 0.4921875, who: '整个矩阵' },
-    { id: 'row', label: '每行一个', max: 0.12060546875, who: '这一行（3072 个数）' },
-    { id: 'g128', label: '每 128 个一组', max: 0.09716796875, who: '这一组（128 个数）' },
+    { id: 'tensor', ...s.grans.tensor, max: 0.4921875 },
+    { id: 'row', ...s.grans.row, max: 0.12060546875 },
+    { id: 'g128', ...s.grans.g128, max: 0.09716796875 },
   ] as const;
   type Gran = (typeof grans)[number]['id'];
   const ERR: Record<Gran, Record<Bits, number>> = {
@@ -55,13 +64,13 @@
   const stride = (g: Geo) => Math.max(1, Math.ceil((g.LF * 1.15) / ((step / (TOP - BOT)) * (g.H - 2 * PAD))));
   const fmt = (v: number) => (Math.abs(v) < 1e-9 ? '0' : v.toFixed(Math.abs(v) < 0.01 ? 4 : 3));
   let prev = $state('');
-  function pickB(i: number) { if (i === bi) return; prev = `${BITS[bi]} 位 → ${BITS[i]} 位：`; bi = i; }
-  function pickG(i: number) { if (i === gi) return; prev = `${grans[gi].label} → ${grans[i].label}：`; gi = i; }
+  function pickB(i: number) { if (i === bi) return; prev = s.bitsChange(BITS[bi], BITS[i]); bi = i; }
+  function pickG(i: number) { if (i === gi) return; prev = s.granChange(grans[gi].label, grans[i].label); gi = i; }
 </script>
 
 {#snippet plot(g: Geo)}
   {@const st = stride(g)}
-  <svg viewBox="0 0 {g.WIDTH} {g.H + 22}" class="plot {g.cls}" role="img" aria-label="16 个权重量化前后的值，步长 {fmt(step)}，其中 {zeros} 个被取成 0">
+  <svg viewBox="0 0 {g.WIDTH} {g.H + 22}" class="plot {g.cls}" role="img" aria-label={s.plotLabel(fmt(step), zeros)}>
     {#each levels.ls as c (c)}
       <line x1={g.X0} x2={g.WIDTH - 10} y1={y(g, c * step)} y2={y(g, c * step)} class="lv" class:zero={c === 0} in:fade={t(2)} />
       {#if c % st === 0}<text x={g.X0 - 6} y={y(g, c * step) + 3.5} class="lvl" in:fade={t(2)}>{c}</text>{/if}
@@ -76,20 +85,20 @@
       <circle cx={cx(g, i)} cy={y(g, w)} r="2.6" class="dot" />
       {#if lost}<rect {x} y={y(g, 0) - 3} width={g.BW} height="6" rx="2" class="lostmark" in:fade={t(2)} />{/if}
     {/each}
-    <text x={g.X0 - 6} y={PAD - 2} class="axl">编码</text>
-    <text x={(g.X0 + g.WIDTH) / 2} y={g.H + 16} class="axl mid">16 个输入通道（第 1608–1623 个）</text>
+    <text x={g.X0 - 6} y={PAD - 2} class="axl">{s.code}</text>
+    <text x={(g.X0 + g.WIDTH) / 2} y={g.H + 16} class="axl mid">{s.channels}</text>
   </svg>
 {/snippet}
 
 <figure class="figure qg">
   <div class="figure-body">
-    <div class="pick" role="radiogroup" aria-label="位宽">
-      <span class="lab">位宽</span>
+    <div class="pick" role="radiogroup" aria-label={s.bitsLabel}>
+      <span class="lab">{s.bitsLabel}</span>
       {#each BITS as b, i}
-        <button type="button" class="chip-btn" role="radio" aria-checked={bi === i} onclick={() => pickB(i)}>{b} 位<small>{2 * (2 ** (b - 1) - 1) + 1} 个格点</small></button>
+        <button type="button" class="chip-btn" role="radio" aria-checked={bi === i} onclick={() => pickB(i)}>{s.bits(b)}<small>{s.levels(2 * (2 ** (b - 1) - 1) + 1)}</small></button>
       {/each}
     </div>
-    <div class="tabs" role="radiogroup" aria-label="几个数共用一个步长">
+    <div class="tabs" role="radiogroup" aria-label={s.gransLabel}>
       {#each grans as g, i}
         <button type="button" class="tab" role="radio" aria-checked={gi === i} onclick={() => pickG(i)}>{g.label}</button>
       {/each}
@@ -97,29 +106,29 @@
 
     {@render plot(WIDE)}
     {@render plot(NARROW)}
-    <p class="legend"><span class="li"><span class="sw o"></span>原来的权重（圆点是精确值）</span><span class="li"><span class="sw q"></span>量化后实际用的值</span><span class="li"><span class="sw l"></span>本来不是 0、被取成了 0</span><span class="dense" class:on={levels.dense} aria-hidden={!levels.dense}>格点太密，没有画出来</span></p>
+    <p class="legend"><span class="li"><span class="sw o"></span>{s.legend.o}</span><span class="li"><span class="sw q"></span>{s.legend.q}</span><span class="li"><span class="sw l"></span>{s.legend.l}</span><span class="dense" class:on={levels.dense} aria-hidden={!levels.dense}>{s.legend.dense}</span></p>
 
     <div class="readout">
       <div class="stat">
         <span class="v num">{fmt(step)}</span>
-        <span class="k">步长 Δ = max|w| ÷ {K}</span>
-        <span class="k2">max|w| 取{gran.who}的最大值 {gran.max.toFixed(4)}</span>
+        <span class="k">{s.stats.step.k(K)}</span>
+        <span class="k2">{s.stats.step.k2(gran.who, gran.max.toFixed(4))}</span>
       </div>
       <div class="stat">
         <span class="v num" class:bad={zeros >= 8}>{zeros}<small>/ 16</small></span>
-        <span class="k">这 16 个里编码是 0 的</span>
-        <span class="k2">红框：原来不是 0、被取成了 0，这一路输入在这一行里被关掉</span>
+        <span class="k">{s.stats.zeros.k}</span>
+        <span class="k2">{s.stats.zeros.k2}</span>
       </div>
       <div class="stat">
         <span class="v num" class:bad={err > 0.5}>{(err * 100).toFixed(err < 0.1 ? 1 : 0)}<small>%</small></span>
-        <span class="k">整个矩阵的输出误差</span>
-        <span class="k2">这一层全部权重、512 个真实输入，‖ŴX − WX‖ ÷ ‖WX‖</span>
+        <span class="k">{s.stats.err.k}</span>
+        <span class="k2">{s.stats.err.k2}</span>
       </div>
-      {#key `${bi}-${gi}`}<p class="state" in:fade={t(2)}>{prev}{#if gran.id === 'tensor' && bits <= 4}整个矩阵最大的那个数（0.49）定了步长 {fmt(step)}，{zeros === 16 ? '这一组数全都比半个步长小，16 个全被取成 0。' : `这一组数大多比半个步长小，16 个里 ${zeros} 个被取成 0。`}{#if bits === 3}唯一留下的 0.097 被取到格点 0.164，反而大了七成。{/if}{:else if bits === 2}2 位按这里的对称规则只剩 −1、0、1 三个格点，绝大多数数落在 0 上。{:else if bits === 8}{2 * K + 1} 个格点已经很密，取整误差只有步长的一半以内，输出误差约 {(err * 100).toFixed(1)}%。{:else}步长由{gran.who}里最大的数决定；同一把尺子管的数越少，最大值越接近这组数本身，步长越细。{/if}</p>{/key}
+      {#key `${bi}-${gi}`}<p class="state" in:fade={t(2)}>{prev}{#if gran.id === 'tensor' && bits <= 4}{s.states.tensor(fmt(step), zeros)}{#if bits === 3}{s.states.tensor3}{/if}{:else if bits === 2}{s.states.b2}{:else if bits === 8}{s.states.b8(2 * K + 1, (err * 100).toFixed(1))}{:else}{s.states.finer(gran.who)}{/if}</p>{/key}
     </div>
   </div>
   <figcaption class="caption">
-    真实数据：Qwen3-0.6B-Base 第 12 层 mlp.down_proj 第 20 行的 16 个权重。量化规则是对称窄范围（格点 −K…K，K = 2<sup>b−1</sup> − 1，有一个编码不用），只演示取最近格点（RTN），不做任何补偿。左边的数字是整数编码，实际值是编码 × 步长。误差用 WikiText-2 测试集开头 512 个 token 在这一层的真实输入算，脚本 scripts/quantization/bits_ladder.py。
+    <Rich parts={s.caption} />
   </figcaption>
 </figure>
 

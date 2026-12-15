@@ -3,6 +3,14 @@
   // Illustrative: 40 tokens, one compressed entry per 4 tokens (entry i combines the 4 tokens of block i with the 4 of the previous block, 8 in total, overlapping by half,
   // following Eqs. 11–12 of the V4 technical report); only completed blocks have an entry (s < ⌊t/m⌋ in Eq. 16 of the report; the inference code's Compressor does the same);
   // the indexer picks the top 3 entries (V4-Pro picks 1024); the window is the last 8 tokens (128 in V4). Index scores are made up.
+  // Words come from the locale resources; the page passes the locale.
+  import type { Locale } from '../../i18n';
+  import { csaBlocksText } from '../../i18n/widgets/CsaBlocks';
+  interface Props {
+    locale?: Locale; // page language, which picks the text in src/i18n/widgets/CsaBlocks.ts
+  }
+  let { locale = 'zh' }: Props = $props();
+  const s = csaBlocksText(locale);
   const N = 40, M = 4, WIN = 8, K = 3;
   const NB = N / M;
   const scores = [0.5, 0.22, 0.78, 0.3, 0.42, 0.92, 0.26, 0.64, 0.36, 0.55];
@@ -37,20 +45,20 @@
 
 {#snippet map(g: Geo)}
   {@const EW = ew(g)}
-  <svg viewBox="0 0 {vw(g)} {g.H}" class="map {g.cls}" role="img" aria-label="第 {p + 1} 个 token：已压好 {made} 条，挑中 {picked.length} 条，窗口 {p - winL + 1} 个 token">
+  <svg viewBox="0 0 {vw(g)} {g.H}" class="map {g.cls}" role="img" aria-label={s.aria(p + 1, made, picked.length, p - winL + 1)}>
     {#if g.narrow}
-      <text x={g.X0} y="11" class="rl start">原始 token</text>
-      <text x={g.X0} y={g.EY + EH + 13} class="rl start">压缩条目</text>
-      <text x={g.X0} y={g.SY - 14} class="rl start">索引分数</text>
+      <text x={g.X0} y="11" class="rl start">{s.rows.tokens}</text>
+      <text x={g.X0} y={g.EY + EH + 13} class="rl start">{s.rows.entries}</text>
+      <text x={g.X0} y={g.SY - 14} class="rl start">{s.rows.scores}</text>
     {:else}
-      <text x={g.X0 - 10} y={g.TY + 13} class="rl">原始 token</text>
-      <text x={g.X0 - 10} y={g.EY + 12} class="rl">压缩条目</text>
-      <text x={g.X0 - 10} y={g.SY + 4} class="rl">索引分数</text>
+      <text x={g.X0 - 10} y={g.TY + 13} class="rl">{s.rows.tokens}</text>
+      <text x={g.X0 - 10} y={g.EY + 12} class="rl">{s.rows.entries}</text>
+      <text x={g.X0 - 10} y={g.SY + 4} class="rl">{s.rows.scores}</text>
     {/if}
 
     <!-- window: WIN tokens back from the current token -->
     <rect x={px(g, winL) - 1.5} y={g.TY - 4} width={(p - winL + 1) * g.CX + 1} height={TH + 8} rx="4" class="win" />
-    <text x={px(g, winL) + ((p - winL + 1) * g.CX) / 2} y={g.TY - 9} class="wl">窗口</text>
+    <text x={px(g, winL) + ((p - winL + 1) * g.CX) / 2} y={g.TY - 9} class="wl">{s.window}</text>
 
     <!-- selected entries and their 8 source tokens -->
     {#each Array(NB) as _, b}
@@ -73,7 +81,7 @@
     {/each}
     <line x1={g.X0} x2={g.X0 + N * g.CX} y1={g.SY + 14.5} y2={g.SY + 14.5} class="base" />
     {#if pending > 0}
-      <text x={px(g, p - pending + 1) + (pending * g.CX) / 2} y={g.TY + TH + (g.narrow ? 17 : 14)} class="pl">还没压</text>
+      <text x={px(g, p - pending + 1) + (pending * g.CX) / 2} y={g.TY + TH + (g.narrow ? 17 : 14)} class="pl">{s.pending}</text>
     {/if}
   </svg>
 {/snippet}
@@ -81,48 +89,48 @@
 <figure class="figure csab" class:dragging>
   <div class="figure-body">
     <div class="slider">
-      <label class="lab" for="csab-p">当前词的位置</label>
-      <input id="csab-p" type="range" min="7" max={N - 1} step="1" bind:value={p} aria-valuetext="第 {p + 1} 个 token"
+      <label class="lab" for="csab-p">{s.position}</label>
+      <input id="csab-p" type="range" min="7" max={N - 1} step="1" bind:value={p} aria-valuetext={s.positionValue(p + 1)}
         onpointerdown={() => (dragging = true)} onpointerup={() => (dragging = false)} onkeydown={() => (dragging = true)} onkeyup={() => (dragging = false)} onblur={() => (dragging = false)} onpointercancel={() => (dragging = false)} onlostpointercapture={() => (dragging = false)} />
-      <output class="num" for="csab-p">第 {p + 1} 个</output>
+      <output class="num" for="csab-p">{s.positionShort(p + 1)}</output>
     </div>
 
     {@render map(WIDE)}
     {@render map(NARROW)}
     <ul class="legend" aria-hidden="true">
-      <li><span class="sw cur"></span>当前词</li>
-      <li><span class="sw pend"></span>当前块里还没压的 token：只能从窗口看到</li>
-      <li><span class="sw on"></span>挑中的条目和它的 8 个来源</li>
-      <li><span class="sw wait"></span>还没攒满的块，没有条目</li>
+      <li><span class="sw cur"></span>{s.legend.current}</li>
+      <li><span class="sw pend"></span>{s.legend.pending}</li>
+      <li><span class="sw on"></span>{s.legend.picked}</li>
+      <li><span class="sw wait"></span>{s.legend.waiting}</li>
     </ul>
 
     <div class="readout">
       <div class="stat">
         <span class="v num">{made}</span>
-        <span class="k">已经压好的条目</span>
-        <span class="k2">每攒满 4 个 token 出 1 条；每条由这 4 个和前一块的 4 个合成</span>
+        <span class="k">{s.stats.made.k}</span>
+        <span class="k2">{s.stats.made.k2}</span>
       </div>
       <div class="stat">
         <span class="v num">{picked.length}<small>/ {made}</small></span>
-        <span class="k">挑中的条目</span>
-        <span class="k2">示意挑 3 条；V4-Pro 每个词挑 1024 条，V4-Flash 挑 512 条</span>
+        <span class="k">{s.stats.picked.k}</span>
+        <span class="k2">{s.stats.picked.k2}</span>
       </div>
       <div class="stat">
         <span class="v num">{p - winL + 1}</span>
-        <span class="k">窗口里原样看的 token</span>
-        <span class="k2">示意是最近 8 个；V4 每层都是最近 128 个</span>
+        <span class="k">{s.stats.window.k}</span>
+        <span class="k2">{s.stats.window.k2}</span>
       </div>
       <p class="state">
         {#if justMade}
-          第 {p + 1} 个 token 让第 {made} 块攒满了：压缩器把第 {src(made - 1)[0] + 1}–{src(made - 1)[1] + 1} 个 token 合成一条新条目，写进缓存，从这一步起索引器也能给它打分。{picked.includes(made - 1) ? '它这次就被挑中了。' : '这次它的分数不够高，没被挑中。'}
+          {s.states.made(p + 1, made, src(made - 1)[0] + 1, src(made - 1)[1] + 1, picked.includes(made - 1))}
         {:else}
-          当前块攒了 {pending} 个 token，还不到 4 个，不能压。这 {pending} 个 token 暂存在压缩器的缓冲里，当前词只能从窗口看到它们；远处只用挑中的 {picked.length} 条。
+          {s.states.pending(pending, picked.length)}
         {/if}
       </p>
     </div>
   </div>
   <figcaption class="caption">
-    示意：40 个 token、窗口 8、挑 3 条、索引分数都是虚构的。压缩比 4、每条由相邻 8 个 token 合成、只有攒满的块才有条目，照 DeepSeek-V4 技术报告（arXiv 2606.19348）§2.3.1 式 11–12、16 和官方推理代码的 Compressor；第 1 条没有前一块，代码把缺的 4 个位置的打分设成 −∞，所以只由 4 个 token 合成。挑中的条目和窗口里的 token 在同一次 softmax 里一起参与注意力（§2.3.3）。
+    {s.caption}
   </figcaption>
 </figure>
 

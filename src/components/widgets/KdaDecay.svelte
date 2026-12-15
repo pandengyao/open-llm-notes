@@ -5,12 +5,21 @@
   // Dropping the delta term, the weight at time t on a token from Δ steps earlier is Σ_j q_j k_j · Π α_{s,j}.
   // Illustrative: gates are constant (in a real model α changes with every token), and the q·k product falls only on the two chosen dimensions, half each.
   // scripts/kda/kda_decay_pattern.py checked the half-life distances with the same numbers.
+  // Words come from the locale resources; the page passes the locale.
+  import type { Locale } from '../../i18n';
+  import { kdaDecayText } from '../../i18n/widgets/KdaDecay';
+  import Rich from '../common/Rich.svelte';
+  interface Props {
+    locale?: Locale; // page language, which picks the text in src/i18n/widgets/KdaDecay.ts
+  }
+  let { locale = 'zh' }: Props = $props();
+  const s = kdaDecayText(locale);
   const KDA = [0.5, 0.7, 0.82, 0.9, 0.95, 0.98, 0.993, 0.999];
   const GDN = KDA.map(() => 0.9);
   const picks = [
-    { id: 'fast', label: '最快的两维', dims: [0, 1] },
-    { id: 'mid', label: '中间两维', dims: [3, 4] },
-    { id: 'slow', label: '最慢的两维', dims: [6, 7] },
+    { id: 'fast', label: s.picks[0], dims: [0, 1] },
+    { id: 'mid', label: s.picks[1], dims: [3, 4] },
+    { id: 'slow', label: s.picks[2], dims: [6, 7] },
   ];
   const N = 64; // distances drawn: 0 … 63
 
@@ -30,7 +39,7 @@
   const pctTxt = (x: number) => (x < 0.001 ? '0' : x < 0.1 ? (x * 100).toFixed(1) : Math.round(x * 100).toString());
 
   // Layout: a heatmap on top (rows = key dimensions, columns = distance), three weight curves below
-  // Two drawings. Wide: row labels "第 j 维 · α" in a left column (600 units, shown at 1–1.1×). Narrow, for phones
+  // Two drawings. Wide: row labels (dimension number · α) in a left column (600 units, shown at 1–1.1×). Narrow, for phones
   // (306 units, shown at about 0.86×): rows are labeled with α alone, and the two headings wrap onto two lines each;
   // in the wide drawing the labels shrank to about 5 px there.
   type Geo = { cls: string; narrow: boolean; VW: number; LX: number; CW: number; RH: number; HY: number; CY: number; CH: number };
@@ -41,28 +50,21 @@
   const path = (g: Geo, a: number[], ds: number[]) => Array.from({ length: N }, (_, dt) => `${dt ? 'L' : 'M'} ${px(g, dt).toFixed(1)} ${py(g, curve(a, ds, dt)).toFixed(1)}`).join(' ');
   let paths = $derived({ wide: picks.map((p) => path(WIDE, alpha, p.dims)), narrow: picks.map((p) => path(NARROW, alpha, p.dims)) });
   const aTxt = (a: number) => a.toFixed(3).replace(/0+$/, '').replace(/\.$/, '');
-  const stateText = (m: 'gdn' | 'kda', i: number) => {
-    if (m === 'gdn') return `Gated DeltaNet 的一个头只有一个门：8 维每步都保留 0.9，热图 8 行一模一样。不管 q、k 落在哪几维，权重都按同一条曲线随距离下降，三条曲线叠成了一条。这个头只有一种“记性”。`;
-    return [
-      `KDA 的每一维有自己的门。q、k 只落在忘得最快的两维（每步保留 0.5、0.7）时，1.4 步以外的前文权重就降到一半：这次读取只看紧挨着的几个词。`,
-      `落在中间两维（0.9、0.95）时，半衰距离约 9 步：看最近一小段。同一个头，换几维用，看的远近就不同。`,
-      `落在最慢的两维（0.993、0.999）时，63 步以前还剩约 79%：这次读取几乎不在乎距离。三条曲线分得很开，一个头里就有快慢不同的几种记性，query 用哪几维，就选了哪种。`,
-    ][i];
-  };
+  const stateText = (m: 'gdn' | 'kda', i: number) => (m === 'gdn' ? s.states.gdn : s.states.kda[i]);
 </script>
 
 {#snippet pic(g: Geo)}
-  <svg viewBox="0 0 {g.VW} {g.CY + g.CH + 30}" class="pic {g.cls}" role="img" aria-label="{mode === 'gdn' ? 'Gated DeltaNet' : 'KDA'}，q、k 落在{picks[pi].label}：半衰距离 {fmtHl(hl)} 步，32 步以前剩 {pctTxt(at32)}%">
+  <svg viewBox="0 0 {g.VW} {g.CY + g.CH + 30}" class="pic {g.cls}" role="img" aria-label={s.aria(mode === 'gdn' ? 'Gated DeltaNet' : 'KDA', picks[pi].label, fmtHl(hl), pctTxt(at32))}>
     {#if g.narrow}
-      <text x="4" y="14" class="head start">Δ 步以前写入的内容，这一维还剩多少</text>
-      <text x="4" y="30" class="head start">（每步乘一次保留率 <tspan class="sym">α</tspan>）</text>
+      <text x="4" y="14" class="head start">{s.heatHeadNarrow[0]}</text>
+      <text x="4" y="30" class="head start">{s.heatHeadNarrow[1][0]}<tspan class="sym">α</tspan>{s.heatHeadNarrow[1][1]}</text>
       <text x={g.LX - 6} y={g.HY - 5} class="rl sym">α</text>
     {:else}
-      <text x={g.LX} y="18" class="head start">Δ 步以前写入的内容，这一维还剩多少（每步乘一次保留率）</text>
+      <text x={g.LX} y="18" class="head start">{s.heatHead}</text>
     {/if}
     {#each alpha as a, j}
       {@const on = dims.includes(j)}
-      <text x={g.LX - 8} y={g.HY + j * g.RH + (g.RH - 2) / 2 + 4.5} class="rl num">{g.narrow ? aTxt(a) : `第 ${j + 1} 维 · ${aTxt(a)}`}</text>
+      <text x={g.LX - 8} y={g.HY + j * g.RH + (g.RH - 2) / 2 + 4.5} class="rl num">{g.narrow ? aTxt(a) : s.dimRow(j + 1, aTxt(a))}</text>
       {#each Array(N) as _, dt}
         <rect x={g.LX + dt * g.CW} y={g.HY + j * g.RH} width={g.CW - 0.8} height={g.RH - 2} class="hc" style="fill-opacity: {0.05 + a ** dt * 0.8}" />
       {/each}
@@ -73,33 +75,33 @@
     {/each}
 
     {#if g.narrow}
-      <text x="4" y={g.CY - 26} class="head start">q、k 只落在所选两维时，给 Δ 步以前的</text>
-      <text x="4" y={g.CY - 10} class="head start">token 的权重（距离 0 时是 1）</text>
+      <text x="4" y={g.CY - 26} class="head start">{s.curveHeadNarrow[0]}</text>
+      <text x="4" y={g.CY - 10} class="head start">{s.curveHeadNarrow[1]}</text>
     {:else}
-      <text x={g.LX} y={g.CY - 8} class="head start">q、k 只落在所选两维时，给 Δ 步以前的 token 的权重（距离 0 时是 1）</text>
+      <text x={g.LX} y={g.CY - 8} class="head start">{s.curveHead}</text>
     {/if}
     <line x1={g.LX} y1={g.CY + g.CH} x2={g.LX + N * g.CW} y2={g.CY + g.CH} class="axis" />
     <line x1={g.LX} y1={py(g, 0.5)} x2={g.LX + N * g.CW} y2={py(g, 0.5)} class="ref" />
-    <text x={g.LX - 8} y={py(g, 0.5) + 4} class="rl">一半</text>
+    <text x={g.LX - 8} y={py(g, 0.5) + 4} class="rl">{s.half}</text>
     <text x={g.LX - 8} y={py(g, 1) + 4} class="rl">1</text>
     <text x={g.LX - 8} y={g.CY + g.CH + 4} class="rl">0</text>
     {#each paths[g.narrow ? 'narrow' : 'wide'] as d, i}
       <path {d} style="d: path('{d}')" class="cv" class:on={i === pi} />
     {/each}
     <text x={px(g, 0)} y={g.CY + g.CH + 18} class="ax start">0</text>
-    <text x={g.LX + N * g.CW} y={g.CY + g.CH + 18} class="ax end">距离 Δ（步）63</text>
+    <text x={g.LX + N * g.CW} y={g.CY + g.CH + 18} class="ax end">{s.distance}63</text>
   </svg>
 {/snippet}
 
 <figure class="figure kd">
   <div class="figure-body">
     <div class="controls">
-      <div class="modes" role="radiogroup" aria-label="门的形状">
-        <button type="button" class="chip-btn" role="radio" aria-checked={mode === 'gdn'} onclick={() => (mode = 'gdn')}>Gated DeltaNet：整头一个门</button>
-        <button type="button" class="chip-btn" role="radio" aria-checked={mode === 'kda'} onclick={() => (mode = 'kda')}>KDA：每维一个门</button>
+      <div class="modes" role="radiogroup" aria-label={s.modesLabel}>
+        <button type="button" class="chip-btn" role="radio" aria-checked={mode === 'gdn'} onclick={() => (mode = 'gdn')}>{s.modes.gdn}</button>
+        <button type="button" class="chip-btn" role="radio" aria-checked={mode === 'kda'} onclick={() => (mode = 'kda')}>{s.modes.kda}</button>
       </div>
-      <div class="tabs" role="radiogroup" aria-label="q、k 落在哪两维">
-        <span class="lab">q、k 落在</span>
+      <div class="tabs" role="radiogroup" aria-label={s.picksLabel}>
+        <span class="lab">{s.picksLead}</span>
         {#each picks as p, i}
           <button type="button" class="tab" role="radio" aria-checked={pi === i} onclick={() => (pi = i)}>{p.label}</button>
         {/each}
@@ -111,25 +113,25 @@
 
     <div class="readout">
       <div class="stat">
-        <span class="v num">{fmtHl(hl)}<small>步</small></span>
-        <span class="k">半衰距离</span>
-        <span class="k2">权重降到一半时离当前词多远</span>
+        <span class="v num">{fmtHl(hl)}<small>{s.stepsUnit}</small></span>
+        <span class="k">{s.stats.half.k}</span>
+        <span class="k2">{s.stats.half.k2}</span>
       </div>
       <div class="stat">
         <span class="v num">{pctTxt(at32)}<small>%</small></span>
-        <span class="k">32 步以前的 token 剩多少权重</span>
-        <span class="k2">所选两维的 α<sup>32</sup> 取平均</span>
+        <span class="k">{s.stats.at32.k}</span>
+        <span class="k2"><Rich parts={s.stats.at32.k2} /></span>
       </div>
       <div class="stat">
-        <span class="v num">{mode === 'gdn' ? 1 : 8}<small>种</small></span>
-        <span class="k">这个头里有几种衰减速度</span>
-        <span class="k2">{mode === 'gdn' ? '每步一个数，所有维度一起乘' : '每维一种，q、k 在各维的乘积给它们加权'}</span>
+        <span class="v num">{mode === 'gdn' ? 1 : 8}<small>{s.kindsUnit}</small></span>
+        <span class="k">{s.stats.kinds.k}</span>
+        <span class="k2">{s.stats.kinds.k2[mode]}</span>
       </div>
       <p class="state">{stateText(mode, pi)}</p>
     </div>
   </div>
   <figcaption class="caption">
-    示意：8 个 key 维度，门取常数、不随词变；只画衰减，不画 delta 规则的改写。真实模型里一个头有 128 维，α 由当前词算出来（KDA 每个词每个头 128 个数，Gated DeltaNet 1 个数），所以“剩多少”取决于中间经过了哪些词。权重假设 q、k 的乘积只落在所选两维、各占一半。
+    {s.caption}
   </figcaption>
 </figure>
 

@@ -2,17 +2,25 @@
   // The same already-computed prefix: loading it back into GPU memory from another storage tier vs. re-running prefill, amortized per token.
   // Formulas and values match scripts/hicache/break_even.py. Idealized estimate: ignores queuing, startup latency, overlap and multi-GPU sharding.
   // Only one variable changes: the model. Storage-tier bandwidths are fixed (nominal values, illustrative).
+  // Words come from the locale resources; the page passes the locale.
+  import type { Locale } from '../../i18n';
+  import { hiCacheBreakEvenText } from '../../i18n/widgets/HiCacheBreakEven';
+  interface Props {
+    locale?: Locale; // page language, which picks the text in src/i18n/widgets/HiCacheBreakEven.ts
+  }
+  let { locale = 'zh' }: Props = $props();
+  const s = hiCacheBreakEvenText(locale);
   const PEAK = 989e12, MFU = 0.5, L = 8192;
   type M = { id: string; label: string; layers: number; kvPerLayer: number; params: number; heads: number; dqk: number; dv: number; note: string };
   const models: M[] = [
-    { id: 'q06', label: 'Qwen3-0.6B', layers: 28, kvPerLayer: 2 * 8 * 128, params: 0.44e9, heads: 16, dqk: 128, dv: 128, note: 'GQA，8 组 KV、每组 128 维' },
-    { id: 'q32', label: 'Qwen3-32B', layers: 64, kvPerLayer: 2 * 8 * 128, params: 31.2e9, heads: 64, dqk: 128, dv: 128, note: 'GQA，8 组 KV、每组 128 维' },
-    { id: 'dsv3', label: 'DeepSeek-V3', layers: 61, kvPerLayer: 576, params: 37e9, heads: 128, dqk: 192, dv: 128, note: 'MLA，每层只存 576 个数；激活参数 37B' },
+    { id: 'q06', label: 'Qwen3-0.6B', layers: 28, kvPerLayer: 2 * 8 * 128, params: 0.44e9, heads: 16, dqk: 128, dv: 128, note: s.notes.q06 },
+    { id: 'q32', label: 'Qwen3-32B', layers: 64, kvPerLayer: 2 * 8 * 128, params: 31.2e9, heads: 64, dqk: 128, dv: 128, note: s.notes.q32 },
+    { id: 'dsv3', label: 'DeepSeek-V3', layers: 61, kvPerLayer: 576, params: 37e9, heads: 128, dqk: 192, dv: 128, note: s.notes.dsv3 },
   ];
   const links = [
-    { id: 'cpu', label: 'CPU 内存', from: '从 CPU 内存搬回', sub: 'PCIe 5.0 x16，约 64 GB/s', bw: 64e9 },
-    { id: 'net', label: '远端存储', from: '从远端存储搬回', sub: '400 Gb/s 网卡，50 GB/s', bw: 50e9 },
-    { id: 'ssd', label: '本地 NVMe SSD', from: '从本地 SSD 搬回', sub: '约 7 GB/s', bw: 7e9 },
+    { id: 'cpu', ...s.links.cpu, bw: 64e9 },
+    { id: 'net', ...s.links.net, bw: 50e9 },
+    { id: 'ssd', ...s.links.ssd, bw: 7e9 },
   ];
   let mi = $state(0);
   let m = $derived(models[mi]);
@@ -34,15 +42,15 @@
 
 <figure class="figure hc">
   <div class="figure-body">
-    <div class="controls" role="radiogroup" aria-label="选一个模型">
+    <div class="controls" role="radiogroup" aria-label={s.modelsLabel}>
       {#each models as mm, i}
         <button type="button" class="chip-btn" role="radio" aria-checked={mi === i} onclick={() => (mi = i)}>{mm.label}</button>
       {/each}
     </div>
-    <p class="model-note">{m.note}：每个 token 的 KV cache {kib(kvBytes)} KiB，重新预填充一个 token 约 {(flops / 1e9).toFixed(1)} GFLOP</p>
+    <p class="model-note">{s.modelNote(m.note, kib(kvBytes), (flops / 1e9).toFixed(1))}</p>
 
-    <div class="chart" role="img" aria-label="每个 token：重算 {us(tRe)} 微秒；{rows.map((r) => `${r.label}搬回 ${us(r.t)} 微秒`).join('，')}">
-      <span class="name">重新预填充<small>H100，峰值的 50%</small></span>
+    <div class="chart" role="img" aria-label={s.chartLabel(us(tRe), rows.map((r) => ({ label: r.label, us: us(r.t) })))}>
+      <span class="name">{s.recompute.name}<small>{s.recompute.sub}</small></span>
       <div class="track"><div class="bar re" style="width: {w(tRe)}%"></div><span class="re-mark" style="left: {w(tRe)}%"></span></div>
       <span class="val num">{us(tRe)} µs</span>
       {#each rows as r}
@@ -61,27 +69,27 @@
     <div class="readout">
       <div class="stat">
         <span class="v num">{gbs(breakEven)} GB/s</span>
-        <span class="k">搬运要比重算快，链路至少要有的带宽</span>
-        <span class="k2">= 每 token 的 KV 字节数 ÷ 重算一个 token 的时间</span>
+        <span class="k">{s.stats.breakEven.k}</span>
+        <span class="k2">{s.stats.breakEven.k2}</span>
       </div>
       <div class="stat">
-        <span class="v num">{Math.round(tRe / rows[0].t)} 倍</span>
-        <span class="k">从 CPU 内存搬回，比重算快</span>
-        <span class="k2">每个 token 平均，前缀 8K；没算排队和启动延迟</span>
+        <span class="v num">{s.stats.cpu.v(Math.round(tRe / rows[0].t))}</span>
+        <span class="k">{s.stats.cpu.k}</span>
+        <span class="k2">{s.stats.cpu.k2}</span>
       </div>
       <p class="state">
         {#if slower.length}
-          {m.label} 每个 token 的运算很少，KV 却不小：从 SSD 搬回来反而比重算慢 {(slower[0].t / tRe).toFixed(1)} 倍，从内存搬也只快一倍左右。小模型放到慢存储里的缓存，不如丢弃后重算。
+          {s.states.slow(m.label, (slower[0].t / tRe).toFixed(1))}
         {:else if m.id === 'q32'}
-          换成 32B：KV 只多了一倍多，每个 token 的运算却多了约 40 倍。临界带宽降到约 2 GB/s，三层存储搬回来都比重算快。
+          {s.states.q32}
         {:else}
-          MLA 每个 token 只存 68.6 KiB，运算量又大：临界带宽不到 1 GB/s，哪一层搬回来都比重算快得多。
+          {s.states.mla}
         {/if}
       </p>
     </div>
   </div>
   <figcaption class="caption">
-    理想化估算，只比两个时间：搬回 = 每 token 的 KV 字节数（BF16）÷ 链路带宽；重算 = 预填充一个 token 的运算量 ÷（H100 BF16 稠密峰值 989 TFLOPs/s × 50%）。运算量按 2 × 参数量（不含 embedding 和输出头）加上前缀 8K 时注意力的平均运算。三条链路的带宽是标称值，50% 也是假设，都是示意；没有算排队、启动延迟、搬运和计算的重叠，也没有算多卡切分（DeepSeek-V3 放不进一张卡，这里只看比例）。模型配置取自各自的 config.json。计算见 <code>scripts/hicache/break_even.py</code>。
+    {s.caption[0]}<code>scripts/hicache/break_even.py</code>{s.caption[1]}
   </figcaption>
 </figure>
 

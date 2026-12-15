@@ -8,6 +8,15 @@
   //   projection parameters: four matrices W^Q, W^K, W^V, W^O, each d_model × (h·d_h), 4·d_model·h·d_h in total;
   //   multiply-adds per (query, key) pair: h·d_h for QKᵀ plus h·d_h for the weighted sum AV, 2·h·d_h in total;
   //   score matrices: one n×n matrix per head, h in total.
+  // Words come from the locale resources; the page passes the locale.
+  import type { Locale } from '../../i18n';
+  import { mhaCostText } from '../../i18n/widgets/MhaCost';
+  import Rich from '../common/Rich.svelte';
+  interface Props {
+    locale?: Locale; // page language, which picks the text in src/i18n/widgets/MhaCost.ts
+  }
+  let { locale = 'zh' }: Props = $props();
+  const s = mhaCostText(locale);
   const DM = 512, BASE_H = 8, BASE_D = 64;
   const hs = [1, 2, 4, 8, 16, 32];
   let fix: 'total' | 'width' = $state('total');
@@ -22,7 +31,7 @@
   const base = { kv: 2 * BASE_H * BASE_D, params: 4 * DM * BASE_H * BASE_D, macs: 2 * BASE_H * BASE_D, mats: BASE_H };
   const fmt = (x: number) => x.toLocaleString('en-US');
   const mil = (x: number) => (x / 1e6).toFixed(2);
-  const ratio = (x: number, b: number) => (x === b ? '和基准一样' : x > b ? `基准的 ${x / b} 倍` : `基准的 1/${b / x}`);
+  const ratio = s.ratio;
   let note = $state<'' | 'fix' | 'h'>('');
   function setFix(f: 'total' | 'width') { if (f !== fix) note = 'fix'; fix = f; }
 
@@ -32,15 +41,15 @@
 
 <figure class="figure mc" class:dragging>
   <div class="figure-body">
-    <div class="pick" role="radiogroup" aria-label="固定哪个量">
-      <button type="button" class="chip-btn" role="radio" aria-checked={fix === 'total'} onclick={() => setFix('total')}>固定总宽度 <i>h·d<sub>h</sub></i> = 512</button>
-      <button type="button" class="chip-btn" role="radio" aria-checked={fix === 'width'} onclick={() => setFix('width')}>固定每头宽度 <i>d<sub>h</sub></i> = 64</button>
+    <div class="pick" role="radiogroup" aria-label={s.fixLabel}>
+      <button type="button" class="chip-btn" role="radio" aria-checked={fix === 'total'} onclick={() => setFix('total')}>{s.fixTotal} <i>h·d<sub>h</sub></i> = 512</button>
+      <button type="button" class="chip-btn" role="radio" aria-checked={fix === 'width'} onclick={() => setFix('width')}>{s.fixWidth} <i>d<sub>h</sub></i> = 64</button>
     </div>
 
     <div class="slider">
-      <label class="lab" for="mc-h">头数 <i>h</i></label>
+      <label class="lab" for="mc-h">{s.heads} <i>h</i></label>
       <div class="track-wrap">
-        <input id="mc-h" type="range" min="0" max={hs.length - 1} step="1" bind:value={hi} aria-valuetext="{h} 个头"
+        <input id="mc-h" type="range" min="0" max={hs.length - 1} step="1" bind:value={hi} aria-valuetext={s.headsValue(h)}
           oninput={() => (note = 'h')}
           onpointerdown={() => (dragging = true)} onpointerup={() => (dragging = false)} onkeydown={() => (dragging = true)} onkeyup={() => (dragging = false)} onblur={() => (dragging = false)} onpointercancel={() => (dragging = false)} onlostpointercapture={() => (dragging = false)} />
         <div class="ticks" aria-hidden="true">
@@ -51,53 +60,53 @@
     </div>
 
     <!-- The captions are HTML so they keep their size when the strip shrinks to a phone's width (in the drawing they were about 4 px there) -->
-    <svg viewBox="0 0 {SW} 35" preserveAspectRatio="none" class="strip" role="img" aria-label="{h} 个头，每头 {dh} 维，总宽度 {tot} 维">
+    <svg viewBox="0 0 {SW} 35" preserveAspectRatio="none" class="strip" role="img" aria-label={s.aria(h, dh, tot)}>
       <rect x="0.5" y="4.5" width={512 * UNIT} height="26" rx="3" class="basebox" />
       {#each Array(h) as _, i}
         <rect x={i * dh * UNIT + 1} y="6" width={Math.max(dh * UNIT - 2, 1)} height="23" rx="2.5" class="seg" />
       {/each}
     </svg>
-    <p class="caps"><span>虚线框：基准 8 × 64 = 512 维</span><span>当前：{h} × {dh} = {tot} 维</span></p>
+    <p class="caps"><span>{s.baseline}</span><span>{s.current(h, dh, tot)}</span></p>
 
     <div class="readout">
       <div class="stat">
         <span class="v num">{fmt(kv)}</span>
-        <span class="k">KV 缓存：每个词每层存几个数</span>
-        <span class="k2">2 × <i>h</i> × <i>d<sub>h</sub></i>；{ratio(kv, base.kv)}</span>
+        <span class="k">{s.stats.kv}</span>
+        <span class="k2">2 × <i>h</i> × <i>d<sub>h</sub></i>{ratio(kv, base.kv)}</span>
       </div>
       <div class="stat">
         <span class="v num">{mil(params)}<small>M</small></span>
-        <span class="k">四个投影矩阵的参数</span>
-        <span class="k2">4 × 512 × <i>h</i> × <i>d<sub>h</sub></i>；{ratio(params, base.params)}</span>
+        <span class="k">{s.stats.params}</span>
+        <span class="k2">4 × 512 × <i>h</i> × <i>d<sub>h</sub></i>{ratio(params, base.params)}</span>
       </div>
       <div class="stat">
         <span class="v num">{fmt(macs)}</span>
-        <span class="k">每对词的打分和取值乘加次数</span>
-        <span class="k2">2 × <i>h</i> × <i>d<sub>h</sub></i>；{ratio(macs, base.macs)}</span>
+        <span class="k">{s.stats.macs}</span>
+        <span class="k2">2 × <i>h</i> × <i>d<sub>h</sub></i>{ratio(macs, base.macs)}</span>
       </div>
       <div class="stat">
-        <span class="v num">{h}<small>个</small></span>
-        <span class="k">各自独立的分数矩阵</span>
-        <span class="k2">每个头一个 <i>n</i>×<i>n</i>；{ratio(h, base.mats)}</span>
+        <span class="v num">{h}<small>{s.matsUnit}</small></span>
+        <span class="k">{s.stats.mats}</span>
+        <span class="k2"><Rich parts={s.matsFormula} />{ratio(h, base.mats)}</span>
       </div>
       <p class="state">
         {#if fix === 'total'}
-          总宽度固定：{note === 'h' ? `头数变成 ${h}，` : ''}每头只有 {dh} 维去打分。缓存、投影参数、乘加这三个数都不变，变的是同一个词能同时有几套权重（{h} 套），以及分数矩阵的个数（{h} 个，softmax 要算的项数也和头数成正比）。
+          {s.states.total(note === 'h' ? s.headsChanged(h) : '', dh, h)}
         {:else}
-          每头宽度固定：{note === 'h' ? `头数变成 ${h}，` : ''}总宽度变成 {h} × 64 = {tot}，缓存、投影参数、乘加三个数一起随头数成比例变化。头多了变贵，是因为总宽度变宽，不是头数本身。
+          {s.states.width(note === 'h' ? s.headsChanged(h) : '', h, tot)}
         {/if}
       </p>
     </div>
   </div>
 
   <figcaption class="caption">
-    按张量形状直接数出来的，没有实测。设置取自 Vaswani 等 2017（arXiv 1706.03762）基础模型：<i>d</i><sub>model</sub> = 512，8 个头，每头 64 维（§3.2.2）。这里假设每个 query 头有自己的 K、V（MHA）；忽略偏置、softmax 和其余层。论文原话：每头维度缩小以后，总计算量和全维度的单头差不多。
+    <Rich parts={s.caption} />
   </figcaption>
 </figure>
 
 <style>
   .pick { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.4rem; }
-  i { font-family: 'KaTeX_Math', serif; font-size: 1.08em; }
+  figure :global(i) { font-family: 'KaTeX_Math', serif; font-size: 1.08em; }
   .slider { max-width: 36rem; margin: 0.8rem auto 0; display: grid; grid-template-columns: auto 1fr 3rem; align-items: start; gap: 1rem; }
   .slider .lab, .slider output { line-height: 36px; }
   .lab { font-size: 0.9rem; color: var(--soft); white-space: nowrap; }

@@ -6,6 +6,15 @@
   //   The marginal and both "best-case accuracy" numbers are conditioned on a being in the top 32: P(a) is renormalized over those 32.
   //   A sequential module (DeepSeek-V3) has a's embedding in its input, so at best it outputs P(b | a), which changes with the branch.
   // The reader clicks a branch (pretending the main model sampled it) and sees what each kind of second head outputs next. Switching the opening loads a different data set, cross-faded as a whole.
+  // Words come from the locale resources; the page passes the locale.
+  import type { Locale } from '../../i18n';
+  import { mtpBranchText } from '../../i18n/widgets/MtpBranch';
+  import Rich from '../common/Rich.svelte';
+  interface Props {
+    locale?: Locale; // page language, which picks the text in src/i18n/widgets/MtpBranch.ts
+  }
+  let { locale = 'zh' }: Props = $props();
+  const s = mtpBranchText(locale);
   import { fade } from 'svelte/transition';
   import { t } from '../../lib/motion';
   import data from './mtp-branch.json';
@@ -23,22 +32,22 @@
   let maxA = $derived(Math.max(...row.branches.map((b) => b.p)));
   let note = $derived(
     guessPar === guessSeq
-      ? `主模型接了“${show(br.a)}”。在这个分支里，两种头都猜“${show(guessSeq)}”：并行头的猜测碰巧对得上，在这里有 ${pct(br.pMargTop)}% 的把握。`
-      : `主模型接了“${show(br.a)}”。并行头不知道这一点，照旧猜“${show(guessPar)}”，在这个分支里只有 ${pct(br.pMargTop)}% 的机会对；串联模块知道前一个是“${show(br.a)}”，猜“${show(guessSeq)}”（${pct(br.next[0][1] as number)}%）。`,
+      ? s.note.same(show(br.a), show(guessSeq), pct(br.pMargTop))
+      : s.note.differ(show(br.a), show(guessPar), pct(br.pMargTop), show(guessSeq), pct(br.next[0][1] as number)),
   );
 </script>
 
 <figure class="figure mtpb">
   <div class="figure-body">
-    <div class="ctx" role="radiogroup" aria-label="开头">
-      <span class="ctx-k">开头</span>
-      {#each rows as r, i}<button type="button" class="tab" role="radio" aria-checked={pi === i} onclick={() => pick(i)}>{show(r.prompt)}……</button>{/each}
+    <div class="ctx" role="radiogroup" aria-label={s.ctxLabel}>
+      <span class="ctx-k">{s.ctxLabel}</span>
+      {#each rows as r, i}<button type="button" class="tab" role="radio" aria-checked={pi === i} onclick={() => pick(i)}>{show(r.prompt)}{s.ellipsis}</button>{/each}
     </div>
 
     {#key pi}
     <div in:fade={t(2)}>
-      <p class="lab">主模型预测第 1 个 token（前 8 名）。点一个，当作主模型这一步接了它</p>
-      <div class="branches" role="radiogroup" aria-label="主模型接了哪个 token">
+      <p class="lab">{s.branchesHint}</p>
+      <div class="branches" role="radiogroup" aria-label={s.branchesLabel}>
         {#each row.branches as b, i}
           <button type="button" class="br" role="radio" aria-checked={ai === i} onclick={() => (ai = i)}>
             <span class="bw">{show(b.a)}</span>
@@ -50,8 +59,8 @@
 
       <div class="pair">
         <div class="side">
-          <p class="st">并行头：不知道第 1 个是什么</p>
-          <p class="ss">最好也只能输出各分支混在一起的分布，点哪个分支都一样</p>
+          <p class="st">{s.par.title}</p>
+          <p class="ss">{s.par.sub}</p>
           <ol class="top">
             {#each row.marg.slice(0, 5) as [w, p], k}
               <li><span class="w" class:first={k === 0}>{show(w as string)}</span><span class="lane"><span class="bar soft" style="width: {((p as number) / (row.marg[0][1] as number)) * 100}%"></span></span><span class="p num">{pct(p as number)}%</span></li>
@@ -59,8 +68,8 @@
           </ol>
         </div>
         <div class="side">
-          <p class="st">串联模块：输入里有第 1 个 token</p>
-          <p class="ss">知道主模型接了“{show(br.a)}”，输出这个分支里的分布</p>
+          <p class="st">{s.seq.title}</p>
+          <p class="ss">{s.seq.sub(show(br.a))}</p>
           {#key ai}
             <ol class="top" in:fade={t(2)}>
               {#each br.next.slice(0, 5) as [w, p], k}
@@ -72,9 +81,9 @@
       </div>
 
       <div class="joined">
-        <span class="jk">两步连起来</span>
-        <span class="js"><span class="pr">{show(row.prompt)}</span>{show(br.a)}<span class:badw={guessPar !== guessSeq && br.pMargTop < 0.05}>{show(guessPar)}</span><em>并行头</em></span>
-        <span class="js"><span class="pr">{show(row.prompt)}</span>{show(br.a)}{show(guessSeq)}<em>串联模块</em></span>
+        <span class="jk">{s.joined}</span>
+        <span class="js"><span class="pr">{show(row.prompt)}</span>{show(br.a)}<span class:badw={guessPar !== guessSeq && br.pMargTop < 0.05}>{show(guessPar)}</span><em>{s.par.short}</em></span>
+        <span class="js"><span class="pr">{show(row.prompt)}</span>{show(br.a)}{show(guessSeq)}<em>{s.seq.short}</em></span>
       </div>
     </div>
     {/key}
@@ -82,24 +91,24 @@
     <div class="readout">
       <div class="stat">
         <span class="v num">{pct(row.par)}<small>%</small></span>
-        <span class="k">并行头最多猜对第 2 个</span>
-        <span class="k2">这个开头；第 1 个 token 落在前 32 名时（前 32 名合计 {pct(row.cover)}%）</span>
+        <span class="k">{s.stats.par.k}</span>
+        <span class="k2">{s.stats.par.k2(pct(row.cover))}</span>
       </div>
       <div class="stat">
         <span class="v num">{pct(row.seq)}<small>%</small></span>
-        <span class="k">串联模块最多猜对第 2 个</span>
-        <span class="k2">同上，每个分支各猜自己的第一名</span>
+        <span class="k">{s.stats.seq.k}</span>
+        <span class="k2">{s.stats.seq.k2}</span>
       </div>
       <div class="stat">
         <span class="v num">{pct(data.wiki.par)}<small>%</small> → {pct(data.wiki.seq)}<small>%</small></span>
-        <span class="k">WikiText-2 上 {data.wiki.positions} 个位置的平均</span>
-        <span class="k2">并行头 → 串联模块；同样只看前 32 名（平均合计 {pct(data.wiki.cover)}%）</span>
+        <span class="k">{s.stats.wiki.k(data.wiki.positions)}</span>
+        <span class="k2">{s.stats.wiki.k2(pct(data.wiki.cover))}</span>
       </div>
       {#key pi + '-' + ai}<p class="state" in:fade={t(2)}>{note}</p>{/key}
     </div>
   </div>
   <figcaption class="caption">
-    Qwen3-0.6B-Base 实测，把它自己给出的分布当作“真实的语言”，算两种理想的第二头最多能猜对多少（每次猜概率最高的那个），不是训练出来的 MTP 模块。并行头最多猜对 max<sub>b</sub> Σ<sub>a</sub> P(a)P(b|a)，串联模块最多猜对 Σ<sub>a</sub> P(a) max<sub>b</sub> P(b|a)；a 只取主模型的前 32 名，P(a) 在这 32 个里重新归一化，所以读数和并行头那一栏都是“第 1 个 token 落在前 32 名”这个条件下的值，不是完整分布下的正确率。WikiText-2 那一项每个位置只看前 64 个 token。柱长按每一栏自己的第一名缩放。␣ 是词前的空格，↵ 是换行。脚本：scripts/mtp/mtp_branch.py。
+    <Rich parts={s.caption} />
   </figcaption>
 </figure>
 

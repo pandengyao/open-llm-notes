@@ -4,15 +4,23 @@
   // The example is copied from Fig. 6 of the vLLM paper (§4.3): block size 4, a 7-token prompt, logical blocks 0 and 1 mapped to physical blocks 7 and 1;
   // prefill writes the KV of the 7 prompt tokens and predicts the first output token, fathers (fathers' KV is not in the cache yet at this point);
   // decode step 1 feeds fathers as input and its KV fills the last free slot of logical block 1; at step 2 logical block 1 is full, so physical block 3 is newly allocated.
+  // Words come from the locale resources; the page passes the locale.
+  import type { Locale } from '../../i18n';
+  import { pagedTableText } from '../../i18n/widgets/PagedTable';
+  interface Props {
+    locale?: Locale; // page language, which picks the text in src/i18n/widgets/PagedTable.ts
+  }
+  let { locale = 'zh' }: Props = $props();
+  const tx = pagedTableText(locale);
   const words = ['Four', 'score', 'and', 'seven', 'years', 'ago', 'our', 'fathers', 'brought'];
   const B = 4;
   const PHYS = 9;                     // draw 9 physical blocks (0–8)
   const map = [7, 1, 3];              // logical block → physical block (paper Fig. 6)
   const others = [0, 2, 5, 8];        // physical blocks held by other requests (illustrative)
   const steps = [
-    { n: 7, label: '预填充', io: '输入 7 个提示 token → 预测出 “fathers”', note: '7 个提示 token 的 K、V 写进缓存，只分配装得下它们的 2 块：逻辑块 0 → 物理块 7，逻辑块 1 → 物理块 1。“fathers” 刚被预测出来，它的 K、V 还没算，逻辑块 1 空着 1 格。' },
-    { n: 8, label: '解码第 1 步', io: '输入 “fathers” → 预测出 “brought”', note: '把 “fathers” 当输入算一次，它的 K、V 写进逻辑块 1 剩下的那一格。块表只把“已装”从 3 改成 4，没有分配新块。' },
-    { n: 9, label: '解码第 2 步', io: '输入 “brought” → 预测下一个词', note: '逻辑块 1 已经满了，这时才分配新的物理块 3，“brought” 的 K、V 写进去，块表多一行“逻辑块 2 → 物理块 3”。新块和前两块在显存里不挨着，内核按块表去取。' },
+    { n: 7, ...tx.steps[0] },
+    { n: 8, ...tx.steps[1] },
+    { n: 9, ...tx.steps[2] },
   ];
   let step = $state(0);
   let n = $derived(steps[step].n);
@@ -27,17 +35,17 @@
 
 <figure use:experimentReset={restoreDefaults} class="figure pt">
   <div class="figure-body">
-    <ol class="steps" aria-label="生成到哪一步">
+    <ol class="steps" aria-label={tx.stepsLabel}>
       {#each steps as s, i}
         <li><button type="button" class="step-btn" aria-pressed={step === i} onclick={() => (step = i)}>{s.label}</button></li>
       {/each}
     </ol>
 
-    <p class="io">这一步：{steps[step].io}</p>
+    <p class="io">{tx.io(steps[step].io)}</p>
 
     <div class="cols">
       <div class="col">
-        <p class="col-title">逻辑块（请求自己看到的顺序）</p>
+        <p class="col-title">{tx.logical}</p>
         {#each [0, 1, 2] as lb}
           <div class="lrow" class:off={lb >= nBlocks} class:updated={lb === updatedBlock}>
             <span class="lid">{lb}</span>
@@ -52,9 +60,9 @@
       </div>
 
       <div class="col table-col">
-        <p class="col-title">块表</p>
+        <p class="col-title">{tx.table}</p>
         <table>
-          <thead><tr><th>逻辑</th><th>物理</th><th>已装</th></tr></thead>
+          <thead><tr><th>{tx.cols[0]}</th><th>{tx.cols[1]}</th><th>{tx.cols[2]}</th></tr></thead>
           <tbody>
             {#each [0, 1, 2] as lb}
               <tr class:off={lb >= nBlocks} class:updated={lb === updatedBlock}>
@@ -68,7 +76,7 @@
       </div>
 
       <div class="col">
-        <p class="col-title">物理块（显存里的实际位置）</p>
+        <p class="col-title">{tx.physical}</p>
         <div class="phys">
           {#each Array(PHYS) as _, p}
             {@const lb = map.indexOf(p)}
@@ -76,11 +84,11 @@
             <div class="pblock" class:mine class:other={others.includes(p)} class:updated={mine && lb === updatedBlock}>
               <span class="pid">{p}</span>
               {#if mine}
-                <span class="ptag">逻辑 {lb}</span>
+                <span class="ptag">{tx.tag.mine(lb)}</span>
               {:else if others.includes(p)}
-                <span class="ptag soft">别的请求</span>
+                <span class="ptag soft">{tx.tag.other}</span>
               {:else}
-                <span class="ptag soft">空</span>
+                <span class="ptag soft">{tx.tag.free}</span>
               {/if}
             </div>
           {/each}
@@ -88,11 +96,11 @@
       </div>
     </div>
 
-    <p class="mapping">{#if step === 0}标有逻辑块索引的物理块属于当前请求。{:else}描边标出这一步写入的位置：逻辑块 {updatedBlock}，物理块 {map[updatedBlock]}。{/if}</p>
+    <p class="mapping">{#if step === 0}{tx.mapping.first}{:else}{tx.mapping.write(updatedBlock, map[updatedBlock])}{/if}</p>
     <p class="state">{steps[step].note}</p>
   </div>
   <figcaption class="caption">
-    例子取自 vLLM 论文图 6（Kwon 等，2023，arXiv 2309.06180，§4.3）：块大小 4，提示 7 个 token。逻辑块里的格子是已经写进缓存的 K、V，标的是对应的词；刚预测出来的词要到下一步当输入时才写入。别的请求占着哪些物理块是示意。真实的 vLLM 默认块大小是 16（§7.2）。
+    {tx.caption}
   </figcaption>
 </figure>
 

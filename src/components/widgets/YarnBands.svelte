@@ -6,6 +6,14 @@
   // first invert the β and α rotation counts into dimension-index bounds (floor and ceil), then interpolate linearly over the dimension index. The paper's §3.2 Eq. 11 interpolates linearly over the rotation count r instead, which gives different values in the transition band.
   // Each bar is one dimension pair; its height is "the total number of rotations over the target length" (log scale); the short tick is the number of rotations over the training length of 4096.
   // For pairs that don't complete one rotation during training, once the angle reached over the target length exceeds the maximum angle seen in training, it is an angle the model has never seen, drawn in failure red.
+  // Words come from the locale resources; the page passes the locale.
+  import type { Locale } from '../../i18n';
+  import { yarnBandsText } from '../../i18n/widgets/YarnBands';
+  interface Props {
+    locale?: Locale; // page language, which picks the text in src/i18n/widgets/YarnBands.ts
+  }
+  let { locale = 'zh' }: Props = $props();
+  const tx = yarnBandsText(locale);
   const B = 1e4, D = 64, L = 4096, N = D / 2;
   const idx = Array.from({ length: N }, (_, i) => i);
   const th = idx.map((i) => B ** (-2 * i / D));
@@ -17,10 +25,10 @@
   let method: M = $state('none');
   let dragging = $state(false);
   const methods: { id: M; label: string }[] = [
-    { id: 'none', label: '什么都不改' },
-    { id: 'pi', label: 'PI：全部放慢' },
-    { id: 'ntk', label: 'NTK-aware：改 base' },
-    { id: 'yarn', label: 'YaRN：分频段' },
+    { id: 'none', label: tx.methods.none },
+    { id: 'pi', label: tx.methods.pi },
+    { id: 'ntk', label: tx.methods.ntk },
+    { id: 'yarn', label: tx.methods.yarn },
   ];
   const ALPHA = 1, BETA = 32;
   // index (possibly fractional) of the dimension pair that rotates rot times over the training length, same as yarn_find_correction_dim
@@ -55,7 +63,7 @@
   const bw = (g: Geo) => (g.X1 - g.X0) / N;
   const bx = (g: Geo, i: number) => g.X0 + i * bw(g);
   const gridV = [0.01, 0.1, 1, 10, 100, 1000, 1e4, 1e5];
-  const gl = (v: number) => (v >= 1e4 ? `${v / 1e4} 万` : v < 1 ? String(v) : String(v));
+  const gl = tx.gridLabel;
   // YaRN's three frequency-band boundaries: r = 32 and r = 1
   const cut32 = r.findIndex((x) => x <= BETA);
   const cut1 = r.findIndex((x) => x < ALPHA);
@@ -65,15 +73,15 @@
 
 {#snippet chart(g: Geo)}
   {@const { X0, X1, Y0, Y1 } = g}
-  <svg viewBox="0 0 {g.W} {g.H}" class="chart {g.cls}" role="img" aria-label="32 对维度在 {sk(s)} 长度里转了几圈；训练里没转满一圈的 9 对中，{nOod} 对超出了训练时的角度范围">
+  <svg viewBox="0 0 {g.W} {g.H}" class="chart {g.cls}" role="img" aria-label={tx.aria(sk(s), nOod)}>
     {#each gridV as gv}
       <line x1={X0} x2={X1} y1={ly(g, gv)} y2={ly(g, gv)} class="grid" class:one={gv === 1} />
       <text x={X0 - 6} y={ly(g, gv) + 3.5} class="gt">{gl(gv)}</text>
     {/each}
     {#if g.narrow}
-      <text x="4" y="12" class="gt" style="text-anchor: start">圈数（对数刻度）</text>
+      <text x="4" y="12" class="gt" style="text-anchor: start">{tx.yTitle}</text>
     {:else}
-      <text x={X0 + 4} y={Y0 - 6} class="gt" style="text-anchor: start">圈数（对数刻度）</text>
+      <text x={X0 + 4} y={Y0 - 6} class="gt" style="text-anchor: start">{tx.yTitle}</text>
     {/if}
     <!-- YaRN's three frequency bands: shown only when YaRN is selected; otherwise they keep their space but are transparent -->
     <g class="bands" class:on={method === 'yarn'}>
@@ -81,42 +89,42 @@
       <line x1={bx(g, cut1)} x2={bx(g, cut1)} y1={g.narrow ? 20 : Y0} y2={Y1} class="cut" />
       {#if g.narrow}
         <!-- Above the plot, each name sits inside its band (the first one reaches left over the y labels) -->
-        <text x={bx(g, cut32) - 4} y="32" class="bt end">训练里转 32 圈以上</text>
-        <text x={bx(g, cut32) - 4} y="47" class="bt end">不动</text>
-        <text x={(bx(g, cut32) + bx(g, cut1)) / 2} y="32" class="bt">过渡</text>
-        <text x={X1} y="32" class="bt end">不满 1 圈</text>
-        <text x={X1} y="47" class="bt end">放慢 s 倍</text>
+        <text x={bx(g, cut32) - 4} y="32" class="bt end">{tx.bandsNarrow.fast[0]}</text>
+        <text x={bx(g, cut32) - 4} y="47" class="bt end">{tx.bandsNarrow.fast[1]}</text>
+        <text x={(bx(g, cut32) + bx(g, cut1)) / 2} y="32" class="bt">{tx.bandsNarrow.ramp}</text>
+        <text x={X1} y="32" class="bt end">{tx.bandsNarrow.slow[0]}</text>
+        <text x={X1} y="47" class="bt end">{tx.bandsNarrow.slow[1]}</text>
       {:else}
-        <text x={(X0 + bx(g, cut32)) / 2} y={Y0 + 10} class="bt">训练里转 32 圈以上：不动</text>
-        <text x={(bx(g, cut32) + bx(g, cut1)) / 2} y={Y0 + 10} class="bt">过渡</text>
-        <text x={(bx(g, cut1) + X1) / 2} y={Y0 + 10} class="bt">不满 1 圈：放慢 s 倍</text>
+        <text x={(X0 + bx(g, cut32)) / 2} y={Y0 + 10} class="bt">{tx.bands.fast}</text>
+        <text x={(bx(g, cut32) + bx(g, cut1)) / 2} y={Y0 + 10} class="bt">{tx.bands.ramp}</text>
+        <text x={(bx(g, cut1) + X1) / 2} y={Y0 + 10} class="bt">{tx.bands.slow}</text>
       {/if}
     </g>
     {#each idx as i}
       <rect x={bx(g, i) + (g.narrow ? 1.2 : 2)} width={bw(g) - (g.narrow ? 2.4 : 4)} y={ly(g, turns[i])} height={Math.max(Y1 - ly(g, turns[i]), 0)} class="bar" class:bad={ood[i]} rx="1.5" />
       <line x1={bx(g, i) + 1} x2={bx(g, i) + bw(g) - 1} y1={ly(g, r[i])} y2={ly(g, r[i])} class="train" />
     {/each}
-    <text x={X0} y={Y1 + 18} class="ax">第 0 对（转得最快）</text>
-    <text x={X1} y={Y1 + 18} class="ax end">第 31 对（转得最慢）</text>
+    <text x={X0} y={Y1 + 18} class="ax">{tx.first}</text>
+    <text x={X1} y={Y1 + 18} class="ax end">{tx.last}</text>
     {#if g.narrow}
-      <line x1={X0} x2={X0 + 20} y1={Y1 + 36} y2={Y1 + 36} class="train" /><text x={X0 + 26} y={Y1 + 40} class="ax">训练长度 4K 里转的圈数</text>
-      <rect x={X0 + 4} y={Y1 + 48} width="12" height="12" class="bar" rx="1.5" /><text x={X0 + 26} y={Y1 + 58} class="ax">{sk(s)} 里转的圈数</text>
+      <line x1={X0} x2={X0 + 20} y1={Y1 + 36} y2={Y1 + 36} class="train" /><text x={X0 + 26} y={Y1 + 40} class="ax">{tx.legendTrain}</text>
+      <rect x={X0 + 4} y={Y1 + 48} width="12" height="12" class="bar" rx="1.5" /><text x={X0 + 26} y={Y1 + 58} class="ax">{tx.legendTarget(sk(s))}</text>
     {:else}
-      <line x1={X0 + 150} x2={X0 + 170} y1={Y1 + 36} y2={Y1 + 36} class="train" /><text x={X0 + 176} y={Y1 + 40} class="ax">训练长度 4K 里转的圈数</text>
-      <rect x={X0 + 330} y={Y1 + 30} width="12" height="12" class="bar" rx="1.5" /><text x={X0 + 348} y={Y1 + 40} class="ax">{sk(s)} 里转的圈数</text>
+      <line x1={X0 + 150} x2={X0 + 170} y1={Y1 + 36} y2={Y1 + 36} class="train" /><text x={X0 + 176} y={Y1 + 40} class="ax">{tx.legendTrain}</text>
+      <rect x={X0 + 330} y={Y1 + 30} width="12" height="12" class="bar" rx="1.5" /><text x={X0 + 348} y={Y1 + 40} class="ax">{tx.legendTarget(sk(s))}</text>
     {/if}
   </svg>
 {/snippet}
 
 <figure class="figure yarn" class:dragging>
   <div class="figure-body">
-    <div class="modes" role="radiogroup" aria-label="拉长上下文时怎么改 RoPE">
+    <div class="modes" role="radiogroup" aria-label={tx.modesLabel}>
       {#each methods as m}<button type="button" class="chip-btn" role="radio" aria-checked={method === m.id} onclick={() => (method = m.id)}>{m.label}</button>{/each}
     </div>
     <div class="slider">
-      <label class="lab" for="yb-s">扩展倍数 <i>s</i></label>
+      <label class="lab" for="yb-s">{tx.factor} <i>s</i></label>
       <div class="track-wrap">
-        <input id="yb-s" type="range" min="0" max={stops.length - 1} step="1" bind:value={si} aria-valuetext="{s} 倍，{sk(s)}"
+        <input id="yb-s" type="range" min="0" max={stops.length - 1} step="1" bind:value={si} aria-valuetext={tx.factorValue(s, sk(s))}
           onpointerdown={() => (dragging = true)} onpointerup={() => (dragging = false)} onkeydown={() => (dragging = true)} onkeyup={() => (dragging = false)} onblur={() => (dragging = false)} onpointercancel={() => (dragging = false)} />
         <div class="ticks" aria-hidden="true">{#each stops as v, i}<span class:on={i === si} style="left: {(i / (stops.length - 1)) * 100}%">{v}</span>{/each}</div>
       </div>
@@ -128,37 +136,37 @@
 
     <div class="readout">
       <div class="stat">
-        <span class="v num" class:bad={nOod > 0}>{nOod} 对</span>
-        <span class="k">低频 9 对里，越过原角度范围的</span>
-        <span class="k2">{nOod > 0 ? `即训练里没转满一圈的那些；最远转到训练时最大角度的 ${over < 10 ? over.toFixed(1) : Math.round(over)} 倍` : '训练里没转满一圈的这 9 对，角度都没超出训练时的范围'}</span>
+        <span class="v num" class:bad={nOod > 0}>{tx.pairs(nOod)}</span>
+        <span class="k">{tx.stats.ood.k}</span>
+        <span class="k2">{tx.stats.ood.k2(nOod, over)}</span>
       </div>
       <div class="stat">
-        <span class="v num" class:bad={fastRatio < 0.5}>{fmt(fastRatio)} 倍</span>
-        <span class="k">最快一对的转速，相对原来</span>
-        <span class="k2">相邻两个词靠它分辨，变慢就挤在一起</span>
+        <span class="v num" class:bad={fastRatio < 0.5}>{tx.times(fmt(fastRatio))}</span>
+        <span class="k">{tx.stats.fast.k}</span>
+        <span class="k2">{tx.stats.fast.k2}</span>
       </div>
       <div class="stat">
-        <span class="v num">{temp === 1 ? '不变' : `× ${temp.toFixed(2)}`}</span>
-        <span class="k">注意力分数整体乘多少</span>
-        <span class="k2">YaRN 的温度：(0.1 ln s + 1)²</span>
+        <span class="v num">{temp === 1 ? tx.unchanged : `× ${temp.toFixed(2)}`}</span>
+        <span class="k">{tx.stats.temp.k}</span>
+        <span class="k2">{tx.stats.temp.k2}</span>
       </div>
       <p class="state" class:bad={nOod > 0 || fastRatio < 0.5} class:good={nOod === 0 && fastRatio >= 0.5 && s > 1}>
         {#if s === 1}
-          倍数是 1：没有拉长，四种做法都和原来一样。往右拖。
+          {tx.states.one}
         {:else if method === 'none'}
-          直接读 {sk(s)}：慢的 9 对在训练里连一圈都没转完，现在转过的角度是训练时最大角度的 {s} 倍，模型没见过。
+          {tx.states.none(sk(s), s)}
         {:else if method === 'pi'}
-          所有位置索引除以 {s}：没有一对转出训练范围，但最快那一对也慢了 {s} 倍，相邻两个词只差 {th[0] / s < 0.1 ? (th[0] / s).toFixed(3) : (th[0] / s).toFixed(2)} 弧度，近处挤在一起。
+          {tx.states.pi(s, th[0] / s < 0.1 ? (th[0] / s).toFixed(3) : (th[0] / s).toFixed(2))}
         {:else if method === 'ntk'}
-          把 base 调大：快的维度几乎不动，最慢一对正好放慢 {s} 倍，不越界；可没转满一圈的其余 {nOod} 对放慢得不到 {s} 倍，仍然转出了训练范围，最远到训练时最大角度的 {over.toFixed(1)} 倍。
+          {tx.states.ntk(s, nOod, over.toFixed(1))}
         {:else}
-          转得快的不动，不满一圈的放慢 {s} 倍，中间逐渐放慢：这 9 对低频维度都没超出原来的角度范围，最快的那些维度保持原速。另外分数乘 {temp.toFixed(2)}，补偿变长后注意力变平。
+          {tx.states.yarn(s, temp.toFixed(2))}
         {/if}
       </p>
     </div>
   </div>
   <figcaption class="caption">
-    设置取自 DeepSeek-V3 的 config.json：RoPE 部分每头 64 维（32 对），rope_theta 10,000，训练长度 4096（original_max_position_embeddings）。YaRN 的分界取 α = 1、β = 32（DeepSeek-V3 技术报告 §4.3 和 config 的 beta_slow、beta_fast），过渡段照 DeepSeek-V3 的参考实现（modeling_deepseek.py）：由两个圈数反求维度下标的边界并取整，在维度下标上线性过渡；YaRN 论文 §3.2 式 11 写的是按圈数线性过渡，过渡段的转速和这里不同。“超出原角度范围”只检查训练里没转满一圈的 9 对：目标长度里转过的角度是否超过训练时的最大角度。它不检查各维度角度的组合、也不代表模型在这个长度上的实测效果。
+    {tx.caption}
   </figcaption>
 </figure>
 
