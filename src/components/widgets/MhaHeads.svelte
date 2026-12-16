@@ -73,7 +73,7 @@
           <span class="hn num">{s.head(i + 1)}</span>
           <span class="hs num">{pct0(starts[i])}%</span>
           {#each r as p, j}
-            <span class="cell" class:peak={p === mx} style="--p: {p}"><span class="cv num" class:light={p > 0.45}>{p >= 0.05 ? pct0(p) : ''}</span></span>
+            <span class="cell heat-cell" class:peak={p === mx} style="--level: {p}"><span class="cv num">{p >= 0.05 ? pct0(p) : ''}</span></span>
           {/each}
           <span class="hm">{words[argmax(r)]}</span>
         </div>
@@ -125,10 +125,9 @@
   .hhead .hs, .hhead .hm { font-size: 0.7rem; line-height: 1.3; }
   .hm { font-size: 0.78rem; color: var(--text); align-self: center; padding-left: 0.55rem; font-family: var(--font-serif); white-space: nowrap; }
   .hhead .hm { font-family: var(--font-ui); color: var(--soft); }
-  .cell { position: relative; display: grid; place-items: center; border-radius: 3px; background: color-mix(in srgb, var(--fig-ink) calc(var(--p) * 100%), var(--fig-fill)); transition: background-color var(--dur-3) var(--ease-move), box-shadow var(--dur-2) var(--ease-out); }
-  .cell.peak { box-shadow: inset 0 0 0 1.5px var(--fig-ink); }
-  .cv { font-size: 0.66rem; color: var(--ink); transition: color var(--dur-2) var(--ease-out); }
-  .cv.light { color: var(--surface); }
+  .cell { position: relative; display: grid; place-items: center; border-radius: 3px; background: var(--heat-color); transition: box-shadow var(--dur-2) var(--ease-out); }
+  .cell.peak { box-shadow: inset 0 0 0 1.5px var(--fig-ink), inset 0 0 0 2.5px var(--surface); }
+  .cv { font-size: 0.66rem; color: var(--heat-ink); }
   /* Narrow figures: with the label columns at full width the eight word columns would get 8 px each.
      The rightmost column repeats what the outlined peak cell already shows, so it goes, and the head and
      opening-share columns shrink to their numbers. Every two-character word sits between one-character

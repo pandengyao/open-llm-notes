@@ -21,3 +21,13 @@ Page: `src/content/topics/zh/moe.mdx`
 **Where.** [**MoE：稀疏激活与专家容量**](../../src/content/topics/zh/moe.mdx) · **从逐 token 路由到专家负载** and `#python-example`. Trace: `moe`; upstream replay: `scripts/observations/experts.py`.
 
 **Status: Resolved.** [Shared checks and scope](atlas-edition.md). This is not an essence verification.
+
+## 2026-12-16 · Visual review
+
+**Question.** How does the model marker fit between neighboring expert counts?
+
+**Answer.** The V3 marker sits below the numeric stop on narrow tracks, so that 128, 256 and 512 do not overlap. The slider still uses the same seven stops.
+
+**Where.** `MoeSparse.svelte`, its locale resource and the shared tick-note style.
+
+**Status: Open for discussion.** Local review only; see the [**shared visual release**](home.md).

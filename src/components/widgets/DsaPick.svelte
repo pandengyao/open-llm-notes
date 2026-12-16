@@ -49,7 +49,9 @@
         <input id="dsa-k" type="range" min="0" max={ks.length - 1} step="1" bind:value={ki} aria-valuetext={s.kValue(K)}
           onpointerdown={() => (dragging = true)} onpointerup={() => (dragging = false)} onkeydown={() => (dragging = true)} onkeyup={() => (dragging = false)} onblur={() => (dragging = false)} onpointercancel={() => (dragging = false)} onlostpointercapture={() => (dragging = false)} />
         <div class="ticks" aria-hidden="true">
-          {#each ks as v, i}<span class:on={i === ki} style="left: {(i / (ks.length - 1)) * 100}%">{v}{#if v === 2048}<span class="note">{s.tickNotes.v32}</span>{:else if v === 4096}<span class="note">{s.tickNotes.all}</span>{/if}</span>{/each}
+          {#each ks as v, i}
+            <span class:on={i === ki} style="left: {(i / (ks.length - 1)) * 100}%">{v}{#if v === 2048 || v === 4096}<small class="tick-note">{v === 2048 ? s.tickNotes.v32 : s.tickNotes.all}</small>{/if}</span>
+          {/each}
         </div>
       </div>
       <output class="num" for="dsa-k">{K}</output>
@@ -115,14 +117,6 @@
   .ticks { position: absolute; left: 9px; right: 9px; top: 34px; height: 1rem; }
   .ticks span { position: absolute; transform: translateX(-50%); font-size: 0.7rem; color: var(--soft); white-space: nowrap; font-variant-numeric: tabular-nums; }
   .ticks span.on { color: var(--ink); }
-  .ticks .note { position: static; transform: none; font-size: inherit; color: inherit; }
-  /* Narrow figures: 2048 and 4096 sit about 60 px apart and both carry a note, so each note moves onto a
-     second line under its number. */
-  @container (max-width: 34rem) {
-    .track-wrap { padding-bottom: 2.3rem; }
-    .ticks span:not(.note) { text-align: center; }
-    .ticks .note { display: block; }
-  }
 
   .mapw { max-width: 40rem; margin: 1rem auto 0; }
   .map { display: block; width: 100%; height: auto; margin: 0.25rem 0; }

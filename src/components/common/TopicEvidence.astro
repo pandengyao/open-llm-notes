@@ -1,26 +1,51 @@
 ---
-import { topicEvidence } from '../../data/topic-evidence';
-// ids: the page id, followed on a merged article by the components it covers; their notes are listed in that order
-const { ids } = Astro.props as { ids: string[] };
-const items = ids.flatMap((id) => topicEvidence[id] ?? []);
+import { evidenceFor } from '../../lib/evidence';
+import { correctionUrl } from '../../lib/contribute';
+interface Props { article: string; title: string }
+const { article, title } = Astro.props;
+const items = evidenceFor(article);
+const url = new URL(Astro.url.pathname, Astro.site).href;
 ---
 {items.length > 0 && <details class="evidence" id="evidence">
-  <summary>来源与适用条件</summary>
+  <summary>来源与适用条件 <span>{items.length}</span></summary>
   <ul>
-    {items.map((item) => <li>
-      <span class="type">{item.type}</span>
-      <div><p>{item.claim}</p>{item.link && <a href={item.link.url}>{item.link.title}</a>}</div>
+    {items.map((item) => <li id={item.id}>
+      <a class="type" href={`#${item.id}`} aria-label={`定位这条依据：${item.claim}`}>{item.type} <span aria-hidden="true">#</span></a>
+      <div>
+        <p>{item.claim}</p>
+        {item.link && <a href={item.link.url}>{item.link.title}{item.arxiv && ` · arXiv ${item.arxiv}`}</a>}
+        {item.revision && <p class="origin"><code>{item.revision.slice(0, 8)}</code> · {item.fetched} · <a href={item.licenseUrl}>{item.license}</a></p>}
+        <a class="correction" href={correctionUrl({ title, url: `${url}#${item.id}`, quote: item.claim })}>反馈这条依据</a>
+      </div>
     </li>)}
   </ul>
+  <a href={`${import.meta.env.BASE_URL}knowledge.json`} download>下载全站知识索引（JSON）</a>
 </details>}
+<script>
+  const box = document.querySelector<HTMLDetailsElement>('details#evidence');
+  function locate() {
+    const target = document.getElementById(location.hash.slice(1));
+    if (box && target && box.contains(target)) {
+      box.open = true;
+      target.scrollIntoView({ block: 'start', behavior: 'instant' });
+    }
+  }
+  locate();
+  window.addEventListener('hashchange', locate);
+</script>
 <style>
-  .evidence { margin-block: var(--space-8); border-block: 1px solid var(--line); padding-block: var(--space-3); }
-  summary { color: var(--brand); cursor: pointer; font-weight: 650; }
+  .evidence { margin-block: var(--space-8); border-block: 1px solid var(--line); padding-block: var(--space-3); overflow-wrap: anywhere; }
+  summary { color: var(--accent); cursor: pointer; font-weight: 650; }
+  summary span { font: 500 var(--t-ui) var(--font-code); margin-left: .5em; color: var(--soft); }
   ul { list-style: none; margin: var(--space-3) 0 0; padding: 0; }
-  li { display: grid; grid-template-columns: 6rem minmax(0, 1fr); gap: var(--space-2); align-items: baseline; padding-block: var(--space-2); }
+  li { display: grid; grid-template-columns: 6rem minmax(0, 1fr); gap: var(--space-2); align-items: baseline; padding: var(--space-3) var(--space-2); }
   li + li { border-top: 1px solid var(--line); }
-  .type { color: var(--soft); font-size: 0.86rem; }
+  li:target { background: var(--accent-wash); box-shadow: inset 2px 0 var(--accent); }
+  .type, .origin, .correction { color: var(--soft); font-size: var(--t-caption); }
+  .origin { margin-top: var(--space-1); }
+  .correction { display: block; width: fit-content; padding-block: var(--space-1); }
+  a:is(:hover,:focus-visible) { text-decoration: underline; text-underline-offset: .22em; }
   p { margin: 0 0 var(--space-1); color: var(--text); line-height: 1.65; }
-  a { color: var(--brand); font-size: 0.88rem; }
+  a { color: var(--accent); font-size: var(--t-ui); }
   @media (max-width: 32rem) { li { grid-template-columns: 1fr; } }
 </style>

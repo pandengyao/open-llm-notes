@@ -212,20 +212,20 @@
   .form-meta { display:flex; justify-content:space-between; align-items:baseline; gap:.75rem; margin-bottom:.38rem; }
   label { flex:none; }
   .input-row { display:flex; gap:.5rem; align-items:center; border-bottom:1px solid var(--rule); padding-bottom:.6rem; }
-  .input-row:focus-within { border-color:var(--brand); }
+  .input-row:focus-within { border-color:var(--accent); }
   input { min-width:0; flex:1; border:0; background:transparent; color:inherit; min-height:44px;
     font:550 clamp(1.15rem,2.4vw,1.65rem)/1.4 var(--font-ui); }
   button { color:var(--ink); min-height:44px; min-width:44px; cursor:pointer; border:0; background:transparent; font:inherit; }
   button:disabled { cursor:default; }
-  .submit { border-radius:var(--r-sm); padding:0 1rem; color:var(--surface); background:var(--brand); font-weight:600; }
+  .submit { border-radius:var(--r-sm); padding:0 1rem; color:var(--on-accent); background:var(--accent); font-weight:600; }
   .submit span { margin-inline-start:.4rem; }
   .presets { display:flex; align-items:center; gap:.2rem; overflow-x:auto; overscroll-behavior-inline:contain; scrollbar-width:thin; padding-block:.35rem; }
   /* On narrow screens the row scrolls; the shared hint under it (and the right-edge fade) says there are more presets */
   .presets + :global(.scroll-hint) { margin:-.15rem 0 .45rem; padding-inline:var(--tk-pad); }
   .presets button { flex:none; padding:0 .66rem; position:relative; isolation:isolate; color:var(--soft); font-size:.8rem; }
   .presets button::before { content:''; position:absolute; inset:7px 0; border-radius:5rem; z-index:-1; }
-  .presets button[aria-pressed=true] { color:var(--brand); }
-  .presets button[aria-pressed=true]::before { background:var(--brand-wash); }
+  .presets button[aria-pressed=true] { color:var(--accent); }
+  .presets button[aria-pressed=true]::before { background:var(--accent-wash); }
   .readout { background:var(--diagram-bg); border-top:1px solid var(--line); padding-block:clamp(1rem,2.4vw,1.7rem) clamp(.9rem,2vw,1.4rem); }
   .result-heading,.legend { display:flex; align-items:baseline; justify-content:space-between; gap:.5rem; }
   h2 { margin:0; font:500 clamp(.86rem,1.5vw,1.05rem)/1.4 var(--font-ui); }
@@ -253,9 +253,9 @@
   .cut::before { content:''; position:absolute; inset-block:-4px; left:-5px; border-left:1.5px dashed var(--fig-ink); }
   .legend { flex-wrap:wrap; gap:0 .75rem; }
   .inspect { margin-top:.55rem; border-top:1px solid var(--line); }
-  summary { display:list-item; min-height:44px; line-height:44px; width:fit-content; color:var(--brand); font-size:.81rem; cursor:pointer; }
+  summary { display:list-item; min-height:44px; line-height:44px; width:fit-content; color:var(--accent); font-size:.81rem; cursor:pointer; }
   .unit-note { margin:0 0 .55rem; font-size:.8125rem; line-height:1.6; color:var(--soft); }
-  .related { padding:0 .6rem; color:var(--brand); text-decoration:underline; text-underline-offset:.17rem; }
+  .related { padding:0 .6rem; color:var(--accent); text-decoration:underline; text-underline-offset:.17rem; }
   .byte-ruler { position:relative; display:flex; gap:.15rem; overflow-x:auto; overscroll-behavior-inline:contain; scrollbar-width:thin; padding:2px 2px .7rem; }
   .byte { flex:none; white-space:nowrap; border-bottom:2px solid var(--line); padding:.22rem .3rem; font:.82rem var(--font-code); color:var(--soft); }
   .byte.active { border-color:var(--fig-ink); color:var(--ink); background:var(--fig-fill); }

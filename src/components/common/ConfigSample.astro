@@ -1,9 +1,10 @@
 ---
 // Render only the cited paths; use the same bytes that the reader can inspect.
 import { readFileSync } from 'node:fs';
+import { Code } from 'astro:components';
 import snapshots from '../../data/snapshots.json';
-interface Props { model: keyof typeof snapshots; file?: string; fields: string[] }
-const { model, file = 'config.json', fields } = Astro.props;
+interface Props { model: keyof typeof snapshots; file?: string; fields: string[]; anchor?: string }
+const { model, file = 'config.json', fields, anchor } = Astro.props;
 const meta = snapshots[model];
 if (!Object.hasOwn(meta.files, file)) throw new Error(`Unknown config: ${model}/${file}`);
 const original = JSON.parse(readFileSync(`public/snapshots/${model}/${file}`, 'utf8'));
@@ -23,9 +24,9 @@ const source = `https://huggingface.co/${meta.repo}`;
 const pinned = `${source}/blob/${meta.sha}`;
 const local = `${import.meta.env.BASE_URL}snapshots/${model}/`;
 ---
-<aside class="sample" data-config={model} data-file={file}>
+<aside class="sample" id={anchor ?? `config-${model}-${file}`} data-config={model} data-file={file}>
   <div class="source"><a href={`${source}/tree/${meta.sha}`}><strong>{meta.repo}</strong></a><a href={`${pinned}/${file}`}>{file} · 字段节选</a></div>
-  <pre data-language="json"><code>{JSON.stringify(subset, null, 2)}</code></pre>
+  <Code code={JSON.stringify(subset, null, 2)} lang="json" theme="css-variables" />
   <details>
     <summary>配置来源与原始文件 · {meta.sha.slice(0,8)}</summary>
     <dl>
@@ -40,7 +41,7 @@ const local = `${import.meta.env.BASE_URL}snapshots/${model}/`;
   .sample { margin: var(--space-6) 0 var(--space-8); font-size: var(--t-ui); overflow-wrap: anywhere; }
   .source { display: flex; flex-wrap: wrap; gap: .2rem 1rem; justify-content: space-between; }
   .sample :global(.code-frame) { margin-block: .6rem; }
-  summary { cursor: pointer; color: var(--brand); padding: .45rem 0; }
+  summary { cursor: pointer; color: var(--accent); padding: .45rem 0; }
   dl { display: grid; grid-template-columns: auto minmax(0,1fr); gap: .3rem 1rem; margin: .35rem 0; }
   dt { color: var(--soft); }
   dd { margin: 0; min-width: 0; }

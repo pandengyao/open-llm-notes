@@ -1,7 +1,7 @@
-// Site navigation: three top-level sections (model structure / popular models / engineering), each with its own sidebar.
+// Models are an entry point alongside the three subjects. Only canonical pages belong to groups.
 // One component can appear in several sections at once (e.g. MLA sits under “模型结构 · 注意力” (model structure · attention) and also on the DeepSeek-V3 model page).
 import { parts } from './parts';
-import { models, archGroups } from './models';
+import { models, archGroups, type Model } from './models';
 import { structureFamilies, systemsFamilies, postTrainingFamilies, type Family } from './catalog';
 import { articleOf } from './articles';
 
@@ -33,21 +33,22 @@ const pages = (ids: string[]): NavItem[] => {
   return items;
 };
 const fromFamily = (f: Family): NavGroup => ({ id: f.id, title: f.title, icon: f.icon, question: f.question, items: pages(f.items), parts: f.items, sub: f.sub });
+export const modelItem = (m: Model): NavItem => ({ id: m.id, label: m.name, href: `models/${m.id}/` });
 
 export const sections: Section[] = [
+  {
+    id: 'models',
+    label: '热门模型',
+    href: 'models/',
+    tagline: '对照公开配置，比较注意力布局、专家路由与缓存开销。',
+    groups: archGroups.map((g) => ({ id: g.id, title: g.title, icon: 'Box', items: models.filter((m) => m.arch === g.id).map(modelItem) })),
+  },
   {
     id: 'structure',
     label: '模型结构',
     href: 'structure/',
     tagline: '从文本到图像与声音，追踪输入怎样变成下一步预测。',
     groups: structureFamilies.map(fromFamily),
-  },
-  {
-    id: 'models',
-    label: '热门模型',
-    href: 'models/',
-    tagline: '对照公开配置，比较注意力布局、专家路由与缓存开销。',
-    groups: archGroups.map((g) => ({ id: g.id, title: g.title, icon: 'Box', items: models.filter((m) => m.arch === g.id).map((m) => ({ id: m.id, label: m.name, href: `models/${m.id}/` })) })),
   },
   {
     id: 'systems',

@@ -98,3 +98,31 @@ Division of labor: settled rules go into [AGENTS.md](../AGENTS.md); judgments th
 - **Organize by decisions and dependencies.** The four post-training articles skipped reward fitting, value estimation, alternative baselines and credit assignment. The catalog, MDX prerequisites and learning paths now separate those questions. The two scheduling pages instead share a timeline, because the same iteration has both a slot constraint and a token budget.
 - **Connect principles to files and actual Python output.** A model name alone cannot identify a tokenizer, tensor shape or runtime default. `ConfigSample`, `FileEvidence`, `TokenReadout` and `FileRun` show pinned examples near the derivation, and the scripts verify file digests separately from numerical and browser checks. The [review notes](review/atlas-edition.md) document scope, including the no-weight-payload requirement and the release procedure.
 - **Give the notebook a distinct mark.** Replace the generic three bars with an open book and a token, sharing the same SVG geometry between the header in `Base.astro` and the browser tab.
+
+## Visual hierarchy and subject identity (2026-12-16)
+
+- **Align the drawing, not the bounding box of its labels.** Repeated category text and uneven title wraps made the old previews look scattered. `Thumb`, `PlateTitle`, `ArticleAtlas` and `Catalog` share a drawing area, caption hierarchy and grid; `SectionPlate` keeps readable legends outside the scalable geometry.
+- **Use subject color without recoloring the data.** A single green treatment made navigation across subjects hard to follow. `src/styles/tokens.css` keeps the brand green and assigns jade, mineral blue and terracotta to structure, systems and post-training. Technical objects, signs and code tokens have independent light and dark palettes. The change extends from the home page to the active sidebar, search, reading tools and figures.
+- **Review actual rendered states.** A visually aligned page can still have clipped labels or jumping anchors. `scripts/tests/design.test.mjs` checks palette contrast and `scripts/check-reading.py` checks the rendered indexes, widget gallery and chapter navigation in both themes.
+
+## Long-lived, verifiable knowledge (2026-12-16)
+
+- **Connect principles, implementations and change over time.** A chronological model list does not explain the change. `investigations.ts` points into existing articles from learning paths, search and model reading links; each question has a control or a calculation.
+- **Keep claims inspectable.** An accessible URL alone cannot establish scope. The same source notes now back specific correction links and a static knowledge index; model configuration checks, processor runs and arithmetic replays have separate boundaries. See the [**decision record**](knowledge-system.md).
+
+## Name-first model exploration (2026-12-16)
+
+- **Start from a model or a concept.** Requiring the attention family before finding a familiar model made the archive hard to enter. `nav.ts` leads with models; `Sidebar.astro` offers model shortcuts and a direct focus jump to architecture groups. The archive alone owns ordering, counts and the current entry. Paths and comparison remain secondary.
+- **Use one variable-length selection.** Cropping picker options silently made the phone edition a different collection. `featuredModels` serves the directory and both pickers; the compact view has an explicit disclosure. [**Review and test states**](review/models.md).
+- **Review versions, not popularity in isolation.** An older rationale attached a dated DeepSeek observation to a different repository. `AGENTS.md`, `models.ts` and the [**evidence record**](review/model-selection.md) separate adoption, evaluation mode, launch date, implementation, field reports and editorial judgment. Discovery surfaces dated releases and preserves unknown metrics without rotating the list.
+
+## Accurate links from model profiles (2026-12-16)
+
+- **Teach the selected implementation.** A valid URL previously sent QSA and MiniMax to token-level DSA, and CSA2 to the V4-Pro control. `model-readings.ts` binds mechanism, illustration, visible scope and destination. The same mapping reaches the layer legend, home diagram, comparison and knowledge index. See the [**80-card audit**](review/model-mechanisms.md).
+- **State limitations before navigation.** A generic picture is not a model configuration. Label the shared principle and point out changed units, sizes and branches; isolate DSpark as comparison rather than adoption. Preserve historical fragments without using them as model identity.
+- **Distinguish eligible, selected and stored entries.** A short causal prefix, unfilled block, invalid key or shared index can change counts. New Python cases and cache regressions cover the differences without claiming deployed kernel behavior. The earlier QSA, KV and VLM reviews remain open.
+
+## 2026-12-16 · Paper palette, not a theme picker
+
+- **Use the selected white-paper reference.** The warm canvas and mostly neutral figures made subjects and operations hard to distinguish. Keep dark headings and neutral prose, concentrate the three subject tints in the frontispieces, and reserve technical colors for the corresponding objects. Apply the same states to the compact mobile flow, thumbnail and article. Implemented in the existing shared tokens and figure components; see the [**home review**](review/home.md).
+- **Name data states before painting them.** The systems accent previously made the QSA tail look like another winning block. Resolve complete, skipped and appended groups from the example data, and align KV labels with explicit roles. Measure the result on composited backgrounds including heat cells, keyboard focus and model changes. This is not authorization to relayout tables, revise model claims, change the selection, publish, or approve any page.

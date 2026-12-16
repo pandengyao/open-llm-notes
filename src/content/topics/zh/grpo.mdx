@@ -1,6 +1,7 @@
 ---
 title: GRPO：组内优势估计与策略裁剪
 navTitle: GRPO
+keywords: [TRL, GRPOTrainer, scale_rewards, nanstd, sum_then_normalize, 缺失奖励]
 prerequisites: [zh/ppo-gae, zh/rloo]
 question: 同一提示生成多份回答后，如何把奖励变成训练信号？如果整组都答对，还能学到什么？
 takeaway: 结果监督下的 GRPO 用组内相对奖励估计优势；同分组没有相对信号，策略裁剪和参考策略约束又分别限制不同的偏移。
@@ -8,6 +9,9 @@ takeaway: 结果监督下的 GRPO 用组内相对奖励估计优势；同分组�
 import TraceFigure from '../../../components/common/TraceFigure.astro';
 import PartLink from '../../../components/common/PartLink.astro';
 import ObjectiveFlow from '../../../components/common/ObjectiveFlow.astro';
+import FileRun from '../../../components/common/FileRun.astro';
+import Experiment from '../../../components/common/Experiment.astro';
+import GroupScale from '../../../components/widgets/GroupScale.svelte';
 
 一道题生成四份回答。前三份都错，只有最后一份通过验证。换一道题，四份回答全部正确。第二组的平均奖励更高，但哪一组能告诉策略应该提高哪份回答的概率？
 
@@ -67,6 +71,22 @@ def objective(rewards):
 assert objective([0, 1, 3, 4]) == [-1.012, -.885, .443, 1.518]
 assert objective([4]*4) == [0]*4
 ```
+
+<h3 id="trl-scale">GRPOTrainer：缺失奖励和零分的区别</h3>
+
+图 2 的总体标准差适合手算，却不能直接用来核对训练日志。固定一个奖励函数，权重为 $1$，取 `scale_rewards="group"`。对同一组 $(0,1,3,4)$，**TRL v0.23.1** 在 PyTorch 中调用 `std(dim=1)`，默认用 $G-1$ 作分母。此时标准差为 $\sqrt{10/3}$，最后一项的优势为 $2/(\sqrt{10/3}+10^{-4})\approx1.0954$，而不是图 2 的 $1.265$。两者没有改变组内次序。
+
+现在只改一件事：第四份回答**无法评分**，在奖励矩阵中记作 `NaN`。假设四行都到达聚合步骤。图 3 对照[两次提交的聚合代码](#evidence)，不比较完整训练流程。
+
+<Experiment id="grpo-missing">
+  <GroupScale locale="zh" client:visible={{ rootMargin: "400px" }} caption="图 3　两版使用相同的优势刻度，竖线为零。底纹标出得分未变的回答 B；两版对缺失值的处理会改变它相对于组均值的位置。" />
+</Experiment>
+
+**TRL v0.23.1** 先对每行做 `nansum`，整行缺失也会得到零。于是 $(0,1,3,0)$ 的均值为 $1$，B 的优势为零，D 却得到负优势。**TRL v1.20.0** 的 `sum_then_normalize` 分支先排除整行缺失的回答。有效样本为 $(0,1,3)$，均值为 $4/3$，样本方差为 $(16+1+25)/(9\times2)=7/3$。此时 B 的优势约为 $-0.2182$，D 的优势最后置零。
+
+<FileRun id="group_scale" />
+
+前两行复算完整组和同分组，后两行复算图 3 中 D 缺失的情形。**这是本地 PyTorch 算术对照，不是调用训练器或复现训练收益。** 新版这里排除的是所有奖励函数都无法打分的行，不是任一评分缺失就排除；`normalize_then_sum` 走另一条路径。若只有一个有效值，样本方差无定义，不能套用这个算例。记录训练配置时，除组大小外还应记录聚合顺序、有效回答数与缺失原因，尤其要区分验证器超时和确有证据的错误答案。
 
 ## 参考策略与训练开销
 

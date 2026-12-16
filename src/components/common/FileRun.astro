@@ -9,22 +9,23 @@ if (!Object.hasOwn(records.examples, id)) throw new Error(`Missing Python output
 const script = readFileSync(`scripts/observations/${id}.py`, 'utf8').trimEnd();
 const versions = records.versions;
 ---
-<section class="execution" data-run={id}>
+<section class="execution" id={`run-${id}`} data-run={id}>
   <strong>Python 实际输出</strong>
   <samp>{records.examples[id].stdout}</samp>
   <details>
     <summary>查看运行代码 · {id}.py</summary>
     <p>从项目根目录运行 <code>python3 -I scripts/inspect-model-files.py --upstream</code>。脚本核对文件摘要，在临时目录中按案例名分组，<code>@records.json</code> 是本次解析的元数据。没有加载权重或执行模型仓库中的代码。</p>
-    {['grid', 'tokenize', 'timeline'].includes(id) && <p>运行环境：Transformers {versions.transformers}、Tokenizers {versions.tokenizers}、PyTorch {versions.torch}、torchvision {versions.torchvision}、Pillow {versions.PIL}、NumPy {versions.numpy}。</p>}
-    <Code code={script} lang="python" theme="github-dark-default" />
+    {['grid', 'vision_grid', 'tokenize', 'timeline'].includes(id) && <p>运行环境：Transformers {versions.transformers}、Tokenizers {versions.tokenizers}、PyTorch {versions.torch}、torchvision {versions.torchvision}、Pillow {versions.PIL}、NumPy {versions.numpy}。</p>}
+    {id === 'group_scale' && <p>运行环境：PyTorch {versions.torch}，CPU，float64。仅复算标准化，不运行训练器。</p>}
+    <Code code={script} lang="python" theme="css-variables" />
     <a href={observationRoot+'records.json'}>查看运行记录与脚本摘要</a>
   </details>
 </section>
 <style>
   .execution { margin: var(--space-6) 0 var(--space-8); overflow-wrap: anywhere; font-size: var(--t-ui); line-height: 1.75; }
-  .execution strong { color: var(--brand); font-weight: 650; }
-  samp { display: block; border-left: 2px solid var(--brand-line); color: var(--ink); margin-top: .6rem; padding: .25rem 0 .25rem .9rem; white-space: pre-wrap; font: 500 .86rem/1.8 var(--font-code); }
+  .execution strong { color: var(--accent); font-weight: 650; }
+  samp { display: block; border-left: 2px solid var(--accent-line); color: var(--ink); margin-top: .6rem; padding: .25rem 0 .25rem .9rem; white-space: pre-wrap; font: 500 .86rem/1.8 var(--font-code); }
   details p { margin-block: .4rem; }
-  summary { cursor: pointer; color: var(--brand); padding-block: .55rem; }
+  summary { cursor: pointer; color: var(--accent); padding-block: .55rem; }
   .execution :global(.code-frame) { margin-block: .7rem; }
 </style>

@@ -87,7 +87,9 @@
         <input id="hca-m" type="range" min="0" max={ms.length - 1} step="1" bind:value={mi} aria-valuetext={s.ratioValue(m)}
           onpointerdown={() => (dragging = true)} onpointerup={() => (dragging = false)} onkeydown={() => (dragging = true)} onkeyup={() => (dragging = false)} onblur={() => (dragging = false)} onpointercancel={() => (dragging = false)} onlostpointercapture={() => (dragging = false)} />
         <div class="ticks" aria-hidden="true">
-          {#each ms as v, i}<span class:on={i === mi} style="left: {(i / (ms.length - 1)) * 100}%">{v === 1 ? s.tickNone : mLabel(v)}{v === 128 ? s.tickV4 : ''}</span>{/each}
+          {#each ms as v, i}
+            <span class:on={i === mi} style="left: {(i / (ms.length - 1)) * 100}%">{mLabel(v)}{#if v === 1 || v === 128}<small class="tick-note">{v === 1 ? s.none : s.tickV4}</small>{/if}</span>
+          {/each}
         </div>
       </div>
       <output class="num" for="hca-m">{m === 1 ? s.none : `${n0(m)} → 1`}</output>
@@ -179,9 +181,16 @@
 
   .readout { max-width: 46rem; margin: 1.1rem auto 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 1.5rem; row-gap: 0.6rem; align-items: start; }
   .stat { display: flex; flex-direction: column; }
-  .v { font-size: 2.1rem; font-weight: 700; line-height: 1.1; color: var(--ink); letter-spacing: -0.02em; }
+  .v { font-size: clamp(1.2rem, 5cqi, 2.1rem); font-weight: 700; line-height: 1.1; color: var(--ink); letter-spacing: -0.02em; }
   .v.bad { color: var(--c-bad-ink); }
   .k { font-size: 0.78rem; color: var(--soft); margin-top: 0.3rem; }
   .k2 { font-size: 0.72rem; color: var(--soft); margin-top: 0.1rem; line-height: 1.5; min-height: calc(1.5em * 2); }
   .state { grid-column: 1 / -1; min-height: calc(1.7em * 2); margin: 0.2rem 0 0; font-family: var(--font-serif); font-size: 1rem; line-height: 1.7; color: var(--text); }
+  /* With compression off the first readout has seven digits plus separators. */
+  @container (width < 25rem) {
+    .readout { grid-template-columns: minmax(0, 1fr); }
+    .stat { display: grid; grid-template-columns: 6.75rem minmax(0, 1fr); gap: 0 .625rem; border-top: 1px solid var(--hair); padding-top: var(--space-2); }
+    .stat .v { grid-row: span 2; align-self: center; white-space: nowrap; }
+    .stat .k, .stat .k2 { margin-top: 0; min-height: 0; }
+  }
 </style>

@@ -1,4 +1,5 @@
 """Check the built GitHub Pages site using only the Python standard library."""
+import hashlib
 import json
 import math
 import re
@@ -113,6 +114,74 @@ for file in ROOT.rglob("index.html"):
     pages[BASE + file.relative_to(ROOT).as_posix().removesuffix("index.html")] = page
 
 errors = set()
+
+
+def check_knowledge():
+    """Check the machine view against the HTML, MDX and observation manifests."""
+    data = json.loads((ROOT / 'knowledge.json').read_text(encoding='utf-8'))
+    if data['schemaVersion'] != 1 or data['base'] != SITE + BASE or data['language'] != 'zh-CN':
+        errors.add('knowledge.json: unexpected schema, locale or Pages root')
+    articles = {a['id']: a for a in data['articles']}
+    components = {c['id']: c for c in data['components']}
+    if set(articles) != ROUTES or len(articles) != len(data['articles']):
+        errors.add('knowledge.json: missing or repeated reading routes')
+    if len(components) != len(data['components']) or set(components) != {c for a in articles.values() for c in a['components']}:
+        errors.add('knowledge.json: component coverage disagrees with article coverage')
+    for slug, article in articles.items():
+        page = pages[BASE + slug + '/']
+        if hashlib.sha256((TOPICS / (slug + '.mdx')).read_bytes()).hexdigest() != article['mdxSha256']:
+            errors.add(f'knowledge.json: stale MDX digest for {slug}')
+        if not article['evidence'] or {e['id'] for e in article['evidence']} != {k for k in page.ids if k.startswith('source-')}:
+            errors.add(f'knowledge.json: missing or stale evidence for {slug}')
+        for key, prefix in [('runs', 'run-'), ('captures', 'capture-'), ('experiments', 'experiment-')]:
+            indexed = {prefix + row['id'] for row in article[key]}
+            rendered = {k for k in page.ids if k.startswith(prefix) and not k.endswith('-title')}
+            if indexed != rendered:
+                errors.add(f'knowledge.json: {slug} {key} mismatch: {indexed ^ rendered}')
+        for row in article['runs']:
+            if EXAMPLES[row['id']]['sha256'] != row['scriptSha256']:
+                errors.add(f'knowledge.json: stale script for {slug}/{row["id"]}')
+        for row in article['configs']:
+            file = ROOT / 'snapshots' / row['source'] / row['file']
+            if hashlib.sha256(file.read_bytes()).hexdigest() != row['sha256']:
+                errors.add(f'knowledge.json: stale configuration for {slug}/{row["file"]}')
+        for key in article['components']:
+            if components[key]['article'] != slug:
+                errors.add(f'knowledge.json: wrong component owner: {key}')
+    for model in data['models']:
+        if model['revision'] not in model['config'] or set(model['readingTopics']) - set(components):
+            errors.add(f'knowledge.json: invalid model reference: {model["id"]}')
+        variants = model['readingVariants']
+        keys = {v['mechanism'] for v in variants}
+        if len(keys) != len(variants) or keys & set(model['readingTopics']):
+            errors.add(f'knowledge.json: duplicate mechanism: {model["id"]}')
+        for variant in variants:
+            if not variant['name'].strip() or not urlsplit(variant['url']).fragment:
+                errors.add(f'knowledge.json: unscoped variant: {model["id"]}/{variant["mechanism"]}')
+
+    # Reuse the link checker below for all generated URLs, including fragment
+    # targets in merged articles. These links must be absolute for off-site clients.
+    def collect(obj):
+        if isinstance(obj, list):
+            for child in obj:
+                collect(child)
+        elif isinstance(obj, dict):
+            for key, value in obj.items():
+                if key in ('url', 'snapshot', 'image', 'workedExample', 'python', 'conclusion',
+                           'sourceManifest', 'observationRecords'):
+                    if not value.startswith('https://'):
+                        errors.add(f'knowledge.json: non-absolute link {value}')
+                    pages[BASE].links.append(value)
+                else:
+                    collect(value)
+    collect(data)
+    claims = sum(len(a['evidence']) for a in articles.values())
+    edges = sum(len(c['relations']) for c in components.values())
+    print(f'Knowledge index: {len(articles)} articles, {len(components)} components, {edges} relations, {claims} notes')
+
+
+if BASE in pages:
+    check_knowledge()
 for path, page in pages.items():
     for issue in page.issues:
         errors.add(f"{path}: {issue}")

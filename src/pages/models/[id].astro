@@ -6,6 +6,7 @@ import Catalog from '../../components/home/Catalog.astro';
 import PrevNext from '../../components/common/PrevNext.astro';
 import { getCollection } from 'astro:content';
 import { models, archGroups, familyName, partNote, type Model } from '../../data/models';
+import { layerKey, modelPath, variants } from '../../data/model-readings';
 import { partById } from '../../data/parts';
 import layerPatterns from '../../data/layer-patterns.json';
 import { tone, toneLabel, kindAlias, byKind } from '../../data/tones';
@@ -22,22 +23,28 @@ const base = import.meta.env.BASE_URL;
 const ready = [...writtenParts((await getCollection('topics', e => e.id.startsWith('zh/'))).map(e => e.id.slice(3)))];
 const layers = (layerPatterns as Record<string, string[]>)[m.id] ?? [];
 const counts = [...new Set(layers)].sort(byKind).map((l) => [l, layers.filter((x) => x === l).length] as const);
-const name = (id: string) => kindAlias[id]?.name ?? partById[id]?.name ?? id;
+const name = (id: string) => kindAlias[id]?.name ?? variants[layerKey(m, id)]?.name ?? partById[id]?.name ?? id;
 const evidence = modelEvidence(m);
 const systemTopics = [...m.attention.parts, ...m.ffn.parts].filter((part) => connectionIds.some((id) => id === part));
 const fam = archGroups.find((g) => g.id === m.arch)!.title;
 
 // The component this model uses at each position, with the model's own config numbers
 const kv = m.attention.kvHeads;
-const usesRope = m.position.includes('rope');
+const usesRope = m.position.includes('rope') || m.position.includes('mrope');
+const attentionCard = (id: string) => ({
+  id, note: partNote(m, id, layers),
+  variant: id === 'mla' && !usesRope ? (m.attention.ropeDim ? 'nope' : 'nope0') : undefined,
+  plate: id === 'mqa' && m.id === 'deepseek-v4.1-flash' ? 'shared-kv' as const : undefined,
+  label: m.cardLabel?.[id],
+});
 const slots = [
   // The component list comes from the mechanisms the model config actually uses; the layer strip only shows which layer is which kind
-  { id: 'attention', title: '注意力', items: m.attention.parts.filter((p) => partById[p]).map((p) => ({ id: p, variant: p === 'mla' && !usesRope ? (m.attention.ropeDim ? 'nope' : 'nope0') : undefined, note: partNote(m, p, layers) })) },
+  { id: 'attention', title: '注意力', items: m.attention.parts.map(attentionCard) },
   { id: 'ffn', title: 'FFN', items: m.ffn.parts.map((p) => ({ id: p, variant: p === 'moe' && !m.ffn.sharedExperts ? 'noshared' : undefined, note: partNote(m, p, layers) })) },
-  { id: 'position', title: '位置', items: (m.position.length ? m.position : m.related?.includes('rope') ? [] : ['nope']).map((p) => ({ id: p, note: partNote(m, p, layers) })) },
+  { id: 'position', title: '位置', items: (m.position.length ? m.position : m.related?.includes('rope') ? [] : ['nope']).map((p) => ({ id: p, plate: p === 'mrope' ? 'interleaved-rope' as const : undefined, note: partNote(m, p, layers) })) },
   { id: 'extras', title: '其他', items: m.extras.map((p) => ({ id: p, note: partNote(m, p, layers) })) },
   // Components the model does not use but whose mechanism is similar: a separate group; the card title names what the model actually uses, and the subtitle reads “最接近的组件” (closest component)
-  { id: 'related', title: '对照阅读', question: '这个模型用的是相近的机制，没有这几个组件本身；点进去看最接近的那一页。', items: (m.related ?? []).map((p) => ({ id: p, label: m.cardLabel?.[p], note: partNote(m, p, layers) })) },
+  { id: 'related', title: '对照阅读', question: '以下链接解释相近原理，不计入本模型采用的组件。', items: (m.related ?? []).map((p) => ({ id: p, label: m.cardLabel?.[p], note: partNote(m, p, layers) })) },
 ].filter((s) => s.items.length);
 
 const facts = [
@@ -75,6 +82,10 @@ const overLen = kvm ? kvm.maxLen < 131072 : false;
       <p class="maker">{familyName[m.family]} · <span title="Hugging Face 仓库的创建时间，不一定是正式发布日期">{m.released}</span></p>
       <p class="lead">{m.highlight}</p>
       <nav class="model-next" aria-label="进一步比较">
+        {m.id === 'qwen4-35b-a3b' && <>
+          <a href={`${base}vlm/#vision-frontier`}>核对视觉占位与特征行数</a>
+          <a href={`${base}kv-cache/#qsa-cache`}>复算 QSA 的选择预算与缓存增量</a>
+        </>}
         <a href={`${base}compare/?a=${m.id}&b=${m.id === 'deepseek-v3' ? 'qwen3-0.6b' : 'deepseek-v3'}`}>用同一组条件对比模型</a>
         {systemTopics.map((part) => <a href={base + pathOf(part, `${part}-connection`)}>{partById[part].name} 对推理系统的影响</a>)}
       </nav>
@@ -126,7 +137,7 @@ const overLen = kvm ? kvm.maxLen < 131072 : false;
         )}
         <div class="strip-foot">
           <ul class="legend">
-            {counts.map(([p, n]) => <li><span class="sw" data-k={p} style={`background:${tone[p] ?? 'var(--fig-ink)'}`} /><a href={base + pathOf(kindAlias[p]?.page ?? p)}>{name(p)}</a><span class="num">{n} 层</span>{toneLabel[p] && <span class="kind">{toneLabel[p]}</span>}</li>)}
+            {counts.map(([p, n]) => <li><span class="sw" data-k={p} style={`background:${tone[p] ?? 'var(--fig-ink)'}`} /><a href={base + modelPath(layerKey(m, p))}>{name(p)}</a><span class="num">{n} 层</span>{toneLabel[p] && <span class="kind">{toneLabel[p]}</span>}</li>)}
           </ul>
           <span class="dir">第 1 层 → 第 {m.layers} 层{m.blocksNote && '（不含只有 MoE 的块）'}</span>
         </div>
@@ -136,7 +147,7 @@ const overLen = kvm ? kvm.maxLen < 131072 : false;
 
     <section class="slot">
       <h2>{m.name} 用了哪些组件</h2>
-      <p class="slot-note">点进去看每个组件为什么这样设计。</p>
+      <p class="slot-note">图上方标明示意范围，图下方给出本模型的配置与实现差异。原理页的教学数字不是本模型的实测结果。</p>
       <Catalog groups={slots} ready={ready} model locale="zh" />
     </section>
     <PrevNext section="models" id={m.id} />

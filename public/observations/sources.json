@@ -82,7 +82,9 @@
           "visual.merger.mlp.2.bias",
           "visual.merger.mlp.2.weight"
         ]
-      }
+      },
+      "release": "2025-01-28",
+      "announcement": "https://github.com/QwenLM/Qwen3-VL/blob/96588727e44c78b25ba03ea03b8e12f7e64fd0da/README.md#L70"
     },
     "omni": {
       "repo": "Qwen/Qwen2.5-Omni-7B",
@@ -371,6 +373,116 @@
       "files": {
         "README.md": "2d8e2ecd182d78d69e632a9db84d47869bd94de7d4b6e6567b0adb045e97422a"
       }
+    },
+    "vl2": {
+      "repo": "Qwen/Qwen2-VL-7B-Instruct",
+      "sha": "eed13092ef92e448dd6875b2a00151bd3f7db0ac",
+      "license": "Apache-2.0",
+      "licenseFile": "LICENSE",
+      "date": "2026-12-16",
+      "host": "hf",
+      "files": {
+        "config.json": "4745aaba24756172765cb804b86512792202df6c65ac28989355971bbb27649c",
+        "preprocessor_config.json": "b5eaad0c2815f07631535dcc58f3c462b0d73693638ad21d19f3c50820eae1cc"
+      },
+      "release": "2024-08-30",
+      "announcement": "https://github.com/QwenLM/Qwen3-VL/blob/96588727e44c78b25ba03ea03b8e12f7e64fd0da/README.md#L73"
+    },
+    "vl3": {
+      "repo": "Qwen/Qwen3-VL-8B-Instruct",
+      "sha": "0c351dd01ed87e9c1b53cbc748cba10e6187ff3b",
+      "license": "Apache-2.0",
+      "licenseFile": "README.md",
+      "date": "2026-12-16",
+      "host": "hf",
+      "files": {
+        "config.json": "5cd452860dc1e9c29dd71cc3cef7f39b338b7a40793f7a260655c2d3568f3661",
+        "preprocessor_config.json": "27225450ac9c6529872ee1924fcb0962ff5634834f817040f444118116f4e516"
+      },
+      "release": "2025-10-15",
+      "announcement": "https://github.com/QwenLM/Qwen3-VL/blob/96588727e44c78b25ba03ea03b8e12f7e64fd0da/README.md#L64"
+    },
+    "qwen4": {
+      "repo": "Qwen/Qwen4-35B-A3B",
+      "sha": "c93e56b88723044caa5fb44d752795e41f7a0cc8",
+      "license": "Apache-2.0",
+      "licenseFile": "LICENSE",
+      "date": "2026-12-16",
+      "host": "hf",
+      "files": {
+        "config.json": "14f1a7430d1af641c545ad54bff3c0541994dc5a8061cd58245ff6f484a0b1ba",
+        "preprocessor_config.json": "87f21cf5bc2c54d3932ae6f9c1a7a7bae4fa08f622a78b92242ff291f1aaad3b",
+        "processor_config.json": "7d9a7834fe6f1b1510142f99002d51cef1654761976925642f08997b4dc276af",
+        "processing_qwen4.py": "8dc71255f89c3011b1b5ff58fc273b924c758a7cc08b80655a319d41b582bef8",
+        "README.md": "eed00fb5a379276532f6441312e56ef0d80d1c51d429e72a1438cec40048db42"
+      },
+      "release": "2026-12-04",
+      "announcement": "https://github.com/QwenLM/Qwen4/blob/a2d8b7b6ebc9500b13725877f2cefacae5e72e25/README.md#L50"
+    },
+    "vl-code": {
+      "repo": "huggingface/transformers",
+      "sha": "47b0e478f324b54f177ea7998a0791870fdd0324",
+      "host": "github",
+      "date": "2026-12-16",
+      "license": "Apache-2.0",
+      "licenseFile": "LICENSE",
+      "files": {
+        "src/transformers/models/qwen2_vl/modeling_qwen2_vl.py": "f32fdb868e014414f3bca2fcc8e7165fc9e49b57e9469b4f3af9a243640ae0fb",
+        "src/transformers/models/qwen2_5_vl/modeling_qwen2_5_vl.py": "f5051523300145f66de080765c06bd8080350c15692c096d2c38e73fe9d03099",
+        "src/transformers/models/qwen3_vl/modeling_qwen3_vl.py": "685b10cbc48556343df4e159199c5884d02db9ad227640f0f4fbe75ddf0b2a99"
+      },
+      "tag": "v4.57.3"
+    },
+    "hybrid-code": {
+      "repo": "huggingface/transformers",
+      "sha": "1d95f4f02a6d2dbfbbe5373b8af2325449259d3a",
+      "host": "github",
+      "date": "2026-12-16",
+      "license": "Apache-2.0",
+      "licenseFile": "LICENSE",
+      "files": {
+        "src/transformers/models/qwen4_moe/modeling_qwen4_moe.py": "fad188d38cbae591b630f1e1818a1187700aed97ebb805623180913ba4ac254f",
+        "src/transformers/models/ergo/modeling_ergo.py": "239e1fad0d0c5c3cb9194a1fca183b4fd9f8e071a749bdfd747f48e551448567"
+      }
+    },
+    "trl": {
+      "repo": "huggingface/trl",
+      "sha": "4529a1c8b1813480a85b02c9c8e7f75a29085d65",
+      "host": "github",
+      "date": "2026-12-16",
+      "license": "Apache-2.0",
+      "licenseFile": "LICENSE",
+      "files": {
+        "trl/trainer/grpo_trainer.py": "f217183c84be9b38b23454920eb1b914726aa3c4b9dd4c076d455bdaa67bf1b8",
+        "trl/trainer/grpo_config.py": "521b3b6f76c9bf2c29bf24447f5c56b76cc36e99ee3bad8a8a98478137da481d"
+      },
+      "tag": "v0.23.1"
+    },
+    "flash": {
+      "repo": "Dao-AILab/flash-attention",
+      "sha": "a05e38220c1c16196c5995aae4bb91fe2b7e3bbd",
+      "host": "github",
+      "date": "2026-12-16",
+      "license": "BSD-3-Clause",
+      "licenseFile": "LICENSE",
+      "files": {
+        "csrc/flash_attn/src/flash_fwd_kernel.h": "31d5aeb6cf52bd5173ca2c41059f2c536fa4928708ef84585e3d5de06f201d50"
+      }
+    },
+    "trl-1": {
+      "repo": "huggingface/trl",
+      "sha": "dd872e1bc0a1adae06d3629913d112ba23f679e2",
+      "host": "github",
+      "date": "2026-12-16",
+      "license": "Apache-2.0",
+      "licenseFile": "LICENSE",
+      "files": {
+        "trl/trainer/grpo_config.py": "6d7ef4fe8643970564429cb603f1522eb77ac03516827b5fdceb0ef5f70594ab",
+        "trl/trainer/sft_config.py": "f8079a2bca8a11d018c139ec2b08528f37b3f8f0aaf6096b2819b4f9038adc38",
+        "trl/trainer/grpo_trainer.py": "c76ed4ca83902f7c575dc1de63bd573a310624e35876e60657bc5d8dddaac22f",
+        "trl/trainer/utils.py": "2f0ba23387fe96cb60b165479bab49e32976c761be0dbbec08ee7d045444d77f"
+      },
+      "tag": "v1.20.0"
     }
   },
   "screenshots": {
@@ -433,6 +545,26 @@
       "height": 560,
       "sha256": "207604452928a0e5fd1f0dc09757703978df92fd2c404e77a537473d5aaa64a0",
       "captured": "2026-12-15T11:53:24+00:00"
+    },
+    "deepstack": {
+      "model": "vl3",
+      "file": "config.json",
+      "first": 40,
+      "last": 59,
+      "width": 876,
+      "height": 800,
+      "sha256": "6b760509e62fdd97505b8a8deb59f2579411d74833d29b528d8983d1a308b2a0",
+      "captured": "2026-12-16T03:31:23+00:00"
+    },
+    "image-rows": {
+      "model": "qwen4",
+      "file": "processing_qwen4.py",
+      "first": 164,
+      "last": 169,
+      "width": 1644,
+      "height": 240,
+      "sha256": "fc697d9f0607e61938683b693ffec39b2bffd71da9370b15177e91921b8f22ee",
+      "captured": "2026-12-16T03:31:25+00:00"
     }
   }
 }

@@ -11,12 +11,13 @@ export function editFileUrl(contentId: string): string {
 }
 
 /** The correction form, prefilled with the page it is about. */
-export function correctionUrl({ title, url }: { title: string; url: string }): string {
+export function correctionUrl({ title, url, quote }: { title: string; url: string; quote?: string }): string {
   const params = new URLSearchParams({
     template: 'correction.yml',
     title: `[correction] ${title}`,
     page_title: title,
     page_url: url,
   });
+  if (quote) params.set('quote', quote);
   return `${REPO}/issues/new?${params.toString()}`;
 }

@@ -92,9 +92,9 @@
             <svg viewBox="0 0 {4 * (CELL + GAP)} {4 * (CELL + GAP)}" class="grid" role="img" aria-label={blk.title}>
               {#each blk.M as r, i}
                 {#each r as v, j}
-                  <g transform="translate({j * (CELL + GAP)}, {i * (CELL + GAP)})">
-                    <rect width={CELL} height={CELL} rx="3" class="cell" class:neg={v < -0.005} class:bad={bi === 1 && Math.abs(v) > 1.5} style="--a: {shade(v)}" />
-                    <text x={CELL / 2} y={CELL / 2 + 4} class="cv" class:light={shade(v) > 0.45 && !(bi === 1 && Math.abs(v) > 1.5) && v > 0}>{num(v)}</text>
+                  <g class="heat-cell on-surface" style="--level: {shade(v)}" transform="translate({j * (CELL + GAP)}, {i * (CELL + GAP)})">
+                    <rect width={CELL} height={CELL} rx="3" class="cell" class:neg={v < -0.005} class:bad={bi === 1 && Math.abs(v) > 1.5} />
+                    <text x={CELL / 2} y={CELL / 2 + 4} class="cv">{num(v)}</text>
                   </g>
                 {/each}
               {/each}
@@ -164,18 +164,18 @@
   .chart .ms { max-width: none; }
   .grid { width: 9.2rem; display: block; overflow: visible; }
   .chart svg { width: 100%; display: block; overflow: visible; }
-  .cell { fill: color-mix(in srgb, var(--fig-ink) calc(var(--a) * 100%), var(--surface)); stroke: var(--fig-line); stroke-width: 1; transition: fill var(--dur-2) var(--ease-out), stroke var(--dur-2) var(--ease-out); }
+  .cell { fill: var(--heat-color); stroke: var(--fig-line); stroke-width: 1; transition: stroke var(--dur-2) var(--ease-out); }
   .cell.neg { fill: var(--surface); stroke: var(--fig-ink); stroke-dasharray: 3 2; stroke-width: 1.2; }
   .cell.bad { fill: color-mix(in srgb, var(--c-bad) 18%, var(--surface)); stroke: var(--c-bad); stroke-width: 1.5; stroke-dasharray: none; }
   .hg.dragging .cell { transition-duration: 0ms; }
-  .cv { font-size: 10.5px; text-anchor: middle; fill: var(--ink); font-variant-numeric: tabular-nums; }
-  .cv.light { fill: var(--surface); }
+  .cv { font-size: 10.5px; text-anchor: middle; fill: var(--heat-ink); font-variant-numeric: tabular-nums; }
+  .cell:is(.neg, .bad) + .cv { fill: var(--ink); }
   .gl { stroke: var(--fig-line); stroke-width: 1; }
   .gl.one { stroke: var(--fig-soft); stroke-dasharray: 3 3; }
   /* The chart is drawn 350 wide and shown at about 0.7× beside the matrices, so its text is 14.5 units (about 10 px) */
   .yt { font-size: 14.5px; fill: var(--soft); text-anchor: end; }
   .xt { font-size: 14.5px; fill: var(--soft); text-anchor: middle; }
-  .curve { fill: none; stroke: var(--fig-line); stroke-width: 1.3; transition: stroke var(--dur-2) var(--ease-out); }
+  .curve { fill: none; stroke: var(--fig-edge); stroke-width: 1.3; transition: stroke var(--dur-2) var(--ease-out); }
   .curve.cur { stroke: var(--fig-ink); stroke-width: 2; }
   .curve.cur.bad { stroke: var(--c-bad); }
   .now { stroke: var(--fig-soft); stroke-width: 1; stroke-dasharray: 2 3; }

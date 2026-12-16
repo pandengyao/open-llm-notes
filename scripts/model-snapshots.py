@@ -19,7 +19,10 @@ MULTIMODAL = {'chat_template.json', 'preprocessor_config.json'}
 
 ALLOWED = {
     'text': COMMON,
+    'vl2': {'config.json', 'preprocessor_config.json'},
     'vl': COMMON | MULTIMODAL | {'model.safetensors.index.json'},
+    'vl3': {'config.json', 'preprocessor_config.json'},
+    'qwen4': {'config.json', 'preprocessor_config.json', 'processor_config.json'},
     'omni': COMMON | MULTIMODAL | {'added_tokens.json', 'special_tokens_map.json'},
     'sidecar': {'quantize_config.json'},
     'awq': {'config.json'}, 'gptq': {'config.json'}, 'bnb': {'config.json'},
@@ -61,7 +64,22 @@ def check(upstream):
                 assert (q['bits'], q['group_size'], q['quant_method']) == (4, 128, mode)
                 assert q['zero_point'] and q['version'] == 'gemm' if mode == 'awq' else q['sym'] and not q['desc_act']
             continue
-        c, t = data['config.json'], data['tokenizer_config.json']
+        c = data['config.json']
+        if mode in ('vl2', 'vl3', 'qwen4'):
+            p, v = data['preprocessor_config.json'], c['vision_config']
+            assert v['patch_size'] == p['patch_size'] == (14 if mode == 'vl2' else 16)
+            assert v['spatial_merge_size'] == p['merge_size'] == 2
+            assert v['temporal_patch_size'] == p['temporal_patch_size'] == 2
+            if mode == 'vl2':
+                assert v['embed_dim'] == 1280 and v['hidden_size'] == c['hidden_size'] == 3584
+            else:
+                assert v['out_hidden_size'] == c['text_config']['hidden_size']
+                assert v['deepstack_visual_indexes'] == ([8, 16, 24] if mode == 'vl3' else [])
+            if mode == 'qwen4':
+                assert data['processor_config.json']['processor_class'] == p['processor_class'] == 'Qwen4VLProcessor'
+                assert c['text_config']['layer_types'] == (['linear_attention'] * 3 + ['full_attention']) * 10
+            continue
+        t = data['tokenizer_config.json']
         assert t['eos_token'] == '<|im_end|>' and t['chat_template']
         if mode == 'text':
             assert (c['hidden_size'], c['num_attention_heads'], c['num_key_value_heads'],
@@ -92,7 +110,38 @@ def check(upstream):
           (' against Hugging Face.' if upstream else ' offline.'))
 
 
+def check_catalog():
+    """Optional live check of the three comparable dimensions in the built model index."""
+    catalog = json.loads((ROOT / 'dist/knowledge.json').read_text())['models']
+    indexed = json.loads((ROOT / 'src/data/model-config-evidence.json').read_text())
+    assert {m['id'] for m in catalog} == set(indexed) and len(catalog) == len(indexed)
+    for m in catalog:
+        revision = indexed[m['id']]['revision']
+        assert re.fullmatch(r'[a-f0-9]{40}', revision)
+        url = m['config'].replace('/blob/', '/resolve/')
+        assert re.fullmatch(r'https://huggingface\.co/[\w.-]+/[\w.-]+/resolve/' + revision + '/config.json', url), url
+        data = json.loads(subprocess.check_output(['curl', '-fsSL', '--retry', '2', '--max-time', '45',
+                                                  '--max-filesize', '524288', url]))
+        text = data.get('text_config', data)
+        if m['id'] == 'nemotron-3-ultra':
+            # Its MoE-only blocks are not context-processing layers on the model strip.
+            kinds = text['layers_block_type']
+            assert set(kinds) == {'moe', 'mamba', 'attention'}
+            layers = len(kinds) - kinds.count('moe')
+        else:
+            layers = text['num_hidden_layers']
+        observed = (layers, text['hidden_size'], text['num_attention_heads'])
+        expected = (m['contextLayers'], m['hiddenSize'], m['attentionHeads'])
+        assert observed == expected, (m['id'], observed, expected)
+        print(f"{m['id']} {revision[:8]}: {observed}", flush=True)
+    print(f'Checked context layers, hidden size and attention heads for {len(catalog)} pinned profiles.')
+
+
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--upstream', action='store_true')
-    check(parser.parse_args().upstream)
+    parser.add_argument('--catalog', action='store_true', help='Also check pinned profile dimensions online after a build')
+    args = parser.parse_args()
+    check(args.upstream)
+    if args.catalog:
+        check_catalog()

@@ -69,7 +69,7 @@ assert torch.isclose(loss, torch.tensor(4.).log())
 - 若一条回答长 $2$ 个 token，另一条长 $8$ 个，按 token 平均时两条样本的权重为 $1:4$；先各自平均再对样本平均，权重为 $1:1$。梯度累积时也要保持同一分母口径。
 - 训练损失下降不能区分学会指令与记住答案。可按问题来源去重并留出未见的改写和条件反转样本，检查回答是否随输入变化。
 
-**实现依据：** [**Hugging Face TRL 的 SFTTrainer 文档**](https://huggingface.co/docs/trl/sft_trainer) 区分整段序列、仅补全和仅助手消息的损失；图 1 采用其中的回答监督情形，并非所有 SFT 都必须屏蔽提示。
+**实现依据：[TRL v1.20.0 的 SFTConfig](#evidence)。** `completion_only_loss` 默认是 `None`：提示与补全分栏时只监督补全，语言建模数据则监督全序列。`assistant_only_loss` 默认关闭，针对对话数据中的助手消息。多轮对话里，补全的边界和助手角色的边界未必重合。复核图 1 时应检查移位后的有效标签，而不是只看配置名。
 
 ## 低秩更新与量化主干
 

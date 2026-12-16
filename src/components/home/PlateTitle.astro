@@ -1,0 +1,16 @@
+---
+// Style the two halves of a formal title without shortening its accessible name.
+import { richTitle } from '../../lib/rich';
+
+interface Props { title: string }
+const { title } = Astro.props;
+const split = title.indexOf('：');
+const subject = split < 0 ? title : title.slice(0, split);
+const claim = split < 0 ? '' : title.slice(split + 1);
+---
+<span class="subject" set:html={richTitle(subject)} />{claim && <><span class="sr-only">：</span><span class="claim" set:html={richTitle(claim)} /></>}
+<style>
+  .subject { color: var(--ink); font: 650 var(--t-object)/1.45 var(--font-ui); }
+  .claim { display: block; color: var(--soft); font: 450 var(--t-ui)/1.6 var(--font-ui); margin-top: var(--space-1); }
+  :global(a:is(:hover,:focus-visible,:target)) .subject { color: var(--accent); text-decoration: underline; text-underline-offset: .25em; }
+</style>

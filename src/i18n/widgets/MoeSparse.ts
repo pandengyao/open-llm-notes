@@ -4,6 +4,7 @@ import { widgetText } from '../widget-text';
 
 const zh = {
   experts: '每层路由专家',
+  tickV3: 'V3',
   expertsValue: (n: number) => `${n} 个路由专家`,
   unit: '个',
   dense: { title: '加宽的稠密 FFN', sub: '参数一样多，每个 token 全部用到', label: (n: number) => `稠密 FFN：${n} 份参数全部参与计算` },

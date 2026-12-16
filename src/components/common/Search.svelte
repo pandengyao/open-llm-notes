@@ -6,7 +6,7 @@
   import { fade } from 'svelte/transition';
   import { appear, t } from '../../lib/motion';
 
-  interface Item { title: string; sub: string; q: string; extra?: string; href: string; kind: string; ready?: boolean }
+  interface Item { title: string; sub: string; q: string; extra?: string; href: string; kind: string; domain?: string; ready?: boolean }
   let { items }: { items: Item[] } = $props();
 
   let open = $state(false);
@@ -141,10 +141,10 @@
           {/each}
         </div>
         <ul class="results" id="search-list" role="listbox" bind:this={list}>
-          <li class="hl" class:on={hl.on} class:jump={!glide} aria-hidden="true" style="transform: translateY({hl.y}px); height: {hl.h}px"></li>
+          <li class="hl" data-domain={results[active]?.domain} class:on={hl.on} class:jump={!glide} aria-hidden="true" style="transform: translateY({hl.y}px); height: {hl.h}px"></li>
           {#each results as r, i (r.href)}
             {#if headOf(i)}<li class="head" role="presentation">{headOf(i)}</li>{/if}
-            <li role="option" id={rid(i)} aria-selected={i === active}>
+            <li role="option" data-domain={r.domain} id={rid(i)} aria-selected={i === active}>
               <a href={r.href} data-i={i} tabindex="-1" class:active={i === active} onmouseenter={() => move(i)} onmousedown={(e) => e.preventDefault()}>
                 <span class="kind">{r.kind}{#if r.kind === '组件' && !r.ready}<br />简短回答{/if}</span>
                 <span class="tt">{r.title}{#if r.sub && r.sub !== r.title}<span class="sub">{r.sub}</span>{/if}</span>
@@ -167,6 +167,7 @@
     background: var(--surface); color: var(--soft); font: inherit; font-size: 0.86rem; cursor: pointer;
     transition: border-color var(--dur-1) var(--ease-out), transform var(--dur-1) var(--ease-out);
   }
+  .trigger:hover { border-color: var(--soft); }
   .trigger:active { transform: scale(0.99); }
   .trigger > span { flex: 1; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   kbd { font-family: var(--font-ui); font-size: 0.72rem; color: var(--soft); padding: 0.1rem 0.4rem; border: 1px solid var(--line); border-radius: 5px; background: var(--bg); }
@@ -179,16 +180,18 @@
     border: 1px solid var(--line); box-shadow: var(--shadow); overflow: hidden;
   }
   .field { display: flex; align-items: center; gap: 0.7rem; padding: 0 1rem; height: 3.25rem; border-bottom: 1px solid var(--line); color: var(--soft); }
+  .field:focus-within { border-color: var(--accent); }
   .field input { flex: 1; min-width: 0; border: none; outline: none; background: transparent; font: inherit; font-size: 1rem; color: var(--ink); }
   .results { position: relative; list-style: none; margin: 0; padding: 0.4rem; max-height: min(62dvh, calc(100dvh - 12rem)); overflow-y: auto; }
   .results a { position: relative; z-index: 1; display: grid; grid-template-columns: 2.5rem minmax(0, 1fr); column-gap: 0.75rem; padding: 0.6rem 0.75rem; border-radius: var(--r-sm); }
   .results a:focus-visible { outline-offset: -2px; }
   /* Highlight plate: a background beneath all the results that moves whenever the selected item changes */
-  .hl { position: absolute; z-index: 0; top: 0; left: 0.4rem; right: 0.4rem; border-radius: var(--r-sm); background: var(--brand-wash); opacity: 0; pointer-events: none; }
-  .hl.on { opacity: 1; }
+  .hl { position: absolute; z-index: 0; top: 0; left: 0.4rem; right: 0.4rem; border-radius: var(--r-sm); background: var(--accent-wash); opacity: 0; pointer-events: none; }
+  .hl.on { opacity: 1; border-inline-start: 2px solid var(--accent); }
   .hl { transition: transform var(--dur-1) var(--ease-move), height var(--dur-1) var(--ease-move); }
   .hl.jump { transition: none; }
-  .kind { grid-row: 1 / 3; align-self: center; font-size: 0.72rem; color: var(--soft); }
+  .kind { grid-row: 1 / 3; align-self: center; font-size: var(--t-caption); color: var(--soft); }
+  [data-domain] .kind { color: var(--accent); }
   .tt { overflow-wrap: anywhere; color: var(--ink); font-weight: 600; font-size: 0.92rem; }
   .sub { font-weight: 400; color: var(--soft); margin-left: 0.5rem; font-size: 0.82rem; }
   .q { font-size: 0.82rem; color: var(--soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -197,7 +200,7 @@
   .filters { display: flex; flex-wrap: wrap; gap: 0.35rem; padding: 0.5rem 0.9rem; border-bottom: 1px solid var(--line); }
   .filters button { background: transparent; border: 1px solid transparent; border-radius: var(--r-sm); color: var(--soft); padding: 0.25rem 0.65rem; font: inherit; font-size: 0.84rem; cursor: pointer; }
   .filters button:hover { color: var(--ink); background: var(--wash); }
-  .filters button[aria-pressed='true'] { color: var(--brand); background: var(--brand-wash); border-color: var(--brand-line); }
+  .filters button[aria-pressed='true'] { color: var(--accent); background: var(--accent-wash); border-color: var(--accent-line); }
   .close { display: grid; place-items: center; width: 2rem; height: 2rem; padding: 0; border: 0; border-radius: var(--r-sm); color: var(--soft); background: transparent; cursor: pointer; }
   .close:hover { background: var(--wash); color: var(--ink); }
   .ctrl-key { display: none; }

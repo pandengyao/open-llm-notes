@@ -1,7 +1,7 @@
 ---
 title: 视觉语言模型：图像占位展开与跨模态对齐
 navTitle: VLM 图文对齐
-keywords: [视觉语言模型, Qwen2.5-VL, safetensors, model.safetensors.index.json, weight_map, 视觉投影]
+keywords: [视觉语言模型, Qwen2-VL, Qwen2.5-VL, Qwen3-VL, DeepStack, Qwen4VLProcessor, image_grid_thw, processing_qwen4.py, safetensors, model.safetensors.index.json, weight_map, 视觉投影]
 prerequisites: [zh/vit, zh/position-encoding]
 question: 一张图在对话模板里只占一个标记，为什么进入语言主干后却要占几十个位置？
 takeaway: 图像占位符标记插入点，视觉网格与合并倍率决定特征行数；行数对齐、通道投影和语义对齐分别解决不同的问题。
@@ -12,6 +12,7 @@ import TraceFigure from '../../../components/common/TraceFigure.astro';
 import MechanismPlate from '../../../components/common/MechanismPlate.astro';
 import PartLink from '../../../components/common/PartLink.astro';
 import ConfigSample from '../../../components/common/ConfigSample.astro';
+import VisionGrid from '../../../components/common/VisionGrid.astro';
 
 在 Qwen2.5-VL-7B-Instruct 的对话模板中，图片内容写作 `<|vision_start|><|image_pad|><|vision_end|>`。只看模板，会以为一张图片固定占三个位置。可是把输入图像的宽度翻倍，语言模型预填充时需要处理的位置也可能增加。变化发生在哪里？
 
@@ -74,6 +75,43 @@ assert len(positions(4, 12)) + 3 == 15
 索引里有 $729$ 条映射。`visual.merger.mlp.2.weight` 的列数是 $4\times1280$，行数正是语言宽度 $3584$。这给图 1 中的空间合并提供了独立核对：每四块合成一行，投影后每行有 $3584$ 个分量。图 3 中的文件分片是**存储布局**，与推理时是否做 <PartLink id="parallelism" label="张量并行" /> 无关。
 
 <FileEvidence model="safe" files={['README.md']} />
+
+## 视觉编码器的演进：序列长度与融合深度
+
+<h3 id="vision-evolution">同一张图，哪些计算发生了变化？</h3>
+
+把**处理后**的高、宽固定为 $224\times448$ 像素。这两个边长既能被 $28$ 整除，也能被 $32$ 整除。以一张静态图为例，空间块边长为 $P$、合并边长为 $m$，每个合并位置覆盖的像素区域边长为 $Pm$。换用 $P=16$ 而不是 $14$，保持 $m=2$，位置数之比为 $(14/16)^2=49/64$。图 4 可以把高度单独翻倍，检验这个比值。
+
+<VisionGrid locale="zh" caption="图 4　固定宽度，只改变高度。合并后的行数由网格决定，每行宽度则取决于所接的语言主干。日期采用官方发布公告，不是仓库创建日。" />
+
+**Qwen2-VL → Qwen2.5-VL：位置数不变，视觉层的计算量变了。** 两个 7B 检查点都先得到 $16\times32=512$ 个图像块，合并后都是 $128$ 行。区别发生在合并之前。前者的视觉层在这张图上做全局注意力；后者的 `window_size` 是 $112$ 像素，一个窗口容纳 $8\times8=64$ 个块，只有 `fullatt_block_indexes` 指定的四层仍看全图。
+
+对这个刚好铺满八个窗口的例子，每头、每层的分数对数从 $512^2=262\,144$ 降至 $8\times64^2=32\,768$。局部层无法直接在不同窗口间传递内容，因此保留跨窗口的全局层。合计 $32$ 层，分数对数的比值为 $(4+28/8)/32=23.4375\%$。这只比较逻辑上的查询与键配对，不含投影、重排、前馈网络或内核开销，**不是耗时比**。
+
+<ConfigSample model="vl2" fields={['vision_config.embed_dim','vision_config.hidden_size','vision_config.patch_size','vision_config.spatial_merge_size']} />
+<ConfigSample model="vl" anchor="config-vl-windows" fields={['vision_config.hidden_size','vision_config.out_hidden_size','vision_config.window_size','vision_config.fullatt_block_indexes']} />
+
+这两份配置还揭示了一个容易误读的变化。Qwen2-VL 的视觉内部宽度是 `embed_dim`，合并输出宽度才叫 `hidden_size`；在 Qwen2.5-VL 中，它们分别改称 `hidden_size` 和 `out_hidden_size`。若只对比同名字段，会把没变的 $1280\rightarrow3584$ 投影误读为模型变窄。**核对依据：Wang 等，2024，arXiv 2409.12191；Bai 等，2025，arXiv 2502.13923，§2.1。** [对应源码及行号](#evidence)采用同一版 Transformers，避免把库版本变动误判为模型差异。
+
+**Qwen2.5-VL → Qwen3-VL：融合次数不等于序列长度。** 这个 8B 检查点用 $16$ 像素块，得到 $14\times28=392$ 块、$98$ 行。所核对的视觉前向不再按上述列表切换窗口。图 5 的三项索引指定额外取出特征的视觉层，不是三个新的图像段。
+
+<FileEvidence model="vl3" shot="deepstack" alt="Qwen3-VL-8B-Instruct 的视觉配置：索引 8、16、24，合并输出宽度 4096，块边长 16。" caption="图 5　配置第 41–45 行指定中间特征；第 55–57 行指定合并后的宽度、分块与合并倍率。" />
+
+DeepStack 给语言模型提供了绕过视觉末层的路径。索引从零开始，三层输出各有独立合并器；语言主干在前三层分别对**已有视觉位置**做一次加法。若 $I$ 是这张图对应的有序位置集合，每次加法为 $H[I,:]\leftarrow H[I,:]+F$，其中 $H$ 是该语言层的隐藏状态，$F\in\mathbb R^{98\times4096}$。额外代价是三路投影和特征传递，不是把自注意力的视觉段从 $98$ 行扩展到 $392$ 行。
+
+**论文测量与解释：Bai 等，2025，arXiv 2511.21631，§2.2、表 12。** 内部 15B-A2B 模型预训练 2000 亿 token、未经后训练，在验证集上的平均分从 $74.7$ 到 $76.0$，但 TVQA 从 $80.6$ 到 $80.5$。作者将整体改善归因于融合多层视觉信息。这不能当作图 5 的 8B 指令版提升幅度，也不是跨代整机对比。
+
+<h3 id="vision-frontier">Qwen4-35B-A3B：相同的行数，不同的注入路径</h3>
+
+图 4 最后两行都保留 $98$ 个位置，但这份 Qwen4 配置的 `deepstack_visual_indexes` 是空列表，合并输出宽度为 $2048$。在所核对的 Transformers 前向里，视觉块循环结束后才调用合并器。图 6 则是**模型仓库的处理器源码**：它只决定占位次数，不决定视觉层怎样融合。不能从这个差异反推移除中间注入的训练动机或效果。
+
+<ConfigSample model="qwen4" fields={['vision_config.deepstack_visual_indexes','vision_config.patch_size','vision_config.out_hidden_size','text_config.hidden_size']} />
+
+<FileEvidence model="qwen4" files={['processor_config.json','preprocessor_config.json']} shot="image-rows" alt="replace_image_token 将网格元素的乘积整除空间合并倍率的平方，再重复图像标记。" caption="图 6　处理器第 164–169 行。索引 image_idx 选择当前图像，计数从它自己的网格读取。" />
+
+**本站复算。** 对图 4 的四份 `preprocessor_config.json`，统一用 `Qwen2VLImageProcessor` 处理纯色 RGB 图。每行依次列出检查点短名、输入尺寸、实测网格和按配置换算的合并行数。没有执行仓库自定义代码、合并器或语言模型；这项实验检验形状，不检验图像理解。视频另需核对时间分块和 <PartLink id="mrope" label="时间坐标" />。
+
+<FileRun id="vision_grid" />
 
 ## 形状对齐与语义对齐
 

@@ -117,7 +117,7 @@
   .bar.on:not(.bad) { fill: var(--fig-ink); }
   .bar.on.bad { fill: color-mix(in srgb, var(--c-bad) 40%, var(--surface)); }
   .hit { fill: transparent; cursor: pointer; outline: none; }
-  .hit:focus-visible { stroke: var(--brand); stroke-width: 1.5; }
+  .hit:focus-visible { stroke: var(--accent); stroke-width: 1.5; }
   .sel { fill: none; stroke: var(--fig-soft); stroke-width: 1; stroke-dasharray: 2 3; pointer-events: none; transition: x var(--dur-2) var(--ease-move); }
 
   .readout { max-width: 44rem; margin: 1rem auto 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 2rem; row-gap: 0.6rem; align-items: start; }

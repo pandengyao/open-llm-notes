@@ -5,10 +5,15 @@ export default {
   predictPrompt: '先猜一猜',
   reset: '再猜一次',
   nav: {
-    structure: '模型结构',
     models: '热门模型',
+    structure: '模型结构',
     systems: '工程实现',
     'post-training': '后训练',
+  },
+  modelDirectory: {
+    featured: '精选模型',
+    jump: '按架构查找',
+    jumpLabel: '按架构查找，跳到第一个注意力分组',
   },
   shell: {
     skip: '跳到正文',

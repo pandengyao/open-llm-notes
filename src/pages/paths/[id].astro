@@ -1,6 +1,8 @@
 ---
 import Base from '../../layouts/Base.astro';
 import { learningPaths, flashKernel } from '../../data/learning';
+import { investigations } from '../../data/investigations';
+import { sectionOf } from '../../data/nav';
 import { partById } from '../../data/parts';
 import { articleTitles } from '../../lib/titles';
 import { pageOf, pathOf } from '../../data/articles';
@@ -22,8 +24,10 @@ const titles = await articleTitles();
       <p class="lead">{path.goal}</p>
     </header>
     <dl class="brief">
-      <div><dt>前置知识</dt><dd>{path.prerequisite} {path.prior?.map((part) => <a href={base + pathOf(part)} set:html={rich(partById[part].name)} />)}</dd></div>
+      <div><dt>前置知识</dt><dd>{path.prerequisite} {path.prior?.map((part) => <a data-domain={sectionOf(part)} href={base + pathOf(part)} set:html={rich(partById[part].name)} />)}</dd></div>
       <div><dt>学完能做什么</dt><dd>{path.outcome}</dd></div>
+      {investigations.filter(item => item.path === path.id).map(item =>
+        <div><dt>对照验证</dt><dd><a href={`${base}paths/#${item.id}`}>{item.question}</a></dd></div>)}
     </dl>
     <section aria-labelledby="steps-title" class="route">
       <h2 id="steps-title">推荐顺序</h2>
@@ -36,7 +40,7 @@ const titles = await articleTitles();
             </div>
           </li>
         ) : (
-          <li>
+          <li data-domain={sectionOf(step.topic)}>
             <a class="step-title" title={titles.get(pageOf(step.topic))} href={base + pathOf(step.topic, step.anchor)} set:html={rich(step.label ?? titles.get(pageOf(step.topic)) ?? partById[step.topic].name)} />
             <div><p class="question">{step.question}</p>
               {path.id === 'attention-kernel' && step.anchor === '四代版本各自解决的瓶颈' && <p>读前向内核的 <code>compute_attn_1rowblock</code>，定位读取 K/V 的循环、<code>softmax_rescale_o</code> 和累加输出的矩阵乘法。</p>}
@@ -69,16 +73,16 @@ const titles = await articleTitles();
   .route ol { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--rule); }
   .route li { padding-block: var(--space-3); display: grid; align-items: baseline; gap: var(--space-1) var(--space-4); grid-template-columns: minmax(10rem, 1fr) minmax(0, 2fr); border-bottom: 1px solid var(--line); }
   .step-title { font-weight: 650; color: var(--ink); }
-  a.step-title:hover { color: var(--brand); text-decoration: underline; text-underline-offset: 0.2em; }
+  a.step-title:hover { color: var(--accent); text-decoration: underline; text-underline-offset: 0.2em; }
   .route p { margin: 0; line-height: 1.65; }
   .question { color: var(--text); }
   .question + p { color: var(--soft); margin-top: var(--space-1); }
   .step-links:not(:empty) { display: flex; flex-wrap: wrap; margin-top: var(--space-1); gap: 0 var(--space-3); }
   .step-links a { font-size: 0.88rem; }
-  .step-links a, .brief a, .transfer a, .paths-link { color: var(--brand); }
+  .step-links a, .brief a, .transfer a, .paths-link { color: var(--accent); }
   .transfer { margin-block: var(--space-8); padding: var(--space-4); border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); }
   .transfer p { line-height: 1.7; }
-  summary { color: var(--brand); cursor: pointer; }
+  summary { color: var(--accent); cursor: pointer; }
   @media (max-width: 40rem) {
     .route li, .brief div { grid-template-columns: minmax(0, 1fr); }
     .brief { gap: var(--space-3); }

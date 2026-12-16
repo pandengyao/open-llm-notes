@@ -12,12 +12,12 @@
   import type { Model } from '../../data/models';
   import layerPatterns from '../../data/layer-patterns.json';
   import { archGroups, partNote } from '../../data/models';
-  import { reveal, t } from '../../lib/motion';
+  import { t } from '../../lib/motion';
   import ModelPicker from '../common/ModelPicker.svelte';
   import { fade } from 'svelte/transition';
+  import { layerKey, modelPath, variants } from '../../data/model-readings';
   import { tone, toneLabel, kindAlias, byKind } from '../../data/tones';
   import { essence } from '../../data/essence';
-  import { pathOf } from '../../data/articles';
   import type { Locale } from '../../i18n';
   import { modelDiagramText } from '../../i18n/model-diagram';
   // The hover caption only fits two lines: use the first sentence of the essence
@@ -110,14 +110,14 @@
   // The component each block maps to: the basic page for the generic architecture, or what the selected model actually uses
   // Merge the layer-strip kinds into a few display classes (CSA2's three modes become one)
   let showKinds = $derived([...new Set([...kinds].sort(byKind).map((k) => (k.startsWith('csa2') ? 'csa2' : k)))]);
-  let attnIds = $derived(model ? [...new Set(showKinds.map((k) => (k === 'csa2' ? 'csa' : kindAlias[k]?.page ?? k)))] : ['attention']);
+  const pageOf = (id: string) => model ? layerKey(model, id) : id;
+  let attnIds = $derived(model ? [...new Set(showKinds.map(pageOf))] : ['attention']);
   let ffnId = $derived(model?.ffn.parts.includes('moe') ? 'moe' : 'swiglu');
   // When the position encoding is not stated (only listed in related), link to the RoPE page with the label “未写明” (unspecified)
   let posUnknown = $derived(!!model?.related?.includes('rope'));
-  let posId = $derived(posUnknown ? 'rope' : model?.position.includes('nope') || (model && model.position.length === 0) ? 'nope' : 'rope');
+  let posId = $derived(model?.position.includes('relative-bias') ? 'relative-bias' : model?.position.includes('mrope') ? 'mrope' : posUnknown ? 'rope' : model?.position.includes('nope') ? 'nope' : 'rope');
 
-  const nameOf = (id: string) => (id === 'csa2' ? 'CSA2' : kindAlias[id]?.name ?? byId[id]?.name ?? id);
-  const pageOf = (id: string) => (id === 'csa2' ? 'csa' : kindAlias[id]?.page ?? id);
+  const nameOf = (id: string) => (id === 'csa2' ? 'CSA2' : kindAlias[id]?.name ?? variants[pageOf(id)]?.name ?? byId[id]?.name ?? id);
   // When different layers use different attention, write it on two lines and note that the types alternate by layer rather than both being used in every layer
   let attnLines = $derived(model ? showKinds.map(nameOf) : [s.attention]);
   let attnSub = $derived.by(() => {
@@ -128,6 +128,7 @@
       const other = showKinds.find((k) => k !== 'gated-deltanet' && k !== 'kda' && k !== 'mamba');
       return s.attnLinear(lin, kinds.includes('mamba'), layers.length - lin, other ? nameOf(other) : null);
     }
+    if (kinds.includes('block-sparse')) return s.attnBlocks(a.indexBlocks!);
     if (kinds.includes('dsa')) return s.attnDsa(a.indexTopk!);
     if (kinds.includes('mla')) return s.attnMla(a.kvLoraRank!, a.ropeDim!);
     if (showKinds.includes('csa2')) return s.attnCsa2(a.slidingWindow!, a.indexTopk!);
@@ -142,7 +143,7 @@
   let streams = $derived(model?.residual?.streams ?? 1);
   let streamLabel = $derived(model?.residual ? s.streamWide(model.residual.streams, model.residual.name) : s.stream);
   let streamSub = $derived(model?.residual ? s.streamSubWide : s.streamSub);
-  let posLabel = $derived(posUnknown ? s.posUnknown : model && model.position.length === 0 ? s.posBias : model?.position.includes('nope') ? 'NoPE' : model?.ropeOnly ? (model.id.startsWith('qwen') ? s.posPartialQwen : model.id.startsWith('gemma') ? s.posPartialGemma : s.posPartial) : 'RoPE');
+  let posLabel = $derived(posUnknown ? s.posUnknown : model?.position.includes('relative-bias') ? s.posBias : model?.position.includes('nope') ? 'NoPE' : model?.ropeOnly ? (model.id.startsWith('qwen') ? s.posPartialQwen : model.id.startsWith('gemma') ? s.posPartialGemma : s.posPartial) : 'RoPE');
   // Rough text width in viewBox units: CJK characters are one em wide, Latin about 0.56 em (system UI faces)
   const textW = (text: string, size: number) => [...text].reduce((w, ch) => w + (/[\u2e80-\u9fff\uff00-\uffef]/.test(ch) ? 1 : 0.56) * size, 0);
   // The position capsule fits its label; “除以 √d” sits to its right (from x = 636), so a long capsule grows leftward
@@ -159,7 +160,6 @@
   });
 
   // On a model switch, only labels whose content actually changed are briefly emboldened with a highlight flashing beneath, so readers can see exactly what changed.
-  // Not ink-green: on this diagram ink-green means “has a written page” (the “除以 √d” label).
   // Each field has its own counter, incremented only on change; {#key} replays the animation based on it.
   let bump = $state({ attn: 0, attnSub: 0, ffn: 0, ffnSub: 0, ffnSub2: 0, ffnNote: 0, stream: 0, pos: 0, n: 0, hidden: 0 });
   let snap: Record<string, string> | null = null;
@@ -208,18 +208,19 @@
     snapShort = nowShort;
   });
 
-  const href = (id: string) => base + pathOf(id);
-  const isReady = (id: string) => ready.includes(id);
+  const href = (id: string) => base + modelPath(id === 'hyper-connections' && model?.extras.includes('gated-residual') ? 'gated-residual' : id);
+  const isReady = (id: string) => ready.includes(variants[id]?.topic ?? id);
   const on = (id: string) => () => (hover = id);
   // Hover title: for layers without a page of their own, such as QSA and CSA2, state which class they belong to and which page they link to
   // The residual stream has no component page of its own, so it supplies its own hover caption
   const STREAM_TEXT = s.streamText;
   const hoverName = (id: string) => {
     if (id === 'residual-stream') return model?.residual ? s.streamNameWide(model.residual.name, model.residual.streams) : s.streamName;
-    if (model && id === 'dsa' && kinds.includes('qsa') && !kinds.includes('dsa')) return s.qsaName;
-    if (model && id === 'csa' && showKinds.includes('csa2')) return s.csa2Name;
+    if (id === 'qsa' || id === 'qsa-next') return s.qsaName;
+    if (id === 'csa2') return s.csa2Name;
     if (model && id === 'rope' && posUnknown) return s.ropeUnknownName;
-    if (model && id === 'nope' && model.position.length === 0) return s.biasName;
+    if (id === 'relative-bias') return s.biasName;
+    if (variants[id]) return variants[id].name;
     return byId[id].full ?? byId[id].name;
   };
   const isDim = (ids: string[]) => hover !== null && !ids.includes(hover);
@@ -252,13 +253,13 @@
        The state caption follows it in the DOM (screen readers hear what changed right after picking); on wide screens
        CSS order shows it under the diagram, where hovering a block describes it. It is not focusable, so tab order is unchanged. -->
   <div class="models">
-    <ModelPicker value={modelId} onpick={pick} general label={s.pickLabel} />
+    <ModelPicker {locale} value={modelId} onpick={pick} general label={s.pickLabel} />
   </div>
   <p class="hint" aria-live="polite">
-      {#if hover && (byId[hover] || hover === 'residual-stream')}
+      {#if hover && (byId[hover] || variants[hover] || hover === 'residual-stream')}
         {@const own = hover === 'residual-stream' ? undefined : model ? partNote(model, hover, layers) : undefined}
         <span class="hint-name" class:solo={!isReady(hover)}>{hoverName(hover)}</span>
-        {#if own}<span class="hint-q"><span class="hint-in">{s.inModel(model?.name ?? '')}</span>{own}</span>{:else if hover === 'residual-stream'}<span class="hint-q">{STREAM_TEXT}</span>{:else}<span class="hint-q">{firstSentence(essence[hover]?.text) ?? byId[hover].question}</span>{/if}
+        {#if own}<span class="hint-q"><span class="hint-in">{s.inModel(model?.name ?? '')}</span>{own}</span>{:else if hover === 'residual-stream'}<span class="hint-q">{STREAM_TEXT}</span>{:else}<span class="hint-q">{firstSentence(essence[hover]?.text) ?? byId[variants[hover]?.topic ?? hover].question}</span>{/if}
         {#if isReady(hover)}<span class="hint-tag ok">{s.read}</span>{/if}
       {:else if model}
         <span class="hint-name solo">{s.showing(model.name)}</span>
@@ -313,7 +314,7 @@
           <a class="v-norm" href={href('rmsnorm')} onfocus={on('rmsnorm')} aria-label="Norm · {s.aria.norm}">Norm</a>
           <div class="v-col">
             {#if attnLines.length > 1}
-              <div class="v-op split">
+              <div class="v-op attn split">
                 <a href={href(attnIds[0])} onfocus={on(attnIds[0])}>
                   {#key bump.attn}<span class="v-op-t" class:fresh-h={bump.attn > 0}>{attnLines[0]}</span>{/key}
                   <span class="v-go" aria-hidden="true"></span>
@@ -327,7 +328,7 @@
                 </a>
               </div>
             {:else}
-              <a class="v-op" href={href(attnIds[0])} onfocus={on(attnIds[0])}>
+              <a class="v-op attn" href={href(attnIds[0])} onfocus={on(attnIds[0])}>
                 <span class="v-op-txt">
                   {#key bump.attn}<span class="v-op-t" class:fresh-h={bump.attn > 0}>{attnLines[0]}</span>{/key}
                   {#key bump.attnSub}<span class="v-op-s" class:fresh-h={bump.attnSub > 0}>{attnSub}</span>{/key}
@@ -345,7 +346,7 @@
         <div class="v-row v-branch">
           <a class="v-norm" href={href('rmsnorm')} onfocus={on('rmsnorm')} aria-label="Norm · {s.aria.norm}">Norm</a>
           <div class="v-col">
-            <a class="v-op" href={href(ffnId)} onfocus={on(ffnId)}>
+            <a class="v-op ffn" href={href(ffnId)} onfocus={on(ffnId)}>
               <span class="v-op-txt">
                 {#key bump.ffn}<span class="v-op-t" class:fresh-h={bump.ffn > 0}>{ffnLabel}</span>{/key}
                 <span class="v-op-s">{#key bump.ffnSub}<span class:fresh-h={bump.ffnSub > 0}>{ffnSub}</span>{/key}{#if ffnSub2}{' '}{#key bump.ffnSub2}<span class:fresh-h={bump.ffnSub2 > 0}>{ffnSub2}</span>{/key}{/if}</span>
@@ -396,7 +397,7 @@
     <svg viewBox="28 0 1226 296" class="fig" class:has-model={!!model} bind:this={svgEl}>
       <defs>
         <marker id="md-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-          <path d="M 0 0 L 10 5 L 0 10 Z" fill="var(--fig-soft)" />
+          <path d="M 0 0 L 10 5 L 0 10 Z" fill="var(--c-flow)" />
         </marker>
         <marker id="md-arrow-r" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
           <path d="M 0 0 L 10 5 L 0 10 Z" fill="var(--c-residual)" />
@@ -445,7 +446,7 @@
           {/each}
         {/each}
         {#key bump.stream}<text x={L0 + 14} y={Y + 28} class="note stream-note" class:fresh={bump.stream > 0}>{streamLabel}</text>{/key}
-        <text x={L0 + 14} y={Y + 43} class="note stream-sub">{streamSub}</text>
+        <text x={L0 + 14} y={Y + 49} class="note stream-sub">{streamSub}</text>
       </a>
 
         <!-- Attention branch: splits off the trunk → Norm → attention → added back to the trunk -->
@@ -456,7 +457,7 @@
         </a>
         <a href={href(attnIds[0])} onmouseenter={on(attnIds[0])} onfocus={on(attnIds[0])} class="hit" class:dim={isDim(attnIds)} aria-label={attnLines[0]}>
           <line x1="446" y1="98" x2="464" y2="98" class="branch" marker-end="url(#md-arrow)" />
-          <rect x="466" y="62" width="200" height="72" rx="9" class="op attn" class:split={attnLines.length > 1} />
+          <rect x="466" y="62" width="200" height="72" rx="9" class="op attn" />
           {#if attnLines.length > 1}<rect x="467" y="63" width="198" height="35" rx="8" class="half" class:on={hover === attnIds[0]} />{/if}
           {#each Array(model ? 0 : 5) as _, r}
             {#each Array(5) as _, c}
@@ -525,7 +526,7 @@
         </a>
         <line x1="1014" y1={Y} x2="1028" y2={Y} class="branch" marker-end="url(#md-arrow)" />
         <a href={href('lm-head')} onmouseenter={on('lm-head')} onfocus={on('lm-head')} class="hit" aria-label={s.aria.head}>
-          <rect x="1030" y={Y - 18} width="66" height="36" rx="8" class="op ffn" />
+          <rect x="1030" y={Y - 18} width="66" height="36" rx="8" class="op output" />
           <!-- The box is 66 wide; a longer label (English “LM head”) drops to the smaller op-t size to keep its margins -->
           <text x="1063" y={Y + 5} class="op-t" class:sm={textW(s.head, 15.5) > 50}>{s.head}</text>
         </a>
@@ -549,8 +550,9 @@
   </div>
 
   {#if model}
-    <div class="detail" transition:reveal={{ d: 3 }}>
-      <!-- Switching models: the layer strip and caption cross-fade as a whole instead of “morphing” model A's layer 20 into model B's layer 20 -->
+    <div class="detail">
+      <!-- Fade the new strip only. Animating its height would move the next
+           chapter's links while the reader is trying to follow them. -->
       {#key model.id}<div class="detail-in" in:fade={t(2)}>
       <div class="strip-head">
         <span class="strip-title">{s.stripTitle(model.name)}</span>
@@ -581,10 +583,10 @@
 </figure>
 
 <style>
-  .diagram { margin: 0; display: flex; flex-direction: column; padding: 1.6rem 0 0; border-top: 1px solid var(--ink); }
+  .diagram { margin: 0; display: flex; flex-direction: column; padding: var(--space-6) 0 0; border-top: 1px solid var(--ink); }
   .head { display: flex; flex-wrap: wrap; align-items: baseline; gap: .5rem 1.5rem; }
   .head h2 { font-family: var(--font-serif); font-size: 1.45rem; margin: 0; letter-spacing: 0; }
-  .lede { margin: 0; max-width: 72ch; font-size: var(--t-ui); color: var(--soft); text-wrap: pretty; }
+  .lede { margin: 0; max-width: var(--reading-line); font-size: var(--t-ui); color: var(--soft); text-wrap: pretty; }
   .models { position: relative; z-index: 2; margin: 1.25rem 0 0; padding: .8rem 0; border-block: 1px solid var(--line); }
   .pan-nav { display: none; }
   .canvas { margin: 0 -1rem; }
@@ -596,10 +598,11 @@
   .hit, .dim, g { transition: opacity var(--dur-2) var(--ease-out); }
   /* Block titles are underlined on hover and keyboard focus: even in a static diagram it must be clear what is clickable */
   .hit:hover .cap, .hit:focus-visible .cap { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
-  /* Hovering a block dims the others to 0.5: it is clear which block is meant, without the whole diagram flickering */
-  .dim { opacity: 0.76; }
+  /* Keep neighboring small labels readable while emphasizing the active branch. */
+  .dim { opacity: .96; }
+  .hit:is(:hover, :focus-visible) :is(.op-t, .norm-t, .pos-t, .ready-t, .stream-note) { text-decoration: underline; }
   .hit-bg { fill: transparent; transition: fill var(--dur-1) var(--ease-out), stroke var(--dur-1) var(--ease-out); }
-  .hit:hover .hit-bg, .hit:focus-visible .hit-bg { fill: var(--brand-wash); stroke: var(--brand-line); }
+  .hit:hover .hit-bg, .hit:focus-visible .hit-bg { fill: var(--accent-wash); stroke: var(--accent-line); }
   .hit:focus-visible { outline: none; }
 
   .cap { font-size: 14.5px; fill: var(--ink); font-weight: 600; text-anchor: middle; }
@@ -609,37 +612,36 @@
   .stream-hit:hover .stream-band, .stream-hit:focus-visible .stream-band { fill: color-mix(in srgb, var(--c-residual) 18%, var(--surface)); }
   .shape { font-size: 13.5px; font-variant-numeric: tabular-nums; fill: var(--fig-ink); }
 
-  .tok { fill: var(--surface); stroke: var(--fig-soft); stroke-width: 1; }
+  .tok { fill: var(--c-token-fill); stroke: var(--c-token-edge); stroke-width: 1; }
   .tok-t { font-family: var(--font-serif); font-size: 15.5px; fill: var(--ink); text-anchor: middle; }
-  .cell { fill: var(--fig-ink); }
+  .cell { fill: var(--c-embedding); }
 
-  .flow { stroke: var(--fig-soft); stroke-width: 1.5; }
+  .flow { stroke: var(--c-flow); stroke-width: 1.5; }
   .stream { fill: none; stroke: var(--c-residual); stroke-width: 3; stroke-linecap: round; opacity: 0.85; }
-  .stream.fan { stroke-width: 1.25; opacity: 0.55; }
-  .stream-band { fill: color-mix(in srgb, var(--c-residual) 10%, var(--surface)); }
-  .lane { fill: none; stroke: var(--c-residual); stroke-width: 1.5; opacity: 0.7; stroke-linecap: round; }
+  .stream.fan { stroke-width: 1.25; opacity: 1; }
+  .stream-band { fill: var(--c-residual-fill); }
+  .lane { fill: none; stroke: var(--c-residual); stroke-width: 1.5; opacity: 1; stroke-linecap: round; }
   .lane.last { opacity: 1; stroke-width: 1.75; }
   .lane.thin { stroke-width: 0.7; }
   .mvar { font-family: KaTeX_Math, 'Times New Roman', serif; font-style: italic; }
-  .flow.thin { stroke-width: 1; stroke: var(--fig-line); }
-  .branch { fill: none; stroke: var(--fig-soft); stroke-width: 1.5; stroke-linejoin: round; }
+  .flow.thin { stroke-width: 1; stroke: var(--fig-edge); }
+  .branch { fill: none; stroke: var(--c-flow); stroke-width: 1.5; stroke-linejoin: round; }
   .branch.thin { stroke-dasharray: 3 3; }
 
-  .layer-box { fill: color-mix(in srgb, var(--fig-fill) 70%, var(--surface)); stroke: var(--fig-line); stroke-dasharray: 4 3; }
+  .layer-box { fill: var(--c-layer-fill); stroke: var(--fig-edge); stroke-dasharray: 4 3; }
   .times-sub { font-size: 12.5px; font-weight: 500; fill: var(--fig-text); }
   .times { font-size: 13.5px; font-weight: 600; fill: var(--fig-ink); text-anchor: end; font-variant-numeric: tabular-nums; }
 
-  .norm { fill: var(--surface); stroke: var(--fig-soft); stroke-width: 1.25; }
+  .norm { fill: var(--c-norm-fill); stroke: var(--c-norm-edge); stroke-width: 1.25; }
   .norm-t { font-size: 13px; fill: var(--ink); text-anchor: middle; }
   .op { stroke-width: 1.5; transition: stroke var(--dur-1) var(--ease-out); }
-  .op.attn { fill: var(--surface); stroke: var(--fig-soft); }
-  .op.ffn { fill: var(--surface); stroke: var(--fig-soft); }
-  .hit:hover .op, .hit:focus-visible .op { stroke: var(--brand); }
-  .hit:hover .op.split { stroke: var(--fig-soft); }
-  .hit:focus-visible .half { stroke: var(--brand); }
-  .hit:hover .norm, .hit:focus-visible .norm { stroke: var(--brand); }
+  .attn { --module: var(--c-attention); --module-fill: var(--c-attention-fill); }
+  .ffn { --module: var(--c-ffn); --module-fill: var(--c-ffn-fill); }
+  .op:is(.attn, .ffn) { fill: var(--module-fill); stroke: var(--module); }
+  .op.output { fill: var(--c-output-fill); stroke: var(--c-embedding); }
+  .hit:is(:hover, :focus-visible) :is(.op, .norm, .half) { stroke: var(--fig-ink); stroke-width: 2; }
   .stream-hit:focus-visible .stream-band { stroke: var(--c-residual); stroke-width: 2; }
-  .a-cell { fill: var(--fig-ink); }
+  .a-cell { fill: var(--c-attention); }
   .cell { fill-opacity: 0.75; }
   .op-t { font-size: 15.5px; font-weight: 650; fill: var(--ink); text-anchor: middle; }
   .op-t.sm { font-size: 14px; }
@@ -648,26 +650,26 @@
   .op-s.end { text-anchor: end; }
   .op-s.xs { font-size: 12.5px; }
   .half { fill: transparent; }
-  .half.on { fill: color-mix(in srgb, var(--brand) 8%, transparent); }
-  .divider { stroke: var(--line); stroke-width: 1; stroke-dasharray: 2 2.5; }
+  .half.on { fill: color-mix(in srgb, var(--c-attention) 8%, transparent); }
+  .divider { stroke: var(--fig-edge); stroke-width: 1; stroke-dasharray: 2 2.5; }
   .pos { fill: var(--surface); stroke: var(--fig-soft); stroke-width: 1.1; }
   .pos-t { font-size: 13px; fill: var(--ink); text-anchor: middle; }
   .ready-tag { fill: var(--surface); stroke: var(--fig-soft); stroke-width: 1; }
   .ready-t { font-size: 13px; fill: var(--ink); text-anchor: middle; font-weight: 600; font-family: var(--font-ui); }
-  .hit:hover .ready-tag, .hit:focus-visible .ready-tag { stroke: var(--brand); stroke-width: 1.5; }
-  .hit:hover .pos, .hit:focus-visible .pos { stroke: var(--brand); stroke-width: 1.5; }
+  .hit:hover .ready-tag, .hit:focus-visible .ready-tag { stroke: var(--accent); stroke-width: 1.5; }
+  .hit:hover .pos, .hit:focus-visible .pos { stroke: var(--accent); stroke-width: 1.5; }
   .plus { fill: var(--surface); stroke: var(--c-residual); stroke-width: 1.5; }
-  .plus-t { font-size: 16px; fill: var(--c-residual); text-anchor: middle; font-weight: 600; }
+  .plus-t { font-size: 16px; fill: var(--c-residual-ink); text-anchor: middle; font-weight: 600; }
 
   .w { font-family: var(--font-serif); font-size: 15px; fill: var(--ink); text-anchor: end; }
-  .pbar { fill: var(--fig-ink); fill-opacity: 0.32; }
-  .pbar.top { fill-opacity: 0.85; }
-  .pbar.other { fill-opacity: 0.12; }
+  .pbar { fill: var(--c-probability); fill-opacity: .56; stroke: var(--c-probability); stroke-width: 1; }
+  .pbar.top { fill: var(--architecture); fill-opacity: 1; }
+  .pbar.other { fill-opacity: .28; }
   .w.other { font-family: var(--font-ui); font-size: 13px; fill: var(--fig-text); }
   .pv { font-size: 13px; fill: var(--fig-text); font-variant-numeric: tabular-nums; }
 
   /* Labels that change on a model switch: the new text fades in (dur-2) over a light-gray background that lingers and then fades out, so readers can see which spots changed.
-     Font weight is left alone (bold would widen the label into its neighbors); not ink-green: on this diagram ink-green means “has a written page” */
+     Font weight is left alone (bold would widen the label into its neighbors) */
   .fresh { animation: fresh-in var(--dur-2) var(--ease-out), fresh-mark 1s var(--ease-out); paint-order: stroke; stroke-linejoin: round; }
   @keyframes fresh-in { from { opacity: 0; } }
   @keyframes fresh-mark { 0%, 60% { stroke: var(--fig-fill); stroke-width: 7px; } 100% { stroke: transparent; stroke-width: 7px; } }
@@ -684,7 +686,7 @@
   .model-link { white-space: nowrap; text-decoration: underline; text-underline-offset: 0.2em; }
   .strip-head { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 0.2rem 0.8rem; margin-bottom: 0.5rem; }
   .strip-title { font-size: 0.86rem; font-weight: 600; color: var(--ink); }
-  .src { font-size: 0.78rem; color: var(--brand); }
+  .src { font-size: 0.78rem; color: var(--accent); }
   .strip { display: flex; align-items: flex-end; gap: 2px; height: 24px; }
   .strip span { flex: 1; min-width: 0; height: 100%; border-radius: 2px; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--fig-ink) 14%, transparent); }
   .strip span[data-k='swa'] { height: 45%; }
@@ -710,14 +712,12 @@
   .pan-hint { flex-basis: 100%; color: var(--soft); font-size: 0.8125rem; }
 
   @media (max-width: 67rem) {
-    /* When the whole diagram doesn't fit: scroll horizontally, with a fade on the right hinting that it can be dragged further */
-    .canvas-wrap { position: relative; }
-    .canvas-wrap::after { content: ''; position: absolute; inset-block: 0; right: -1rem; width: 2.5rem; pointer-events: none; background: linear-gradient(to right, transparent, var(--surface)); }
+    /* Stage controls signal overflow without veiling the last column. */
     .canvas { overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: thin; }
     .canvas::-webkit-scrollbar { height: 6px; }
     .canvas::-webkit-scrollbar-thumb { background: var(--line); border-radius: 3px; }
-    .fig { min-width: 66rem; }
-    .pan-nav { display: flex; flex-wrap: wrap; align-items: center; gap: 0.45rem; margin: 0; padding: 0.55rem 1rem; border-top: 1px solid var(--line); }
+    .fig { min-width: 76.625rem; }
+    .pan-nav { display: flex; flex-wrap: wrap; align-items: center; gap: 0.45rem; margin: 0; padding-block: var(--space-3); }
     .pan-nav button { padding-inline: 0.65rem; }
   }
   @media (hover: none) {
@@ -734,7 +734,6 @@
     .lede-touch { display: block; }
     .canvas-wrap, .pan-nav { display: none; }
     .models { margin: 1rem 0 0; padding-top: 0.85rem; }
-    .models :global(.chip-btn) { min-height: 44px; }
     .hint { order: 0; display: block; height: auto; min-height: 0; max-width: none; margin: 0.6rem 0 0; font-size: 0.875rem; line-height: 1.65; text-align: start; }
     .hint .hint-name { display: inline; margin-inline-end: 0.5em; }
     .hint .hint-tag { display: inline-block; margin-inline-start: 0.4em; vertical-align: 0.05em; }
@@ -753,8 +752,8 @@
   .v-step { position: relative; }
   .v-step + .v-step { margin-top: var(--v-gap); }
   /* Connector from the previous step: gray before and after the stream, purple where it is the residual stream */
-  .v-step + .v-step::before { content: ''; position: absolute; left: var(--rail); top: calc(-1 * var(--v-gap)); height: var(--v-gap); border-left: 1.5px solid var(--fig-soft); transform: translateX(-50%); }
-  .v-step + .v-step::after { content: ''; position: absolute; left: var(--rail); top: -6px; width: 6px; height: 6px; border-right: 1.5px solid var(--fig-soft); border-bottom: 1.5px solid var(--fig-soft); transform: translate(-50%, -50%) rotate(45deg); }
+  .v-step + .v-step::before { content: ''; position: absolute; left: var(--rail); top: calc(-1 * var(--v-gap)); height: var(--v-gap); border-left: 1.5px solid var(--c-flow); transform: translateX(-50%); }
+  .v-step + .v-step::after { content: ''; position: absolute; left: var(--rail); top: -6px; width: 6px; height: 6px; border-right: 1.5px solid var(--c-flow); border-bottom: 1.5px solid var(--c-flow); transform: translate(-50%, -50%) rotate(45deg); }
   .v-layers::before, .v-out::before { border-left-color: var(--c-residual) !important; }
   .v-layers::after, .v-out::after { border-color: var(--c-residual) !important; }
 
@@ -762,30 +761,30 @@
     -webkit-tap-highlight-color: transparent;
     transition: border-color var(--dur-1) var(--ease-out), background-color var(--dur-1) var(--ease-out);
   }
-  .v-node, .v-op, .v-op.split, .v-norm, .v-tag { border: 1px solid color-mix(in srgb, var(--fig-soft) 70%, var(--surface)); background: var(--surface); color: var(--ink); }
+  .v-node, .v-op, .v-op.split, .v-norm, .v-tag { border: 1px solid var(--fig-edge); background: var(--surface); color: var(--ink); }
   .v-node { display: flex; flex-direction: column; gap: 0.5rem; padding: 0.7rem 0.8rem 0.75rem; border-radius: 10px; }
   .v-top { display: flex; align-items: center; gap: 0.6rem; min-height: 1.6rem; }
   .v-title { font-size: 0.95rem; font-weight: 650; color: var(--ink); }
   .v-meta { color: var(--fig-ink); font-size: 0.875rem; font-variant-numeric: tabular-nums; }
   .v-note { color: var(--fig-text); font-size: 0.8125rem; line-height: 1.5; }
   /* Chevron: the link affordance, pushed to the right edge of each card */
-  .v-go { flex: none; display: grid; place-items: center; width: 1rem; height: 1rem; margin-inline-start: auto; color: var(--soft); }
+  .v-go { flex: none; display: grid; place-items: center; width: 1rem; height: 1rem; margin-inline-start: auto; color: var(--fig-text); }
   .v-go::before { content: ''; width: 6px; height: 6px; border-right: 1.5px solid currentColor; border-top: 1.5px solid currentColor; transform: translateX(-2px) rotate(45deg); }
 
   .v-toks { display: flex; flex-wrap: wrap; gap: 0.3rem; }
-  .v-tok { padding: 0.18rem 0.55rem; border: 1px solid var(--fig-soft); border-radius: 4px; font-family: var(--font-serif); font-size: 0.95rem; line-height: 1.4; color: var(--ink); background: var(--surface); }
+  .v-tok { padding: 0.18rem 0.55rem; border: 1px solid var(--c-token-edge); border-radius: 4px; font-family: var(--font-serif); font-size: 0.95rem; line-height: 1.4; color: var(--ink); background: var(--c-token-fill); }
   .v-vecs { display: grid; gap: 4px; }
   .v-vec { display: flex; gap: 3px; }
-  .v-vec i { width: 0.7rem; height: 0.7rem; border-radius: 2px; background: var(--fig-ink); }
+  .v-vec i { width: 0.7rem; height: 0.7rem; border-radius: 2px; background: var(--c-embedding); }
 
   /* The repeated layers: the same dashed light-gray box as the SVG, with the layer count at the top right */
-  .v-layers { padding: 0.65rem 0.7rem 0.7rem 0; border: 1px dashed var(--fig-line); border-radius: 12px; background: color-mix(in srgb, var(--fig-fill) 70%, var(--surface)); }
+  .v-layers { padding: 0.65rem 0.7rem 0.7rem 0; border: 1px dashed var(--fig-edge); border-radius: 12px; background: var(--c-layer-fill); }
   .v-layer-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.2rem 0.75rem; padding-inline-start: calc(var(--rail) + 1.1rem); margin-bottom: 0.6rem; }
   .v-layer-title { font-size: 0.875rem; font-weight: 650; color: var(--ink); }
   .v-times { font-size: 0.875rem; font-weight: 600; color: var(--fig-ink); font-variant-numeric: tabular-nums; }
   /* The trunk: a light-purple band with the stream line in the middle, the same band as in the SVG */
   .v-trunk { position: relative; display: grid; gap: 0.55rem; padding-inline-start: calc(var(--rail) + 1.1rem); }
-  .v-trunk::before { content: ''; position: absolute; left: var(--rail); top: -0.6rem; bottom: -0.7rem; width: 0.7rem; border-radius: 999px; background: color-mix(in srgb, var(--c-residual) 12%, var(--surface)); transform: translateX(-50%); }
+  .v-trunk::before { content: ''; position: absolute; left: var(--rail); top: -0.6rem; bottom: -0.7rem; width: 0.7rem; border-radius: 999px; background: var(--c-residual-fill); transform: translateX(-50%); }
   .v-trunk::after { content: ''; position: absolute; left: var(--rail); top: -0.6rem; bottom: -0.7rem; border-left: 1.75px solid var(--c-residual); transform: translateX(-50%); }
   .v-stream { display: grid; gap: 0.1rem; padding: 0.35rem 0.5rem; margin-inline-start: -0.5rem; border-radius: 8px; }
   .v-stream-t { color: var(--c-residual-ink); font-size: 0.875rem; font-weight: 600; line-height: 1.5; }
@@ -793,15 +792,17 @@
   .v-row { position: relative; }
   /* A branch leaves the stream to the right: Norm → block */
   .v-branch { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 0.6rem; }
-  .v-branch::before { content: ''; position: absolute; left: calc(-1.1rem); top: 1.375rem; width: 1.1rem; border-top: 1.5px solid var(--fig-soft); }
+  .v-branch::before { content: ''; position: absolute; left: calc(-1.1rem); top: 1.375rem; width: 1.1rem; border-top: 1.5px solid var(--c-flow); }
   .v-out .v-branch::before { display: none; }
-  .v-norm { display: grid; place-items: center; min-width: 3.4rem; min-height: 2.75rem; padding: 0 0.55rem; border-radius: 7px; font-size: 0.8125rem; color: var(--ink); position: relative; }
-  .v-norm::after { content: ''; position: absolute; right: -0.6rem; top: 50%; width: 0.6rem; border-top: 1.5px solid var(--fig-soft); }
+  .v-out .v-op { background: var(--c-output-fill); border-color: var(--c-embedding); }
+  .v-norm { background: var(--c-norm-fill); border-color: var(--c-norm-edge); display: grid; place-items: center; min-width: 3.4rem; min-height: 2.75rem; padding: 0 0.55rem; border-radius: 7px; font-size: 0.8125rem; color: var(--ink); position: relative; }
+  .v-norm::after { content: ''; position: absolute; right: -0.6rem; top: 50%; width: 0.6rem; border-top: 1.5px solid var(--c-flow); }
   .v-col { display: grid; gap: 0.45rem; min-width: 0; }
   .v-op, .v-op.split > a { display: flex; align-items: center; gap: 0.6rem; min-height: 2.75rem; padding: 0.5rem 0.75rem; color: var(--ink); }
-  .v-op { border-radius: 9px; }
-  .v-op.split { display: grid; border-radius: 9px; overflow: hidden; }
-  .v-op.split > a + a { border-top: 1px dashed var(--line); }
+  .v-op { border-radius: var(--r-lg); }
+  .v-op:is(.attn, .ffn) { background: var(--module-fill); border-color: var(--module); }
+  .v-op.split { display: grid; overflow: hidden; }
+  .v-op.split > a + a { border-top: 1px dashed var(--fig-edge); }
   .v-op-txt { display: grid; gap: 0.05rem; min-width: 0; }
   .v-op-t { font-size: 0.95rem; font-weight: 650; line-height: 1.4; }
   .v-op-s { color: var(--fig-text); font-size: 0.8125rem; line-height: 1.5; }
@@ -810,7 +811,7 @@
   .v-tag { display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0 0.75rem; border-radius: 999px; font-size: 0.8125rem; color: var(--ink); }
   /* Added back to the stream: ⊕ sits on the rail, the words say what it does */
   .v-add { display: flex; align-items: center; min-height: 1.6rem; color: var(--fig-text); font-size: 0.8125rem; }
-  .v-plus { position: absolute; left: calc(-1.1rem - 0.8rem + 0px); top: 50%; display: grid; place-items: center; width: 1.6rem; height: 1.6rem; margin-left: 0; border: 1.5px solid var(--c-residual); border-radius: 50%; background: var(--surface); color: var(--c-residual); font-weight: 600; font-size: 0.95rem; line-height: 1; transform: translateY(-50%); z-index: 1; }
+  .v-plus { position: absolute; left: calc(-1.1rem - 0.8rem + 0px); top: 50%; display: grid; place-items: center; width: 1.6rem; height: 1.6rem; margin-left: 0; border: 1.5px solid var(--c-residual); border-radius: 50%; background: var(--surface); color: var(--c-residual-ink); font-weight: 600; font-size: 0.95rem; line-height: 1; transform: translateY(-50%); z-index: 1; }
   .v-out { display: grid; gap: 0.45rem; }
   .v-lead { padding-inline-start: calc(var(--rail) + 1.1rem); color: var(--fig-text); font-size: 0.8125rem; }
   .v-out .v-branch { padding-inline-start: 0; }
@@ -820,18 +821,18 @@
   .v-w { font-family: var(--font-serif); font-size: 0.9375rem; color: var(--ink); text-align: end; }
   .v-p.other .v-w { font-family: var(--font-ui); font-size: 0.8125rem; color: var(--fig-text); }
   .v-bar { height: 0.8rem; }
-  .v-bar i { display: block; height: 100%; border-radius: 2.5px; background: color-mix(in srgb, var(--fig-ink) 32%, var(--surface)); }
-  .v-p.top .v-bar i { background: color-mix(in srgb, var(--fig-ink) 85%, var(--surface)); }
-  .v-p.other .v-bar i { background: color-mix(in srgb, var(--fig-ink) 12%, var(--surface)); }
+  .v-bar i { display: block; height: 100%; border-radius: 2.5px; background: color-mix(in srgb, var(--c-probability) 56%, var(--surface)); box-shadow: inset 0 0 0 1px var(--c-probability); }
+  .v-p.top .v-bar i { background: var(--architecture); }
+  .v-p.other .v-bar i { background: color-mix(in srgb, var(--c-probability) 28%, var(--surface)); }
   .v-pv { color: var(--fig-text); font-size: 0.8125rem; font-variant-numeric: tabular-nums; }
 
   /* Press and focus: the brand border marks the block about to open */
-  .vflow a:active, .vflow a:focus-visible { border-color: var(--brand); background: var(--brand-wash); }
-  .vflow a:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
-  .v-stream:active, .v-stream:focus-visible { background: color-mix(in srgb, var(--c-residual) 10%, var(--surface)); }
+  .vflow a:active, .vflow a:focus-visible { border-color: var(--fig-ink); }
+  .vflow a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .v-stream:active, .v-stream:focus-visible { background: var(--c-residual-fill); }
   @media (hover: hover) {
-    .vflow a:hover { border-color: var(--brand); }
-    .vflow a:hover .v-go { color: var(--brand); }
+    .vflow a:hover { border-color: var(--fig-ink); }
+    .vflow a:hover .v-go { color: var(--accent); }
   }
   /* Changed labels on a model switch: the same light-gray flash as the SVG labels, as a background */
   .fresh-h { animation: fresh-in var(--dur-2) var(--ease-out), fresh-bg 1s var(--ease-out); border-radius: 3px; }

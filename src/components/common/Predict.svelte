@@ -58,7 +58,7 @@
 
 <style>
   .predict { margin: 2rem 0; padding: clamp(0.95rem, 3.3vw, 1.55rem); border-radius: var(--r-lg); background: var(--surface); border: 1px solid var(--line); container-type: inline-size; font-family: var(--font-ui); }
-  .mark { margin: 0 0 0.4rem; font-size: 0.75rem; font-weight: 650; letter-spacing: 0.04em; color: var(--brand); }
+  .mark { margin: 0 0 0.4rem; font-size: var(--t-caption); font-weight: 650; letter-spacing: 0.04em; color: var(--accent); }
   .prompt { margin: 0 0 0.9rem; font-family: var(--font-serif); font-size: 1.12rem; line-height: 1.7; color: var(--ink); font-weight: 600; }
   .options { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 0.5rem; }
   .options button {
@@ -68,7 +68,7 @@
     background: var(--bg); border: 1px solid var(--line); border-radius: var(--r-sm);
     cursor: pointer; transition: border-color var(--dur-1) var(--ease-out), background-color var(--dur-2) var(--ease-out), opacity var(--dur-2) var(--ease-out), transform var(--dur-1) var(--ease-out);
   }
-  .options button:hover:not(:disabled) { border-color: var(--ink); }
+  .options button:hover:not(:disabled) { border-color: var(--accent); background: var(--accent-wash); }
   .options button:disabled { cursor: default; }
   .options button:active:not(:disabled) { transform: scale(0.98); }
   .key { flex: none; width: 1.6rem; height: 1.6rem; border-radius: 50%; display: grid; place-items: center; font-size: 0.78rem; font-weight: 650; color: var(--soft); background: var(--surface); border: 1px solid var(--line); transition: background-color var(--dur-2) var(--ease-out), border-color var(--dur-2) var(--ease-out), color var(--dur-2) var(--ease-out); }

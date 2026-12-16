@@ -1,11 +1,13 @@
 <script lang="ts">
   // Model picker: shared by the home-page architecture diagram and the KV cache calculator.
-  // A featured list of the most popular and newest models (featured in models.ts, ordered by that number) stays visible next to an “全部模型” (all models) button; when the selected model is not in the featured list,
-  // it is appended to the end of that row, so readers can always see which model is selected.
+  // The same editorial selection as the model sidebar. On small screens a disclosure
+  // reveals the full selection; the current model always stays in the compact row.
   // “全部模型” opens a panel grouped by how models handle prior context, with a search box on top; arrow keys move, Enter selects, Esc closes.
-  // However many models there are, the picker takes one line in the text, so results are never pushed down.
+  // Keep the trigger in the same grid as featured models, including inside a narrow article column.
   // State changes: the panel drops in 4px below the button and fades in (dur-2); closing is faster (dur-1); after a selection the panel closes and focus returns to the button.
-  import { models, archGroups, type Model } from '../../data/models';
+  import { models, featuredModels, archGroups, type Model } from '../../data/models';
+  import type { Locale } from '../../i18n';
+  import { modelPickerText } from '../../i18n/widgets/ModelPicker';
   import { appear, t } from '../../lib/motion';
   import { fade } from 'svelte/transition';
 
@@ -14,17 +16,21 @@
     onpick: (id: string) => void;
     ids?: string[];                      // list only these models (the calculator lists only those with KV data); defaults to all
     general?: boolean;                   // whether to offer the “通用结构” option
-    label?: string;                      // title on the left
+    label: string;                       // title on the left
+    locale: Locale;
   }
-  let { value, onpick, ids, general = false, label = '换成一个真实模型' }: Props = $props();
+  let { value, onpick, ids, general = false, label, locale }: Props = $props();
+  const words = $derived(modelPickerText(locale));
 
   let pool = $derived(ids ? models.filter((m) => ids.includes(m.id)) : models);
   const nameOf = (m: Model) => m.short ?? m.name;
-  let featured = $derived(pool.filter((m) => m.featured).sort((a, b) => (a.featured ?? 0) - (b.featured ?? 0)));
+  let featured = $derived(featuredModels(pool));
   let current = $derived(pool.find((m) => m.id === value));
-  // The featured row: the representative models, plus the selected one if it is not among them
-  let row = $derived(current && !current.featured ? [...featured, current] : featured);
-  let compactCount = $derived(current && !featured.slice(0, 2).includes(current) ? 1 : 2);
+  let row = $derived(current && current.featured === undefined ? [...featured, current] : featured);
+  let expanded = $state(false);
+  // Two quick choices fit next to Generic and All models on a phone. This affects
+  // presentation only: no item is ever removed from the radio group.
+  let compact = $derived(current && current !== row[0] ? [row[0], current] : row.slice(0, 2));
 
   let open = $state(false);
   let q = $state('');
@@ -37,7 +43,7 @@
     const s = q.trim().toLowerCase();
     return s ? pool.filter((m) => (m.name + ' ' + (m.short ?? '') + ' ' + m.family).toLowerCase().includes(s)) : pool;
   });
-  // Each group in the panel is sorted by release date, newest first
+  // The historical `released` field is the HF repository creation month, not launch day.
   let groups = $derived(archGroups.map((g) => ({ ...g, items: hits.filter((m) => m.arch === g.id).sort((a, b) => b.released.localeCompare(a.released)) })).filter((g) => g.items.length));
   let flat = $derived(groups.flatMap((g) => g.items));
 
@@ -112,27 +118,35 @@
 <svelte:window onresize={followTrigger} onscroll={followTrigger} />
 
 <div class="picker">
-  <span class="p-title">{label}</span>
-  <div class="row" role="radiogroup" aria-label="选择模型" onkeydown={radioKey}>
-    {#if general}<button type="button" class="m-btn chip-btn" role="radio" aria-checked={value === ''} tabindex={value === '' ? 0 : -1} onclick={() => onpick('')}>通用结构</button><span class="sep" aria-hidden="true"></span>{/if}
-    {#each row as m, i (m.id)}
-      <button type="button" class="m-btn chip-btn" class:compact-hidden={i >= compactCount && value !== m.id} role="radio" aria-checked={value === m.id} tabindex={value === m.id || (!general && !current && m === row[0]) ? 0 : -1} title={m.name} onclick={() => onpick(m.id)} in:fade={t(2)}>{nameOf(m)}</button>
+  <div class="p-heading">
+    <span class="p-title">{label}</span>
+    {#if row.length > compact.length}
+      <button type="button" class="picks-toggle" aria-expanded={expanded} aria-controls={`${uid}-choices`} onclick={() => (expanded = !expanded)}>
+        {expanded ? words.collapse : words.expand(featured.length)}
+        <span class="chev" class:up={expanded} aria-hidden="true"></span>
+      </button>
+    {/if}
+  </div>
+  <div class="row" id={`${uid}-choices`} class:general class:expanded role="radiogroup" aria-label={words.choose} onkeydown={radioKey}>
+    {#if general}<button type="button" class="m-btn chip-btn" role="radio" aria-checked={value === ''} tabindex={value === '' ? 0 : -1} onclick={() => onpick('')}>{words.general}</button><span class="sep" aria-hidden="true"></span>{/if}
+    {#each row as m (m.id)}
+      <button type="button" class="m-btn chip-btn" class:extra={m.featured === undefined} class:overflow-pick={!compact.includes(m)} role="radio" aria-checked={value === m.id} tabindex={value === m.id || (!general && !current && m === row[0]) ? 0 : -1} title={m.name} onclick={() => onpick(m.id)} in:fade={t(2)}>{nameOf(m)}</button>
     {/each}
     <span class="more-wrap">
       <button type="button" class="m-btn chip-btn more" bind:this={btn} aria-haspopup="dialog" aria-expanded={open} onclick={() => (open ? hide() : show())}>
-        全部模型<span class="n">{pool.length}</span><span class="chev" class:up={open} aria-hidden="true"></span>
+        {words.all}<span class="n">{pool.length}</span><span class="chev" class:up={open} aria-hidden="true"></span>
       </button>
       {#if open}
-        <div class="panel" popover="manual" style="left: {place.left}px; {place.up ? 'bottom' : 'top'}: {place.edge}px; max-height: {place.height}px" bind:this={panel} role="dialog" aria-label="全部模型" tabindex="-1" onkeydown={onKey} in:appear={{ d: 2, y: place.up ? 4 : -4 }} out:fade={t(1)}>
+        <div class="panel" popover="manual" style="left: {place.left}px; {place.up ? 'bottom' : 'top'}: {place.edge}px; max-height: {place.height}px" bind:this={panel} role="dialog" aria-label={words.all} tabindex="-1" onkeydown={onKey} in:appear={{ d: 2, y: place.up ? 4 : -4 }} out:fade={t(1)}>
           <div class="search">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
-            <input bind:this={input} bind:value={q} placeholder="搜索模型或厂商" aria-label="搜索模型"
+            <input bind:this={input} bind:value={q} placeholder={words.placeholder} aria-label={words.search}
               role="combobox" aria-expanded="true" aria-controls={listId} aria-autocomplete="list" aria-activedescendant={flat[active] ? optionId(flat[active].id) : undefined} />
           </div>
-          <div class="list" id={listId} role="listbox" aria-label="模型">
+          <div class="list" id={listId} role="listbox" aria-label={words.list}>
             {#each groups as g (g.id)}
               <div class="g">
-                <p class="g-t">{g.title}</p>
+                <p class="g-t">{words.group(g)}</p>
                 <div class="g-items">
                   {#each g.items as m (m.id)}
                     <button type="button" id={optionId(m.id)} role="option" tabindex="-1" data-i={idx(m)} class="opt" class:on={value === m.id} class:act={idx(m) === active}
@@ -143,7 +157,7 @@
                 </div>
               </div>
             {:else}
-              <p class="empty">没有找到“{q}”。</p>
+              <p class="empty">{words.empty(q)}</p>
             {/each}
           </div>
         </div>
@@ -153,8 +167,10 @@
 </div>
 
 <style>
-  .picker { display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem 0.9rem; }
-  .p-title { font-size: 0.8rem; font-weight: 650; color: var(--ink); white-space: nowrap; }
+  .picker { container-type: inline-size; display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem 0.9rem; }
+  .p-heading { display: flex; align-items: center; justify-content: space-between; }
+  .picks-toggle { display: none; align-items: center; gap: .55rem; min-height: 2.75rem; padding: 0 .4rem; color: var(--accent); background: none; border: none; border-radius: var(--r-sm); font: 600 var(--t-caption) var(--font-ui); cursor: pointer; }
+  .p-title { font-size: var(--t-caption); font-weight: 650; color: var(--ink); white-space: nowrap; }
   .row { display: flex; align-items: center; flex-wrap: wrap; gap: 0.35rem; }
   .sep { width: 1px; height: 18px; margin: 0 0.3rem; background: var(--line); }
   .m-btn.chip-btn { padding-inline: 0.65rem; white-space: nowrap; }
@@ -168,6 +184,7 @@
   .panel { position: fixed; z-index: 30; inset: auto; margin: 0; padding: 0; width: min(34rem, 88vw); color: var(--text); display: flex; flex-direction: column;
     border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); box-shadow: var(--shadow); overflow: hidden; outline: none; }
   .search { display: flex; align-items: center; gap: 0.5rem; padding: 0 0.8rem; height: 2.6rem; border-bottom: 1px solid var(--line); color: var(--soft); flex: none; }
+  .search:focus-within { border-color: var(--accent); }
   .search input { flex: 1; min-width: 0; border: none; outline: none; background: transparent; font: inherit; font-size: 0.88rem; color: var(--ink); }
   .list { overflow-y: auto; padding: 0.4rem 0.6rem 0.7rem; }
   .g + .g { margin-top: 0.35rem; }
@@ -175,17 +192,24 @@
   .g-items { display: flex; flex-wrap: wrap; gap: 0.3rem; }
   .opt { font: inherit; font-size: 0.82rem; min-height: 32px; padding: 0 0.65rem; border: 1px solid transparent; border-radius: var(--r-sm); background: none; color: var(--text); cursor: pointer; white-space: nowrap;
     transition: background-color var(--dur-1) var(--ease-out), border-color var(--dur-1) var(--ease-out), color var(--dur-1) var(--ease-out); }
-  .opt.act { background: var(--wash); color: var(--ink); }
-  .opt.on { background: var(--brand-wash); border-color: var(--brand-line); color: var(--brand); }
-  .opt.on.act { border-color: var(--brand); }
+  .opt.act { background: var(--wash); border-color: var(--soft); color: var(--ink); }
+  .opt.on { background: var(--accent-wash); border-color: var(--accent-line); color: var(--accent); }
+  .opt.on.act { border-color: var(--accent); }
   .empty { margin: 0.6rem 0.2rem; font-size: 0.85rem; color: var(--soft); }
-  @media (max-width: 39rem) {
-    .m-btn.compact-hidden { display: none; }
-    .picker { align-items: start; }
-    .p-title { width: 100%; }
-    .row { display: grid; width: 100%; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  @container (39rem <= width <= 68rem) {
+    .row { display: grid; width: 100%; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); }
     .sep { display: none; }
-    .m-btn.chip-btn { width: 100%; min-height: calc(var(--control-min) + 2px); white-space: normal; }
+    .m-btn.chip-btn { width: 100%; white-space: normal; min-height: 2.75rem; overflow-wrap: anywhere; }
     .more { justify-content: center; }
+  }
+  @container (width < 39rem) {
+    .row:not(.expanded) .overflow-pick { display: none; }
+    .p-heading { width: 100%; }
+    .picks-toggle { display: inline-flex; }
+    .row { display: grid; width: 100%; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; }
+    .row:not(.general):not(.expanded) .more-wrap { grid-column: 1 / -1; }
+    .sep { display: none; }
+    .m-btn.chip-btn { width: 100%; min-height: 2.75rem; white-space: normal; text-wrap: balance; overflow-wrap: anywhere; }
+    .more { justify-content: center; height: 100%; }
   }
 </style>

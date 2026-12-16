@@ -127,9 +127,12 @@ Gloeckle 等的 4 个并行头也能这样用（§3.2，表 S2）：7B 的代码
 - `num_nextn_predict_layers` 为 1：DeepSeek-V3、DeepSeek-V3.2、GLM-5.3、GLM-5.3-Flash。Nemotron 3 Ultra 也是 1，`mtp_layers_block_type` 写明这个模块由一个注意力块和一个 MoE 块组成。
 - 为 3：Step-5-Preview。Inkling 2 Mini 用的是另一个字段 `mtp_config`，里面写 3 层。
 - Qwen3.8 系列写的是 `mtp_num_hidden_layers`：1。
-- Kimi K3.1 Pro、Hy4、ERNIE 5.5 Flash Preview 都是 0。其中 Hy4 换成了一个读主模型中间几层的 5 层草稿模型，ERNIE 换成了 DSpark 草稿；它们和 MTP 一样用来起草，但不是这一页讲的训练目标，所以列在对照阅读里。
 
-字段写着几层，不等于推理时一定用它起草。DeepSeek-V4-Pro 和 V4.1-Flash 的 config 里 `num_nextn_predict_layers` 是 1 和 3，同时带着 DSpark 草稿的字段；据推理代码，它们起草用的是 DSpark，不是 V3 那种 MTP 模块（模型页有说明）。
+<h3 id="draft-contrast">对照：预测层数与草稿实现</h3>
+
+Kimi K3.1 Pro、Hy4、ERNIE 5.5 Flash Preview 的 `num_nextn_predict_layers` 都是 0。其中 Hy4 换成了一个读主模型中间几层的 5 层草稿模型，ERNIE 换成了 DSpark 草稿；它们和 MTP 一样用来起草，但不是这一页讲的训练目标，所以列在对照阅读里。
+
+字段写着几层，不等于推理时一定用它起草。DeepSeek-V4-Pro 和 V4.1-Flash 的 config 里 `num_nextn_predict_layers` 是 1 和 3，同时带着 DSpark 草稿的字段；据推理代码，它们起草用的是 DSpark，不是 V3 那种 MTP 模块。V4.1-Flash 的 [DSpark 实现](https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/blob/314113f8a7dadb388215396ba5fbee2c610a04d6/inference/model.py#L1103) 使用目标层的表示起草；配置的 `dspark_target_layer_ids` 是 37、38、39，对应第 38–40 层。不能从三个目标层推出每步会接受三个 token。
 
 ## 思考题
 

@@ -1,18 +1,17 @@
-// Architecture data for popular models. Every number comes from the config.json each model publishes on Hugging Face (fetched 2026-11-24 and 11-25);
-// the model list is chosen by Hugging Face trending rank and downloads.
+// Architecture archive. See model-config-evidence.json for pinned configs; the featured shortcuts
+// are a separate editorial choice, not a ranking or an additional architecture.
 // Every entry carries a configUrl; when editing, check against the original file.
 // Which attention each layer uses is derived from config.json by scripts/fetch_layer_patterns.py and stored in layer-patterns.json.
-// Components (parts) use the ids from src/data/parts.ts. The model–component relation is written only once, here;
+// Components use parts.ts IDs or named variants from model-readings.ts. The model–component relation is written only once, here;
 // the “采用的模型” (models that use it) list on component pages is generated in reverse at build time.
 
 export interface Model {
   id: string;
   name: string;
   short?: string;           // name on the picker button, set only when the full name is too long; defaults to name
-  // The featured list shown outside the picker; the number is the display order. Only open-weight models (config.json downloadable from Hugging Face) qualify,
-  // chosen on two criteria, “used a lot” and “tests well”, not by release date. The measurement basis and capture date of each are under “Rationale for the featured list” at the end of this file.
-  // Before changing the lineup, run `python3 -I scripts/check-new-models.py` to check for missed new models, then edit here.
-  // All others are in the “全部模型” (all models) panel, where each group is sorted by release date, newest first
+  // Optional display position shared by the sidebar and both pickers. Not a score.
+  // Run `python3 -I scripts/check-new-models.py --json` first. Review evidence per release,
+  // then update the rationale below. Never select by age, a fixed quota or one metric.
   featured?: number;
   blocksNote?: string;      // note shown below the parameter cells and layer strip when there are blocks beyond the layer count that don't process prior context
   cardLabel?: Record<string, string>; // used when the model-page card title differs from the component name (e.g. Mamba-2 borrows the Gated DeltaNet card)
@@ -34,7 +33,9 @@ export interface Model {
     kvLoraRank?: number;
     ropeDim?: number;
     slidingWindow?: number;
-    indexTopk?: number;
+    indexTopk?: number;    // individual positions or compressed entries, not a block count
+    indexBudget?: number;  // positions in selected complete groups, excluding any unfinished tail
+    indexBlocks?: number;  // block budget per index head
     indexDim?: number;      // key dimension the DSA / CSA indexer stores per token (config's index_head_dim)
   };
   ffn: {
@@ -131,7 +132,7 @@ export const models: Model[] = [
   },
   {
     id: 'deepseek-v4.1-flash',
-    featured: 3,
+    featured: 2,
     name: 'DeepSeek-V4.1-Flash',
     family: 'deepseek',
     arch: 'sparse',
@@ -139,13 +140,29 @@ export const models: Model[] = [
     configUrl: hf('deepseek-ai/DeepSeek-V4.1-Flash'),
     layers: 40,
     hidden: 5120,
-    attention: { parts: ['csa', 'swa', 'mqa', 'attention-sink'], heads: 64, kvHeads: 1, headDim: 512, ropeDim: 64, slidingWindow: 128, indexTopk: 512, indexDim: 128 },
+    attention: { parts: ['csa2', 'swa', 'mqa', 'attention-sink'], heads: 64, kvHeads: 1, headDim: 512, ropeDim: 64, slidingWindow: 128, indexTopk: 512, indexDim: 128 },
     ffn: { parts: ['moe', 'ngram-embedding'], experts: 384, activeExperts: 6, sharedExperts: 1 },
     residual: { streams: 4, name: 'mHC' },
-    partNotes: { 'attention-sink': '每个头有一个可学习的 sink', 'hyper-connections': '4 条残差流（Single-Pass mHC），混合方式按 README', 'ngram-embedding': 'Engram：196B 参数放在查找表里，放在第 2、15 层（config 的 engram_layer_ids = [1, 14]，从 0 数）', csa: 'CSA2：编码器 2 个 token 压成 1 条，解码器不压缩；第 3、9、15、21 层自己算 KV 和索引（Full），第 25、29、33、37 层借 KV、自己挑（Reindex），30 层都借（Reuse），第 1、2 层只有窗口。每个 query 挑 512 条', mqa: '64 个 q 头共用 1 条 512 维的条目，K 和 V 是同一条；每头另有 sink', mtp: '没有 V3 那种 MTP 模块，换成了 DSpark：读最后三层（第 38–40 层）的表示起草 token（据 config 和 README）。插图是 V3 的 MTP', vit: 'README 写明带视觉编码器', moe: '384 个专家选 6 个，另有 1 个共享专家。插图是 8 选 2 的示意', yarn: '原生 64K，用 YaRN 拉长 16 倍到 1M' },
+    related: ['mtp'],
+    cardLabel: { mtp: 'DSpark 草稿', 'attention-sink': 'Attention Sink' },
     rope: { theta: '第 1、2 层（只有窗口）10,000，第 3–40 层 160,000（compress_rope_theta）', dims: '每头 512 维里的最后 64 维' },
     position: ['rope', 'yarn'],
-    extras: ['residual', 'rmsnorm', 'mtp', 'vit', 'hyper-connections'],
+    extras: ['residual', 'rmsnorm', 'vit', 'hyper-connections'],
+    partNotes: {
+      'csa2': '编码器全局分支每 2 个位置合成 1 条，解码器逐位置投影。4 层 Full、4 层 Reindex 独立选取，每次至多 512 条；30 层 Reuse 沿用结果，前 2 层只有窗口。',
+      'swa': '40 层都有至多 128 个位置的局部窗口。只有第 1、2 层不读全局分支。',
+      'mqa': '64 个查询头共用一份 512 维条目，同一条目兼作 K 和 V。通用 MQA 算例只对照跨头共享，不表示这里要存两份。',
+      'attention-sink': '每个查询头有一个可学习的虚拟分数 attn_sink，不是保留一个额外的真实 token。',
+      'moe': '主干每层 384 个路由专家选 6 个，另有 1 个共享专家。DSpark 草稿不计入本组。',
+      'ngram-embedding': 'Engram 在第 2、15 层，查二元、三元和四元组，每种长度 8 个头，每行 256 维。',
+      'rope': '每头只旋转 64 维；前两层基数 10,000，后 38 层基数 160,000。',
+      'yarn': '配置的原始长度为 65,536，缩放因子为 16。参考代码在前两层纯窗口注意力中关闭 YaRN。',
+      'residual': '主干走 4 条残差流，图只说明保留旁路的作用；实际读写见 Single-Pass mHC。',
+      'rmsnorm': '主干与全局压缩分支都用 RMSNorm。压缩条目和索引键的归一化维度不同。',
+      'mtp': 'DSpark 读取第 38–40 层表示来起草。与顺序式 MTP 的共性是预测后续 token，不能用 V3 的训练图推断它的结构。',
+      'vit': '视觉编码器 32 层、宽 1024，空间图像块边长 14 像素；不计入 40 层语言主干。',
+      'hyper-connections': '4 条流，官方模型卡称为 Single-Pass mHC。通用图说明混合约束，不是实际内核的执行图。',
+    },
     highlight: '40 层分成 20 层因果编码器和 20 层解码器，解码器的全局 KV 从编码器最后的表示投影出来。按 README，加上 FP4 存 KV，每个 token 的全局 KV cache 只有 890 字节，约为上一代 V4-Flash（本站未收录）的 1/4；每个 token 预填充时用 8B 参数、解码时用 16B。',
   },
   {
@@ -185,6 +202,7 @@ export const models: Model[] = [
   },
   {
     id: 'inkling-2-mini',
+    featured: 5,
     name: 'Inkling 2 Mini',
     family: 'thinkingmachines',
     arch: 'window',
@@ -195,10 +213,20 @@ export const models: Model[] = [
     attention: { parts: ['swa', 'gqa', 'attention-sink'], heads: 24, kvHeads: 8, headDim: 128, slidingWindow: 1024 },
     ffn: { parts: ['moe'], experts: 128, activeExperts: 8, sharedExperts: 0 },
     loop: { from: 6, to: 18, passes: 3 },
-    partNotes: { 'attention-sink': '每层有门（权重 attn.gate_attn）和 sink（attn_sink_proj），据权重名推断', rmsnorm: '残差也有改动：config 里有 n_layers_per_attn_res_block = 6（Attention Residuals），这里没画', mtp: 'config 里有 3 层的 MTP（mtp_config）', vit: 'README 写明带视觉编码器', swa: '24 层里 20 层只看最近 1024 个 token', gqa: '第 6、12、18、24 层看全部前文，24 个 q 头配 8 组 KV', moe: '128 个专家选 8 个，没有共享专家。插图是 8 选 2 的示意' },
-    position: [],
+    position: ['relative-bias'],
     extras: ['residual', 'rmsnorm', 'mtp', 'vit'],
-    highlight: '只存 24 层权重，中间第 7 到 18 层要跑 3 遍，每个 token 算 48 层（README）：循环层只存一套权重，计算时仍会重复执行。总参数 26.4B，每个 token 用 3.4B；中间那 12 层跑 3 遍，按 README 等效激活参数是 5.4B。不用 RoPE，config 里只有相对位置的字段（d_rel、rel_extent）。2026-11-25 时 Hugging Face 趋势第 1。',
+    partNotes: {
+      'swa': '20 个物理窗口层，窗口至多 1024 个位置。计入循环后执行 40 次，不能把缓存也按 20 份估算。',
+      'gqa': '全局层为第 6、12、18、24 层，每层 24 个查询头、8 组 KV。中间两个各跑 3 遍，共 8 次全局计算。',
+      'attention-sink': 'sink_proj 按当前隐藏状态生成各头的虚拟分数，不是每头固定标量。输出门另行作用。',
+      'moe': '每层 128 个路由专家选 8 个，无共享专家。中间 12 层重复执行时复用专家权重。',
+      'relative-bias': '根据查询和相对距离向注意力分数加偏置。距离达到 1024 时该项归零，不意味着全局层看不到更远的键。',
+      'residual': '单路旁路仅作对照。实际使用分块 Attention Residuals，权重层数与执行次数不同。',
+      'rmsnorm': '每个解码层使用 RMSNorm；注意力残差的跨层聚合不在本图中展开。',
+      'mtp': 'mtp_config 中有 3 层。这里说的是预测分支，不是主干中间 12 层的 3 次循环。',
+      'vit': '视觉编码器有 23 层、宽 1024；主干的循环范围不适用于视觉层。',
+    },
+    highlight: '只存 24 层权重，中间第 7 到 18 层要跑 3 遍，每个 token 算 48 层（README）：循环层只存一套权重，计算时仍会重复执行。总参数 26.4B，每个 token 用 3.4B；中间那 12 层跑 3 遍，按 README 等效激活参数是 5.4B。位置分数使用相对距离偏置，不是 NoPE。2026-11-25 时 Hugging Face 趋势第 1。',
   },
   {
     id: 'qwen4-35b-a3b',
@@ -212,31 +240,33 @@ export const models: Model[] = [
     hidden: 2048,
     // The model card's Hidden Layout: 10 × (3 × (Gated DeltaNet → MoE) → 1 × (Qwen Sparse Attention → MoE)).
     // The 40 entries of config's layer_types agree: the 4th of every 4 layers is full_attention, which actually has an indexer, i.e. block-selecting QSA.
-    attention: { parts: ['gated-deltanet', 'dsa', 'gqa', 'attention-sink'], heads: 16, kvHeads: 2, headDim: 256, ropeDim: 64, indexTopk: 2048, indexDim: 128 },
+    attention: { parts: ['gated-deltanet', 'qsa', 'gqa', 'output-gate'], heads: 16, kvHeads: 2, headDim: 256, ropeDim: 64, indexBudget: 2048, indexDim: 128 },
     ffn: { parts: ['moe', 'ngram-embedding'], experts: 256, activeExperts: 8, sharedExperts: 1 },
     residual: { streams: 4, name: 'Gated Residual' },
-    partNotes: {
-      'gated-deltanet': '30 层线性注意力：16 个 key 头、32 个 value 头，每头 128 维，状态大小不随上下文变长',
-      dsa: '10 层是 QSA（Qwen Sparse Attention）：索引器每 4 个 token 压成一块（indexer_compress_ratio），挑出 512 块共 2048 个 token（indexer_budget）。索引器自己是 MQA：4 个 query 头配 1 个 key 头，每头 128 维',
-      gqa: 'QSA 层里仍是 GQA：16 个 q 头配 2 组 KV，每头 256 维',
-      'attention-sink': 'QSA 层没有 sink，但输出要乘一个 sigmoid 门：q_proj 一次投出 2 倍宽度，一半当 query，一半当门（transformers 的 Qwen4MoeTextAttention）',
-      'qk-norm': 'QSA 层对每个 q、k 头各做一次 RMSNorm；索引器的 q、k 也各做一次',
-      moe: '每层 256 个专家选 8 个，另有 1 个共享专家，专家中间层只有 512 维。插图是 8 选 2 的示意',
-      'ngram-embedding': '按模型卡，1000 万条二元和三元组的查表放在第 2 层（config 的 ple_layer_ids = [2]），约 20B 参数，不增加每个 token 的计算量',
-      'hyper-connections': 'Gated Residual：4 条残差流，瓶颈秩 256（config 的 hc_count、hc_lowrank）',
-      mtp: '1 层 MTP，约 2B 参数，按模型卡是多步训练出来的（2026-12-07 单独更新过这个模块，主干权重没动）',
-      vit: 'config 有 vision_config：27 层、1152 维、块 16、相邻 2×2 合并成 1 个 token',
-      rope: 'mRoPE：每头 256 维里只转 64 维（partial_rotary_factor 0.25），按 11 / 11 / 10 分给时间、高、宽，且交错排列（mrope_interleaved）',
-    },
     ropeOnly: '仅 QSA 层，转 1/4 的维度',
-    rope: { theta: '10,000,000', dims: '旋转的 64 维按 11 / 11 / 10 分给时间、高、宽（mRoPE）' },
-    position: ['rope'],
-    extras: ['residual', 'rmsnorm', 'qk-norm', 'mtp', 'hyper-connections', 'vit'],
+    rope: { theta: '10,000,000', dims: '旋转的 32 对维度按 11 / 11 / 10 分给时间、高、宽（mRoPE）' },
+    position: ['mrope'],
+    extras: ['residual', 'rmsnorm', 'qk-norm', 'mtp', 'gated-residual', 'vit'],
+    partNotes: {
+      'gated-deltanet': '30 层：16 个键头、32 个值头，每头 128 维。递推状态不随序列长度增长。',
+      'qsa': '10 层 Qwen Sparse Attention。每 4 个有效位置合成一个索引键，2048 个位置的预算最多选 512 个完整块。此版 Transformers 默认另纳入 0–3 个尾部位置，不压缩主 K、V。',
+      'gqa': 'QSA 层的 16 个查询头共享 2 组 KV，每头 256 维。索引器另有 4 个查询头和 1 个键头，每头 128 维。',
+      'output-gate': 'QSA 的查询投影同时产生门值。注意力聚合后逐维乘 sigmoid 门，再做输出投影，不是给 Softmax 增加一个 sink。',
+      'moe': '每层从 256 个路由专家中选 8 个，另有 1 个共享专家。路由专家的中间维度为 512。',
+      'ngram-embedding': '第 2 层的 PLE 查二元和三元组，模型卡另计约 20B 参数。查表后仍要做投影、门控与短卷积；原理页的 Engram 不是这套实现。',
+      'mrope': 'QSA 主注意力每头 256 维，只旋转其中 64 维。时间、高、宽分配的是 11、11、10 对维度，不是 32 个标量。',
+      'residual': '保留原流并注入子层输出；实际是四路门控残差，不是图中的单路相加。',
+      'rmsnorm': '主干使用 RMSNorm；门控残差还要对各条流分别归一化。',
+      'qk-norm': '主注意力和索引器各有自己的 Q、K 归一化。索引键先按块求均值，再归一化和旋转。',
+      'mtp': '配置有 1 层 MTP。模型卡将 2026 年 12 月 7 日的更新限定在 MTP 权重；不能据此推断推理时一定启用。',
+      'gated-residual': '4 条流，读门的低秩瓶颈为 256。按门聚合后送进子层，写回权重另算，不要求双随机矩阵。',
+      'vit': '视觉编码器 27 层、宽 1152，空间图像块边长 16 像素；相邻 2 × 2 块合并。',
+    },
     highlight: '和 Qwen3.8-Flash-Next 同一套架构，参数小了一个量级：每 4 层里 3 层 Gated DeltaNet、1 层 QSA，4 条门控残差流，256 选 8 的 MoE。按模型卡，主干 35B、每个 token 只用 3B，另有 20B 的 n-gram 查表和 2B 的 MTP，原生 1M 上下文。2026-12-10 时是 Hugging Face 趋势第 1。',
   },
   {
     id: 'qwen3.8-27b',
-    featured: 5,
+    featured: 7,
     name: 'Qwen3.8-27B',
     family: 'qwen',
     arch: 'linear',
@@ -244,13 +274,24 @@ export const models: Model[] = [
     configUrl: hf('Qwen/Qwen3.8-27B'),
     layers: 64,
     hidden: 5120,
-    attention: { parts: ['gated-deltanet', 'gqa', 'attention-sink'], heads: 24, kvHeads: 4, headDim: 256 },
+    attention: { parts: ['gated-deltanet', 'gqa', 'output-gate'], heads: 24, kvHeads: 4, headDim: 256 },
     ffn: { parts: ['swiglu'] },
-    partNotes: { vit: 'README 写明是带视觉编码器的模型（config 有 vision_config，27 层）', 'attention-sink': 'GQA 层的输出乘一个门（Gated Attention，config 的 attn_output_gate）', gqa: '64 层里只有 16 层是标准注意力，24 个 q 头配 4 组 KV；这些层的输出还要乘一个 sigmoid 门（config 的 attn_output_gate）', 'gated-deltanet': '48 层线性注意力：16 个 key 头、48 个 value 头，每头 128 维，状态大小不随上下文变长' },
     ropeOnly: '仅 GQA 层，转 1/4 的维度',
-    rope: { theta: '10,000,000', dims: '旋转的维度按 11 / 11 / 10 分给时间、高、宽（mRoPE）' },
-    position: ['rope'],
+    rope: { theta: '10,000,000', dims: '旋转的 32 对维度按 11 / 11 / 10 分给时间、高、宽（mRoPE）' },
+    position: ['mrope'],
     extras: ['residual', 'rmsnorm', 'qk-norm', 'mtp', 'vit'],
+    partNotes: {
+      'gated-deltanet': '48 个线性层：16 个键头、48 个值头，每头 128 维；状态大小不随上下文增长。',
+      'gqa': '另有 16 个 GQA 层，24 个查询头共享 4 组 KV，每头 256 维。',
+      'output-gate': '此版 Transformers 的 Qwen3_5Attention 对聚合结果乘 sigmoid 门。不要从其他子层的激活函数推断这个门。',
+      'swiglu': '稠密 FFN 用 SiLU 门与值分支逐维相乘，中间宽度 17,408，不是 MoE 路由。',
+      'mrope': 'GQA 层每头 256 维中旋转 64 维；时间、高、宽分别分到 11、11、10 对维度。',
+      'residual': '子层输出加回旁路。图省略层内归一化和注意力输出门。',
+      'rmsnorm': '主干使用 RMSNorm。对隐藏状态归一化和对每个头的 Q、K 归一化，操作轴不同。',
+      'qk-norm': 'GQA 层先对各头的 Q、K 做 RMSNorm，再施加部分旋转。',
+      'mtp': 'mtp_num_hidden_layers 为 1。不据此推断草稿长度或接受率。',
+      'vit': '视觉编码器 27 层、宽 1152，空间图像块边长 16 像素，相邻 2 × 2 块合并。',
+    },
     highlight: '稠密模型，每 4 层里 3 层是线性注意力（Gated DeltaNet），只有 1 层是标准注意力，所以 KV cache 只随 16 层增长。原生 262K 上下文。2026-11-25 时是 Hugging Face 上点赞最多的图文模型。',
   },
   {
@@ -262,19 +303,19 @@ export const models: Model[] = [
     configUrl: hf('Qwen/Qwen3.8-Flash-Next'),
     layers: 48,
     hidden: 2560,
-    attention: { parts: ['gated-deltanet', 'dsa', 'gqa', 'attention-sink'], heads: 24, kvHeads: 2, headDim: 256 },
+    attention: { parts: ['gated-deltanet', 'qsa-next', 'gqa', 'output-gate'], heads: 24, kvHeads: 2, headDim: 256, indexBudget: 2048, indexDim: 128 },
     ffn: { parts: ['moe', 'ngram-embedding'], experts: 512, activeExperts: 10, sharedExperts: 1 },
     residual: { streams: 4, name: 'Gated Residual' },
-    partNotes: { vit: 'README 写明是带视觉编码器的模型（config 有 vision_config，27 层）', 'attention-sink': 'QSA 层的输出乘一个门（Gated Attention）', 'hyper-connections': 'Gated Residual：4 条残差流，没有混合矩阵，每条按自己的门读写（README）', 'ngram-embedding': '约 51B 参数的 n-gram 嵌入表，放在第 2 层（README；config 的 ple_layer_ids = [2]，从 1 数）', dsa: '12 层是 QSA（Qwen Sparse Attention）：每 4 个 token 一块打分，挑出 2048 个 token（README 的 Budget）', gqa: 'QSA 层里仍是 GQA：24 个 q 头配 2 组 KV', moe: '512 个专家选 10 个，另有 1 个共享专家。插图是 8 选 2 的示意' },
+    partNotes: { vit: 'README 写明是带视觉编码器的模型（config 有 vision_config，27 层）', 'output-gate': 'QSA 层的输出乘一个门（Gated Attention）', 'gated-residual': 'Gated Residual：4 条残差流，没有混合矩阵，每条按自己的门读写（README）', 'ngram-embedding': '约 51B 参数的 n-gram 嵌入表，放在第 2 层（README；config 的 ple_layer_ids = [2]，从 1 数）', mrope: '主注意力仅旋转每头的 64 维，频率按三轴交错排列。', 'qsa-next': '12 层是 QSA（Qwen Sparse Attention）：每 4 个 token 一块打分，完整块的位置预算为 2048，非固定选中数', gqa: 'QSA 层里仍是 GQA：24 个 q 头配 2 组 KV', moe: '512 个专家选 10 个，另有 1 个共享专家。插图是 8 选 2 的示意' },
     ropeOnly: '仅 QSA 层，转 1/4 的维度',
-    rope: { theta: '10,000,000', dims: '旋转的维度按 11 / 11 / 10 分给时间、高、宽（mRoPE）' },
-    position: ['rope'],
-    extras: ['residual', 'rmsnorm', 'qk-norm', 'mtp', 'hyper-connections', 'vit'],
+    rope: { theta: '10,000,000', dims: '旋转的 32 对维度按 11 / 11 / 10 分给时间、高、宽（mRoPE）' },
+    position: ['mrope'],
+    extras: ['residual', 'rmsnorm', 'qk-norm', 'mtp', 'gated-residual', 'vit'],
     highlight: '和 Qwen3.8-27B 一样 3:1 混合线性注意力，但标准层换成了按块挑选的 QSA，残差流加宽成 4 路（Gated Residual），FFN 是 512 选 10 的 MoE。按 README，总参数 125B、每个 token 只用 6B，另有约 51B 放在 n-gram 嵌入表里查表。',
   },
   {
     id: 'glm-5.3-flash',
-    featured: 4,
+    featured: 6,
     name: 'GLM-5.3-Flash',
     family: 'zhipu',
     arch: 'linear',
@@ -282,17 +323,28 @@ export const models: Model[] = [
     configUrl: hf('zai-org/GLM-5.3-Flash'),
     layers: 45,
     hidden: 4096,
-    attention: { parts: ['kda', 'dsa', 'mla'], heads: 64, kvHeads: 64, kvLoraRank: 512, ropeDim: 0, indexTopk: 2048, indexDim: 128 },
+    attention: { parts: ['kda', 'kpool', 'mla'], heads: 64, kvHeads: 64, kvLoraRank: 512, ropeDim: 0, indexBudget: 2048, indexDim: 128 },
     ffn: { parts: ['moe'], experts: 288, activeExperts: 8, sharedExperts: 1, denseLayers: 3 },
     residual: { streams: 4, name: 'mHC' },
-    partNotes: { vit: 'README 写明是原生多模态（config 有 vision_config，24 层）', 'hyper-connections': '残差流加宽成 4 条（README 写明用 mHC）', kda: '45 层里 34 层是线性注意力，结构同 Kimi 的 KDA（据 config：linear_attn_config.kda_layers）', dsa: '11 层是 MLA 上的 DSA，每 4 个 token 一组打分，共挑 2048 个', mla: '不加位置编码：config 里 qk_rope_head_dim = 0。每层主缓存是 512 维压缩向量，所在 DSA 层另存索引器的 key（本站按每 token 128 维算）', moe: '288 个专家选 8 个，另有 1 个共享专家；前 3 层是稠密 FFN。插图是 8 选 2 的示意' },
     position: ['nope'],
     extras: ['residual', 'rmsnorm', 'mtp', 'hyper-connections', 'vit'],
-    highlight: 'GLM 系列第一次用混合注意力：每 4 层里 3 层 KDA、1 层 MLA + DSA，残差流加宽成 4 条（mHC）。MLA 层不带 RoPE，每层每 token 缓存 512 维压缩向量，另加 DSA 索引器的 128 维 key。',
+    partNotes: {
+      'kda': '45 层中 34 层用 KDA，64 个头各维护一个 128 × 128 的状态；图示仅取一次更新。',
+      'kpool': '11 层稀疏注意力。每 4 个有效位置按门权汇成一个索引键，完整块至多选 512 个，另含未满块的尾部。与 Qwen4 的均值池化不同。',
+      'mla': '每个位置的 512 维主缓存与块级索引分开计算。qk_rope_head_dim 为 0，没有额外的 64 维键。',
+      'moe': '前 3 层是稠密 FFN，之后从 288 个路由专家中选 8 个，另有 1 个共享专家。',
+      'nope': '仅指 MLA 层不旋转 Q、K，不表示 KDA 的递推与输入顺序无关。',
+      'residual': '单路旁路只作原理对照。该模型的残差路径实际为 4 路 mHC。',
+      'rmsnorm': '主干使用 RMSNorm。KPool 的门权归一化则是沿块内位置做 Softmax。',
+      'mtp': 'num_nextn_predict_layers 为 1，表示配置的预测层数，不代表每步接受一个草稿。',
+      'hyper-connections': 'hc_mult 为 4；图表示混合矩阵的约束目标，不保证有限步迭代后严格满足等式。',
+      'vit': '视觉编码器 24 层、宽 1024，空间图像块边长 14 像素，合并尺寸为 2 × 2。',
+    },
+    highlight: 'GLM 系列第一次用混合注意力：34 层 KDA、11 层 MLA + KPool DSA，残差流加宽成 4 条（mHC）。MLA 层不带 RoPE，每层每 token 缓存 512 维压缩向量，另为每个完整的四位置块保存一个 128 维索引键。',
   },
   {
     id: 'kimi-k3.1-pro',
-    featured: 2,
+    featured: 3,
     name: 'Kimi K3.1 Pro',
     family: 'kimi',
     arch: 'linear',
@@ -300,12 +352,22 @@ export const models: Model[] = [
     configUrl: hf('moonshotai/Kimi-K3.1-Pro'),
     layers: 93,
     hidden: 7168,
-    attention: { parts: ['kda', 'dsa', 'mla', 'attention-sink'], heads: 96, kvHeads: 96, kvLoraRank: 512, ropeDim: 64, indexTopk: 2048, indexDim: 128 },
+    attention: { parts: ['kda', 'dsa', 'mla', 'output-gate'], heads: 96, kvHeads: 96, kvLoraRank: 512, ropeDim: 64, indexTopk: 2048, indexDim: 128 },
     ffn: { parts: ['moe'], experts: 896, activeExperts: 16, sharedExperts: 2, denseLayers: 1 },
-    partNotes: { 'attention-sink': 'DSA 层的输出乘一个门（README 写 Gated DSA）', kda: '93 层里 69 层是 KDA，不存 KV，只存固定大小的状态', dsa: '24 层是建在 MLA 上的 DSA，每个 query 挑 2048 个；输出还乘一个门（README 写 Gated DSA）', mla: '缓存 512 维压缩向量 + 64 维单独的 k，这 64 维不旋转（config 的 mla_use_nope）', moe: '896 个专家选 16 个，另有 2 个共享专家；每个路由专家的输入从 7168 维降到 3584 维再算（README 的 Latent MoE，config 的 routed_expert_hidden_size），激活用 SiTU-GLU。插图是 8 选 2 的示意', vit: 'README 写明带视觉编码器', nope: 'KDA 按顺序一个词一个词更新状态，本身就带着先后，所以 MLA 层不再加位置编码', rmsnorm: '残差也有改动：config 里有 attn_res_block_size = 12（Attention Residuals），这里没画' },
     position: ['nope'],
     extras: ['residual', 'rmsnorm', 'vit'],
-    highlight: '93 层里 69 层是线性注意力 KDA，不存 KV，只存固定大小的状态；另外 24 层是不加位置编码的 MLA，再用 DSA 每次只挑 2048 个前文来算。整个模型每个 token 只在这 24 层存 KV（每层 576 个数，另加 DSA 索引器的 128 维 key）。按 README 总参数 2.8T，每个 token 用 104B，原生 1M 上下文。',
+    partNotes: {
+      'kda': '93 层中有 69 层 KDA，维护递推和卷积状态，不逐位置追加主 KV。',
+      'dsa': '24 层在 MLA 上使用稀疏索引，每个查询至多选 2048 个可见位置。原理页以 DeepSeek-V3.2 为例，不代表 Kimi 的门控实现。',
+      'mla': '主缓存是 512 维压缩向量加 64 维独立键。mla_use_nope 为真，后者保留但不旋转；另计索引键。',
+      'output-gate': 'mla_use_output_gate 开启。SGLang 在输出投影前对注意力结果施门，不是给 Softmax 加虚拟分数。',
+      'moe': '首层为稠密 FFN。路由专家从 896 个选 16 个，另有 2 个共享专家；路由分支先把 7168 维投影到 3584 维。',
+      'nope': 'MLA 不旋转不等于删除独立键。KDA 仍按顺序更新状态。',
+      'residual': '单路示意只作旁路对照。模型使用 Attention Residuals，attn_res_block_size 为 12。',
+      'rmsnorm': 'RMSNorm 是归一化操作；跨层读写由 Attention Residuals 负责，二者不是同一个机制。',
+      'vit': '视觉分支有 27 层，空间图像块边长为 14 像素；图中块数不代表模型的实际输入长度。',
+    },
+    highlight: '93 层里 69 层是线性注意力 KDA，不存 KV，只存固定大小的状态；另外 24 层是不加位置编码的 MLA，再用 DSA 每次至多选 2048 个可见位置。整个模型每个 token 只在这 24 层存 KV（每层 576 个数，另加 DSA 索引器的 128 维 key）。按 README 总参数 2.8T，每个 token 用 104B，原生 1M 上下文。',
   },
   // The following 8 entries come from config.json files downloaded on 2026-11-26
   {
@@ -361,7 +423,7 @@ export const models: Model[] = [
   },
   {
     id: 'minimax-m3.1-flash',
-    featured: 7,
+    featured: 8,
     name: 'MiniMax-M3.1-Flash',
     family: 'minimax',
     arch: 'sparse',
@@ -369,19 +431,22 @@ export const models: Model[] = [
     configUrl: hf('MiniMaxAI/MiniMax-M3.1-Flash'),
     layers: 60,
     hidden: 6144,
-    attention: { parts: ['dsa', 'gqa'], heads: 64, kvHeads: 4, headDim: 128, indexTopk: 2048, indexDim: 128 },
+    attention: { parts: ['block-sparse', 'gqa'], heads: 64, kvHeads: 4, headDim: 128, indexBlocks: 16, indexDim: 128 },
     ffn: { parts: ['moe'], experts: 128, activeExperts: 4, sharedExperts: 1, denseLayers: 3 },
-    partNotes: {
-      dsa: '按块挑，不是 DSA 那样按 token 挑：前文每 128 个 token 一块（sparse_block_size），索引器给每块打分，每个 query 挑 16 块（sparse_topk_blocks），最多 2048 个 token。60 层都这样（sparse_attention_freq 全是 1）。config 另有 sparse_local_block = 1，推测是总带上最近的一块',
-      gqa: '底下仍是 GQA：64 个 query 头共用 4 组 KV，每个头 128 维，只在挑中的块上算',
-      moe: '128 个专家，每个 token 用 4 个，另有 1 个共享专家；前 3 层是稠密 FFN（moe_layer_freq 前 3 项是 0）。插图是 8 选 2 的示意',
-      'qk-norm': '每个头单独做归一化（qk_norm_type = per_head）',
-      vit: 'config 有 vision_config，32 层',
-    },
     rope: { theta: '10,000,000', dims: '每头 128 维里转 64 维（rotary_dim）' },
     position: ['rope'],
     extras: ['residual', 'rmsnorm', 'qk-norm', 'vit'],
-    highlight: '60 层都是 GQA，再按块稀疏：前文每 128 个 token 分一块，每个 query 只挑 16 块来算。和 DSA 按 token 挑不同，挑出来的是成块连续的前文。省的是计算，每层仍存全部前文的 K、V。按 README，总参数约 428B，每个 token 用 23B。',
+    partNotes: {
+      'block-sparse': '60 层均按块选择。固定版 Transformers 中，4 个索引头分别逐键打分，每 128 个物理位置取最大值。每头至多选 16 块；有效当前块优先，占用一个名额。',
+      'gqa': '64 个查询头共享 4 组 KV，每头 128 维。各索引头的分块选择不能解释成全模型共用一份位置清单。',
+      'moe': '前 3 层用稠密 FFN，之后每层 128 个路由专家选 4 个，另有 1 个共享专家。激活采用带截断的 swigluoai 变体。',
+      'rope': '每头 128 维中的 64 维参与旋转，旋转基数为 10,000,000。',
+      'residual': '主干保留残差旁路。图只说明相加关系，不展开归一化。',
+      'rmsnorm': '配置启用 Gemma 风格归一化，比例参数的表示方式与普通 RMSNorm 有别。',
+      'qk-norm': '主注意力按头归一化 Q、K；索引器的 Q、K 另行投影、归一化和旋转。',
+      'vit': '视觉编码器 32 层、宽 1280，空间图像块边长 14 像素。',
+    },
+    highlight: '60 层都是 GQA，再按块稀疏：前文每 128 个 token 分一块，每个索引头至多选 16 个有效块。和 DSA 按 token 挑不同，挑出来的是成块连续的前文。省的是计算，每层仍存全部前文的 K、V。按 README，总参数约 428B，每个 token 用 23B。',
   },
   {
     id: 'mimo-v2.6-pro',
@@ -516,7 +581,7 @@ export const models: Model[] = [
   },
   {
     id: 'amazon-ergo',
-    featured: 6,
+    featured: 4,
     name: 'Amazon Ergo',
     short: 'Ergo',
     family: 'amazon',
@@ -530,19 +595,20 @@ export const models: Model[] = [
     attention: { parts: ['swa', 'gqa'], heads: 64, kvHeads: 8, headDim: 128, slidingWindow: 512 },
     ffn: { parts: ['moe'], experts: 256, activeExperts: 8, sharedExperts: 1, denseLayers: 1 },
     partNotes: {
+      residual: 'ErgoResidualGate 对子层输出和旁路逐维加权，并非图中的恒等旁路。两个系数也不是简单的互补概率。',
       swa: '64 层里 48 层只看最近 512 个 token（local_attention_window），每 4 层的第 4 层看全部前文',
       gqa: '64 个 q 头配 8 组 KV，每头 128 维；窗口层和全局层都是 GQA，没有 MLA、没有压缩',
       'qk-norm': '每个 q、k 头各做一次 RMSNorm（transformers 的 ErgoAttention：q_norm、k_norm）',
       rope: '只有窗口层转 RoPE，每头 128 维全部旋转',
-      nope: '全局层不加位置编码：ErgoConfig 把 rope_parameters 的 full_attention 设成 None。位置信息全部来自窗口层',
-      moe: '256 个专家选 8 个，另有 1 个共享专家（每个 token 都过，中间层 8192 维）；第 1 层是稠密 FFN，中间层 32768 维。每个专家只有升维、降维两个矩阵，激活是 ReLU²，没有 SwiGLU 那样的门。路由用 sigmoid 打分加一个偏置项挑选，不用辅助损失（ErgoTopkRouter 的 e_score_correction_bias，同 DeepSeek 的做法）。插图是 8 选 2 的示意',
+      nope: '全局层不加位置编码：ErgoConfig 把 rope_parameters 的 full_attention 设成 None。全局层仍能读到窗口层写入的位置信息',
+      moe: '256 个专家选 8 个，另有 1 个共享专家（每个 token 都过，中间层 8192 维）；第 1 层是稠密 FFN，中间层 32768 维。每个专家只有升维、降维两个矩阵，激活是 ReLU²，没有 SwiGLU 那样的门。路由用 sigmoid 打分加一个偏置项挑选，不用辅助损失（ErgoTopkRouter 的 e_score_correction_bias，同 DeepSeek 的做法）',
       rmsnorm: '每个专家的输出再单独做一次 RMSNorm（config 的 moe_expert_output_rms_norm）',
     },
     ropeOnly: '仅窗口层',
     rope: { theta: '1,000,000', dims: '每头 128 维全部旋转' },
     position: ['rope', 'nope'],
     extras: ['residual', 'rmsnorm', 'qk-norm'],
-    highlight: '结构上没有用新机制：GQA + 滑动窗口 3:1、256 选 8 的 MoE、aux-loss-free 路由，这些组件都是前几代就有的。三处不常见：全局层不加任何位置编码（位置只由窗口层提供）；专家的激活是不带门的 ReLU²，不是 SwiGLU；每个专家的输出单独做一次 RMSNorm。按模型卡，总参数 1.1T、每个 token 用 55B，原生 1M 上下文，放出的权重是 MXFP4，发布日 2026-12-01。',
+    highlight: 'GQA + 滑动窗口 3:1、256 选 8 的 MoE、aux-loss-free 路由，这些组件都是前几代就有的。三处不常见：全局层不加任何位置编码（位置只由窗口层提供）；专家的激活是不带门的 ReLU²，不是 SwiGLU；每个专家的输出单独做一次 RMSNorm。按模型卡，总参数 1.1T、每个 token 用 55B，原生 1M 上下文，放出的权重是 MXFP4，发布日 2026-12-01。',
   },
 ];
 
@@ -561,7 +627,38 @@ export const familyName: Record<Model['family'], string> = {
   mistral: 'Mistral', nvidia: 'NVIDIA', minimax: 'MiniMax', xiaomi: '小米', stepfun: '阶跃星辰', tencent: '腾讯', baidu: '百度', amazon: 'Amazon',
 };
 
-// Rationale for the featured list (the seven featured models)
+// Filtering before sorting keeps the archive and the previous/next sequence untouched.
+export function featuredModels(pool: readonly Model[] = models): Model[] {
+  const seen = new Set<number>();
+  return pool.filter((m): m is Model & { featured: number } => {
+    if (m.featured === undefined) return false;
+    if (!Number.isSafeInteger(m.featured) || m.featured <= 0 || seen.has(m.featured))
+      throw new Error(`Invalid or duplicate featured position for ${m.id}: ${m.featured}`);
+    seen.add(m.featured);
+    return true;
+  }).sort((a, b) => a.featured - b.featured);
+}
+
+// Rationale for the featured list · 2026-12-16 · local editorial proposal, not release approval.
+// One official HF repo per row (30-day downloads / likes / trendingScore); AA Intelligence Index,
+// open weights only, rounded as displayed, mode where applicable. A dash is missing, not zero.
+// Dates, revisions, implementation checks, usage reports and candidates: docs/review/model-selection.md.
+// Order is a reading aid, not a weighted score. Dates contextualize a change; they do not force rotation.
+// Was→now  Archive name            DL/30d   Likes  Trend   AA / mode     Editorial reason
+//  1→1     Qwen4-35B-A3B           331870    9991   1730   25 Xhigh     Active use; block selection alongside recurrent layers.
+//  3→2     DeepSeek-V4.1-Flash     441533    5054     62    —            Contrast selecting blocks with sharing KV and reindexing. Original repo only.
+//  2→3     Kimi K3.1 Pro           168382    2285    109   47           Strong evaluation; compare gated sparse attention and latent experts.
+//  6→4     Amazon Ergo              58692    3278    186   38           Window/global baseline before the next model's repeated layers.
+//  +→5     Inkling 2 Mini          499565    4522    203   20           Reused weights, separate per-pass caches; not a size variant of Small.
+//  4→6     GLM-5.3-Flash          4282729    3324     44   28 Max       Widely downloaded hybrid; contrast KDA and unrotated MLA.
+//  5→7     Qwen3.8-27B            3544406   21552     71    —            Dense control for Qwen4, not another MoE size.
+//  7→8     MiniMax-M3.1-Flash      137445     595     11   29           Block selection in every layer; different granularity from Qwen4.
+// No removals. Separate candidates, not aliases or new archive pages:
+//          V4.1-Flash-1017        489715    6010    129    —            Do not carry forward a historical AA score.
+//          V4.1-Flash-1214         22018    2952   2545   41 Max       Same config and reference model.py, different release.
+//
+// Historical rationale, superseded. In particular the 2026-12-10 DeepSeek row used 1017
+// metrics, NOT the original model linked by the archive. Never transfer them to that entry.
 //
 // Two measurement bases, both captured on 2026-12-10:
 //   Used a lot: downloads over the last 30 days, likes and trending score of the official Hugging Face repos (api/models?sort=trendingScore).
@@ -598,10 +695,10 @@ export function partNote(m: Model, partId: string, layers: string[] = []): strin
     case 'gqa': return `${a.heads} 个 query 头共用 ${kv} 组 KV${a.headDim ? `，每个头 ${a.headDim} 维` : ''}${mixed ? `，${count('gqa')} 层` : ''}`;
     case 'mqa': return `${a.heads} 个 query 头共用 1 组 KV`;
     case 'mla': return `KV 压成 ${a.kvLoraRank} 维${usesRope ? `，另留 ${a.ropeDim} 维给 RoPE` : '，这些层不加位置编码'}${mixed ? `，${count('mla') || count('dsa')} 层` : ''}`;
-    case 'dsa': return `索引器给每个历史 token 打分，每个 query 只看得分最高的 ${a.indexTopk} 个${a.indexDim ? `；索引器每个 token 另存一个 ${a.indexDim} 维的 key` : ''}`;
-    case 'csa': return `远处每 4 个 token 存 1 条（每条由相邻 8 个 token 合成，前后重叠一半），再挑得分最高的 ${a.indexTopk} 条，${count('csa')} 层`;
+    case 'dsa': return `索引器给每个历史 token 打分，每个 query 至多选 ${a.indexTopk} 个可见位置${a.indexDim ? `；索引器每个 token 另存一个 ${a.indexDim} 维的 key` : ''}`;
+    case 'csa': return `远处每 4 个 token 存 1 条（每条由相邻 8 个 token 合成，前后重叠一半），再从可见条目中至多选 ${a.indexTopk} 条，${count('csa')} 层`;
     case 'hca': return `远处每 128 个 token 压成 1 条，全部参与计算，${count('hca')} 层`;
-    case 'swa': return m.arch === 'sparse' ? `每层都有 ${a.slidingWindow} 个 token 的窗口看近处${count('swa') > 0 ? `；另有 ${count('swa')} 层只有窗口` : ''}` : `${count('swa')} 层只看最近 ${a.slidingWindow} 个 token`;
+    case 'swa': return m.arch === 'sparse' ? `每层都有 ${a.slidingWindow} 个 token 的窗口看近处${count('swa') > 0 ? `；其中 ${count('swa')} 层只有窗口` : ''}` : `${count('swa')} 层只看最近 ${a.slidingWindow} 个 token`;
     case 'gated-deltanet': case 'kda': return `${count(partId)} 层，不存 KV，只存固定大小的状态`;
     case 'moe': return `${m.ffn.experts} 个专家，每个 token 用 ${m.ffn.activeExperts} 个${m.ffn.sharedExperts ? `，另有 ${m.ffn.sharedExperts} 个共享专家` : ''}${m.ffn.denseLayers ? `；前 ${m.ffn.denseLayers} 层是稠密 FFN` : ''}。插图是 8 选 2 的示意`;
     case 'nope': return m.position.length === 0 ? '不旋转 q、k；config 里只有 d_rel、rel_extent 这类相对位置字段，按两个词相隔多远给分数加偏置' : 'MLA 层不加位置编码，位置信息由 KDA 层负责';

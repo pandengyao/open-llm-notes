@@ -4,7 +4,7 @@
 // model weights, activations and MTP / DSpark draft layers are excluded.
 // “对照组” (baseline): same layer count, same number of query heads and head dimension, with plain MHA in every layer (each head stores its own K and V and sees all prior context).
 
-import { tone } from './tones';
+import { tone } from './tones.ts';
 
 export interface KvPart {
   label: string;
@@ -39,8 +39,10 @@ const win = (w: number) => (T: number) => Math.min(T, w);
 const every = (r: number) => (T: number) => Math.floor(T / r);
 const regionCapacity = (size: number) => (T: number) => Math.ceil(T / size);
 const once = () => 1;
-const transformers = (model: string) => `https://github.com/huggingface/transformers/blob/518453161921c2e908a64913949dbaaafba64e3e/src/transformers/models/${model}/modeling_${model}.py`;
-const sglang = (model: string) => `https://github.com/sgl-project/sglang/blob/888fd08012199b28e89bdee100497439c473fbf9/python/sglang/srt/models/${model}.py`;
+const transformers = (model: string, revision = '518453161921c2e908a64913949dbaaafba64e3e') =>
+  `https://github.com/huggingface/transformers/blob/${revision}/src/transformers/models/${model}/modeling_${model}.py`;
+// Pinned implementation for the audited hybrid and block-selector profiles (2026-12-16).
+const hybridRevision = '1d95f4f02a6d2dbfbbe5373b8af2325449259d3a';
 const light = (c: string, p: number) => `color-mix(in srgb, ${c} ${p}%, var(--surface))`;
 
 export const kvModels: KvModel[] = [
@@ -87,7 +89,7 @@ export const kvModels: KvModel[] = [
   {
     id: 'deepseek-v4.1-flash', short: 'DeepSeek-V4.1-Flash', name: 'DeepSeek-V4.1-Flash', maxLen: 1048576, maxLenNote: 'config 的 max_position_embeddings',
     parts: [
-      { label: '4 个 Full 层的压缩 KV 和索引 key', color: tone['csa2-full'], per: 640, n: (T) => 3 * Math.floor(T / 2) + T, how: '第 3、9、15 层每 2 个 token 1 条，第 21 层每个 token 1 条（kv_source_layer_ids、compress_ratios）× (512 + 128) 维；另有 34 层借用它们，2 层只有窗口' },
+      { label: '4 个 Full 层的全局 KV 和索引键', color: tone['csa2-full'], per: 640, n: (T) => 3 * Math.floor(T / 2) + T, how: '第 3、9、15 层每 2 个 token 1 条，第 21 层每个 token 1 条（kv_source_layer_ids、compress_ratios）× (512 + 128) 维；4 层 Reindex 和 30 层 Reuse 不另存全局记录，2 层只有窗口' },
       { label: '每层最近 128 个 token 的窗口', color: tone.swa, per: 40 * 512, n: win(128), fixed: 'window', how: '40 层 × 最近 128 个 token（sliding_window）× 512 维' },
       { label: '压缩器还没攒满一组的状态', color: 'var(--fig-soft)', per: 3 * 2 * 2 * 512, n: once, width: 4, fixed: 'state', state: 'buffer', how: '第 3、9、15 层每 2 个 token 压 1 条，压缩器各留两块 float32 缓冲（2 × 512），合计 24 KiB' },
     ],
@@ -95,7 +97,8 @@ export const kvModels: KvModel[] = [
     mhaHow: '40 层 × 64 个头 × K、V 各 512 维，每层都看全部前文、不跨层共用。和 V4-Pro 一样偏大',
     grouped: true,
     why: '40 层里只有 4 层自己存全局 KV（第 3、9、15 层每 2 个 token 1 条，第 21 层每个 token 1 条），34 层借用它们，2 层只看窗口；每层另留最近 128 个 token 的窗口。',
-    caveat: '按 README，主 KV 用 FP4 存；按推理代码，索引 key 也是 FP4。合起来每个 token 全局部分 890 字节，128K 时约 0.11 GiB；这里按 BF16 算。',
+    source: 'https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/blob/314113f8a7dadb388215396ba5fbee2c610a04d6/inference/model.py#L653-L680',
+    caveat: '全局记录按已生成条目算，窗口按有效占用算；另计三组压缩器的固定 FP32 状态。不含预分配、临时候选、Engram 和 DSpark。模型卡报告的 890 字节是 FP4 口径的每位置全局载荷，不是这里的 BF16 占用。',
   },
   {
     id: 'gpt-oss-120b', short: 'gpt-oss-120b', name: 'gpt-oss-120b', maxLen: 131072, maxLenNote: 'config 的 max_position_embeddings',
@@ -146,27 +149,31 @@ export const kvModels: KvModel[] = [
     id: 'qwen3.8-flash-next', short: 'Qwen3.8-Flash-Next', name: 'Qwen3.8-Flash-Next', maxLen: 262144, maxLenNote: '原生长度，config 的 max_position_embeddings', extLen: '模型卡说可以扩展到 1,000,000 个 token，要另外配置',
     parts: [
       { label: '12 个 QSA 层的 K、V', color: tone.qsa, per: 12 * 1024, n: all, how: '12 层 × 2 组 KV × 256 维 × 2' },
-      { label: 'QSA 索引器的 key', color: light(tone.qsa, 45), per: 12 * 128, n: all, how: '12 层 × 128 维（indexer_head_dim）；块分数每步现算，不存' },
+      { label: 'QSA 索引器的 key', color: light(tone.qsa, 45), per: 12 * 128, n: every(4), how: '12 层 × ⌊长度 / 4⌋ 个完整块 × 128 维（indexer_head_dim）；不计尾部' },
       { label: '36 个 Gated DeltaNet 层的状态', color: tone['gated-deltanet'], per: 36 * 786432, n: once, width: 4, fixed: 'state', state: 'recurrent', how: '36 层 × 48 个 value 头 × 128 × 128，按 float32' },
       { label: '卷积的状态', color: light(tone['gated-deltanet'], 50), per: 36 * 40960 + 92160, n: once, fixed: 'state', state: 'conv', how: '36 层 × 10,240 × 4，加 n-gram 层的 9 × 10,240' },
     ],
     mha: 48 * 24 * 256 * 2,
     mhaHow: '48 层 × 24 个头 × K、V 各 256 维，线性注意力层也换成 MHA',
     why: '36 个线性注意力层只存固定大小的状态；12 个 QSA 层每层只有 2 组 KV，挑选用的块分数每步现算，不存。',
-    caveat: '依据 Hugging Face transformers 的实现；线性注意力的状态按 float32 算。',
+    grouped: true,
+    source: transformers('qwen4_exp', hybridRevision) + '#L956-L980',
+    caveat: '按此版 Transformers 的 12 个 QSA 层算，每 4 个有效位置产生一个完整索引键。不计未满块缓冲；递推状态按 FP32。',
   },
   {
     id: 'glm-5.3-flash', short: 'GLM-5.3-Flash', name: 'GLM-5.3-Flash', maxLen: 1048576, maxLenNote: 'config 的 max_position_embeddings',
     parts: [
       { label: '11 个 MLA 层的压缩向量', color: tone.mla, per: 11 * 512, n: all, how: '11 层 × 512 维（kv_lora_rank；qk_rope_head_dim = 0）' },
-      { label: 'DSA 索引器的 key', color: light(tone.mla, 45), per: 11 * 128, n: all, how: '11 层 × 128 维' },
+      { label: 'KPool 完整块的索引键', color: light(tone.mla, 45), per: 11 * 128, n: every(4), how: '11 层 × ⌊长度 / 4⌋ 个完整块 × 128 维（index_kpool = 4）；索引键加权池化，不压缩主 MLA 记录' },
       { label: '34 个 KDA 层的状态', color: tone.kda, per: 34 * 1048576, n: once, width: 4, fixed: 'state', state: 'recurrent', how: '34 层 × 64 个头（linear_attn_config.num_heads）× 128 × 128，按 float32' },
       { label: '卷积的状态', color: light(tone.kda, 50), per: 34 * 98304, n: once, fixed: 'state', state: 'conv', how: '34 层 × 3 × 64 × 128 × 4' },
     ],
     mha: 45 * 64 * 256 * 2,
     mhaHow: '45 层 × 64 个头 × K、V 各 256 维，KDA 层也换成 MHA',
-    why: '34 个 KDA 层只存固定大小的状态；11 个 MLA 层不带 RoPE，每个 token 存 512 维压缩向量，加索引器的 128 维 key。',
-    caveat: '索引器缓存的格式随实现不同，这里和 V3.2 同一口径按 128 维算；KDA 的状态按 float32 算。',
+    why: '34 个 KDA 层只存固定大小的状态；11 个 MLA 层不带 RoPE，每个位置存 512 维压缩向量，每个完整四位置块另存 128 维索引键。',
+    grouped: true,
+    source: transformers('glm5_next', hybridRevision) + '#L1075-L1103',
+    caveat: '按固定版 Transformers 的无填充逻辑载荷，不含 KPool 尾部、临时展开和分页；KDA 递推状态按 FP32。',
   },
   {
     id: 'kimi-k3.1-pro', short: 'Kimi K3.1 Pro', name: 'Kimi K3.1 Pro', maxLen: 1048576, maxLenNote: 'config 的 max_position_embeddings',
@@ -214,9 +221,9 @@ export const kvModels: KvModel[] = [
     ],
     mha: 60 * 64 * 128 * 2,
     mhaHow: '60 层 × 64 个头 × K、V 各 128 维',
-    why: '按块稀疏省的是计算：每个 query 只算 16 块，但每层仍存全部前文的 K、V（4 组），索引器还要多存一份 key。',
-    caveat: 'SGLang 实现的索引缓存形状是（token 数，1，128）。BF16 下，128K 的主 KV 为 15 GiB，索引再加 1.875 GiB。',
-    source: sglang('minimax_m3'),
+    why: '每个索引头至多选 16 个有效块，包含优先的当前块。每层仍保留完整的 4 组主 KV 和逐位置索引键。',
+    caveat: '按固定版 Transformers 计单条无填充序列。长度为 131,072 时按 BF16 算，主 KV 为 15 GiB，另有索引键 1.875 GiB。不含分页、打分矩阵或草稿分支。',
+    source: transformers('minimax_m3_vl', hybridRevision) + '#L450-L498',
   },
   {
     id: 'mimo-v2.6-pro', short: 'MiMo-V2.6-Pro', name: 'MiMo-V2.6-Pro', maxLen: 1048576, maxLenNote: 'config 的 max_position_embeddings',
@@ -293,7 +300,8 @@ export const kvModels: KvModel[] = [
     mhaHow: '40 层 × 16 个头 × K、V 各 256 维，线性注意力层也换成 MHA',
     why: '30 个线性注意力层只存固定大小的状态；10 个 QSA 层每层只有 2 组 KV，索引器每 4 个 token 才存 1 条 128 维的 key。',
     caveat: '依据 Hugging Face transformers 的实现；线性注意力的状态按 float32 算。索引器还会留一个不满 4 个 token 的尾部缓冲，这里没算。',
-    source: transformers('qwen4_moe'),
+    grouped: true,
+    source: transformers('qwen4_moe', hybridRevision),
   },
   {
     id: 'amazon-ergo', short: 'Ergo', name: 'Amazon Ergo', maxLen: 1048576, maxLenNote: 'config 的 max_position_embeddings',
@@ -305,7 +313,7 @@ export const kvModels: KvModel[] = [
     mhaHow: '64 层 × 64 个头 × K、V 各 128 维，窗口层也改成看全部前文',
     why: '每 4 层只有 1 层看全部前文，只有这 16 层随长度增长；48 个窗口层存满 512 个 token 就不再变大。',
     caveat: '全局层不加位置编码，K 不转 RoPE，存的量和窗口层一样。',
-    source: transformers('ergo'),
+    source: transformers('ergo', hybridRevision),
   },
 ];
 

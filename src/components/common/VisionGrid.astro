@@ -1,0 +1,87 @@
+---
+// Native radio controls select one of two server-rendered, replayed test inputs.
+// The SVG is a map of merged positions, not image pixels or model performance.
+import { readFileSync } from 'node:fs';
+import type { Locale } from '../../i18n';
+import { visionGridText } from '../../i18n/widgets/VisionGrid';
+import { observations, provenance } from '../../lib/observations';
+
+interface Props { locale: Locale; caption: string }
+const { locale, caption } = Astro.props;
+const s = visionGridText(locale);
+const sizes = [224, 448];
+const models = ['vl2', 'vl', 'vl3', 'qwen4'].map(id => {
+  const source = provenance(id);
+  const c = JSON.parse(readFileSync(`public/snapshots/${id}/config.json`, 'utf8'));
+  const { patch_size: patch, spatial_merge_size: merge } = c.vision_config;
+  const width = (c.text_config ?? c).hidden_size;
+  const grids = sizes.map(height => {
+    const h = height / patch, w = 448 / patch;
+    const rows = h * w / merge ** 2;
+    const actual = observations().examples.vision_grid.stdout.split('\n');
+    if (h % merge || w % merge || !actual.includes(`${id} ${height}x448: ${h}x${w} -> ${rows}`))
+      throw new Error(`Vision grid disagrees with recorded preprocessing: ${id}, ${height}`);
+    return { h, w, rows, cols: w / merge };
+  });
+  return { id, source, patch, merge, width, grids };
+});
+---
+<figure class="compare-grid" id="vision-grid">
+  <fieldset>
+    <legend>{s.dimensions}</legend>
+    <div class="sizes">
+      {sizes.map((height, i) => <label><input type="radio" name="image-height" value={height} checked={!i}/>{height} × 448</label>)}
+    </div>
+    <div class="rows" aria-live="polite">
+      {models.map(({ id, source, patch, merge, width, grids }) => <div class="row" data-checkpoint={id}>
+        <div class="identity">
+          <a href={source.blob + 'config.json'}>{source.repo.split('/')[1]}</a>
+          <span><a href={source.announcement} title={s.announcement}>{source.release}</a> · <code>{id}</code></span>
+          <span>{s.patch(patch, merge)}</span>
+        </div>
+        {grids.map(({ h, w, rows, cols }, i) => <div class="reading" data-size={sizes[i]} data-count={rows}>
+          <svg viewBox="0 0 128 128" aria-hidden="true">
+            <pattern id={`cells-${id}-${i}`} patternUnits="userSpaceOnUse" width="8" height="8">
+              <rect x=".75" y=".75" width="6.5" height="6.5" rx="1" fill="var(--c-attention)" />
+            </pattern>
+            <rect transform={`translate(${64-cols*4} ${64-rows/cols*4})`} width={cols*8} height={rows/cols*8} fill={`url(#cells-${id}-${i})`} />
+          </svg>
+          <div><span>{s.input}　{h} × {w}</span><strong aria-label={s.shape(rows, width)}>{rows} × {width}</strong><span>{s.output}</span></div>
+        </div>)}
+      </div>)}
+    </div>
+    <p>{s.key}</p>
+  </fieldset>
+  <figcaption>{caption}</figcaption>
+</figure>
+<style>
+  figure { margin: var(--space-8) 0; container-type: inline-size; }
+  fieldset { min-width: 0; padding: var(--space-4); background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); margin: 0; color: var(--text); font: 500 var(--t-ui)/1.6 var(--font-ui); }
+  legend { float: left; margin-right: var(--space-3); padding: .55rem 0; }
+  .sizes { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+  label { display: inline-flex; align-items: center; gap: .4rem; cursor: pointer; min-height: 2.55rem; padding-inline: .6rem; color: var(--soft); border-radius: var(--r-sm); }
+  input { margin: 0; accent-color: var(--accent); }
+  label:has(:checked) { background: var(--accent-wash); color: var(--accent); }
+  label:has(:focus-visible) { outline: 2px solid var(--accent); }
+  .rows { clear: both; padding-top: var(--space-3); }
+  .row { border-top: 1px solid var(--line); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); align-items: center; gap: var(--space-2); padding-block: var(--space-2); }
+  .identity > a { font-weight: 650; font-size: 1rem; }
+  .reading { display: grid; grid-template-columns: minmax(5rem, 1fr) minmax(8.3rem, 1fr); align-items: center; gap: var(--space-3); }
+  fieldset:has(input[value="224"]:checked) [data-size="448"],
+  fieldset:has(input[value="448"]:checked) [data-size="224"] { display: none; }
+  svg { display: block; width: 100%; max-width: 7.5rem; }
+  strong { font: 600 var(--t-lead)/1.7 var(--font-code); color: var(--ink); }
+  span, p { display: block; color: var(--soft); font-size: var(--t-caption); }
+  p { margin: var(--space-2) 0 0; }
+  figcaption { color: var(--soft); width: fit-content; margin: var(--space-3) auto 0; font-size: var(--t-small); text-align: justify; }
+  @container (width < 33rem) {
+    fieldset { padding: var(--space-3); }
+    legend { float: none; padding: 0; }
+    label { padding-inline: .35rem; }
+    .row { grid-template-columns: minmax(0, 1fr); padding-block: var(--space-3); }
+    .identity > span { display: inline-block; margin-right: var(--space-2); }
+    .identity > a { display: block; }
+    .reading { grid-template-columns: minmax(0, 1fr) 8rem; }
+    svg { max-width: 5.75rem; }
+  }
+</style>

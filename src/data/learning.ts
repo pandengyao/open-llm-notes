@@ -29,7 +29,7 @@ interface Path {
 
 export const flashKernel = {
   label: '官方前向内核代码',
-  url: 'https://github.com/Dao-AILab/flash-attention/blob/main/csrc/flash_attn/src/flash_fwd_kernel.h',
+  url: 'https://github.com/Dao-AILab/flash-attention/blob/a05e38220c1c16196c5995aae4bb91fe2b7e3bbd/csrc/flash_attn/src/flash_fwd_kernel.h#L348-L367',
 };
 export const mooncake = {
   label: 'Mooncake 论文',
@@ -170,7 +170,7 @@ export const learningPaths: Path[] = [
       { topic: 'dpo', question: '如何绕过显式奖励模型，直接比较策略？' },
       { topic: 'ppo-gae', question: '如何给前面的动作分配末端回报？' },
       { topic: 'rloo', question: '没有价值头时，其他回答能否提供基线？' },
-      { topic: 'grpo', question: '除以组内标准差改变了什么？' },
+      { topic: 'grpo', experiment: 'grpo-missing', question: '哪些回答进入基线？除以组内标准差改变了什么？' },
       { topic: 'rlvr-prm', question: '最终验证与逐步反馈可能怎样冲突？' },
       { topic: 'agent-rl', question: '哪些位置来自工具，不能计入动作概率？' },
       { topic: 'distillation', question: '在同一前缀上，教师能传递硬标签之外的什么信息？' },

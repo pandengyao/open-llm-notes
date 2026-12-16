@@ -73,17 +73,17 @@ const stages = ['continuous-batching', 'radix-attention', 'chunked-prefill', 'sa
   .eyebrow a:hover { text-decoration: underline; text-underline-offset: 0.2em; }
   .map { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1.25fr); align-items: center; gap: 2rem; padding-block: .75rem; margin: 0 0 1rem; }
   .map figcaption { color: var(--soft); line-height: 1.9; font-size: var(--t-ui); }
-  .map figcaption a { color: var(--brand); }
+  .map figcaption a { color: var(--accent); }
   @media (max-width: 52rem) { .map { grid-template-columns: minmax(0,1fr); gap: .75rem; } }
   .flow { container-type: inline-size; margin-bottom: var(--space-6); padding-top: var(--space-6); border-top: 1px solid var(--rule); }
   .flow h2 { margin: 0; font: 700 1.32rem/1.55 var(--font-serif); }
-  .flow p { margin: .45rem 0 .85rem; max-width: 72ch; font-size: var(--t-ui); color: var(--soft); }
+  .flow p { margin: .45rem 0 .85rem; max-width: var(--reading-line); font-size: var(--t-ui); color: var(--soft); }
   .flow ol { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 1rem; }
   .flow a { display: grid; align-content: start; row-gap: .2rem; padding-block: .45rem; height: 100%; }
-  .f-index { display: flex; align-items: center; gap: 1rem; color: var(--brand); font: 600 .85rem/1.7 var(--font-code); }
-  .flow li:not(:last-child) .f-index::after { content: ''; flex: 1; height: 1px; background: var(--brand-line); }
+  .f-index { display: flex; align-items: center; gap: 1rem; color: var(--accent); font: 600 .85rem/1.7 var(--font-code); }
+  .flow li:not(:last-child) .f-index::after { content: ''; flex: 1; height: 1px; background: var(--accent-line); }
   .f-label { font-weight: 650; color: var(--ink); }
-  .flow a:is(:hover, :focus-visible) .f-label { color: var(--brand); text-decoration: underline; text-underline-offset: .22em; }
+  .flow a:is(:hover, :focus-visible) .f-label { color: var(--accent); text-decoration: underline; text-underline-offset: .22em; }
   .f-note { font-size: var(--t-ui); color: var(--soft); text-wrap: pretty; }
   @container (max-width: 46rem) {
     .flow ol { grid-template-columns: minmax(0, 1fr); gap: 0; }
@@ -93,9 +93,9 @@ const stages = ['continuous-batching', 'radix-attention', 'chunked-prefill', 'sa
   }
   .path-suggestions { display: flex; align-items: baseline; flex-wrap: wrap; gap: .4rem 1.25rem; margin-top: var(--space-6); font-size: .87rem; }
   .path-suggestions span { color: var(--soft); }
-  .path-suggestions a { color: var(--brand); font-weight: 600; }
+  .path-suggestions a { color: var(--accent); font-weight: 600; }
   .path-suggestions a:hover { text-decoration: underline; text-underline-offset: .2em; }
   .overview-jumps { display: flex; flex-wrap: wrap; gap: .25rem .9rem; padding-block: .55rem; margin-bottom: .4rem; }
   .overview-jumps a { display: inline-block; padding: .3rem .48rem; margin-inline-start: -.48rem; border-radius: var(--r-sm); font-size: .86rem; color: var(--soft); }
-  .overview-jumps a:hover, .overview-jumps a:focus-visible { color: var(--brand); background: var(--wash); }
+  .overview-jumps a:hover, .overview-jumps a:focus-visible { color: var(--accent); background: var(--wash); }
 </style>

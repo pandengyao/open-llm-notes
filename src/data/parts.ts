@@ -11,7 +11,7 @@ export type Slot =
 
 export type Relation = {
   to: string;
-  type: 'alternative' | 'needs' | 'pairs_with' | 'evolves_from';
+  type: 'alternative' | 'needs' | 'pairs_with' | 'evolves_from' | 'part_of' | 'optimizes';
   why: string;
   recommended?: true;     // shown first: technical links that follow on from this page's question
   reverseWhy?: string;    // explanation suited to reading this relation from the other end
@@ -72,7 +72,7 @@ export const parts: Part[] = [
       { to: 'kv-cache', type: 'pairs_with', why: '省下来的是推理时 KV cache 的显存' }] },
   { id: 'gqa', name: 'GQA', full: 'Grouped-Query Attention', map: 'model', slot: 'attention',
     question: 'gpt-oss-120b 的 64 个 query 头只配 8 组 K、V，KV cache 只有每头一组的 1/8。共用会丢掉什么？', relations: [
-      { to: 'mqa', type: 'evolves_from', why: 'GQA 的一个极端：所有头共用一组 K、V；为什么多数模型没选它，见 GQA 一节' },
+      { to: 'mqa', type: 'evolves_from', why: 'MQA 只保留一组 K、V。GQA 允许把查询头分成多组，在缓存容量和独立表示之间取舍。' },
       { to: 'mla', type: 'alternative', why: '同样为了省 KV cache，GQA 让头共用 KV，MLA 把 KV 压成一个小向量' },
       { to: 'kv-cache', type: 'pairs_with', why: '省下来的是推理时 KV cache 的显存' }] },
   { id: 'mla', name: 'MLA', full: 'Multi-head Latent Attention', map: 'model', slot: 'attention',
@@ -144,6 +144,7 @@ export const parts: Part[] = [
       { to: 'speculative-decoding', type: 'pairs_with', why: 'MTP 头在推理时可以拿来起草 token' }] },
   { id: 'vit', name: 'ViT', full: 'Vision Transformer', map: 'model', slot: 'embed',
     question: '把图像的高和宽各放大一倍，分块大小不变，视觉序列和注意力分数矩阵各增大多少？', relations: [
+      { to: 'vlm', type: 'part_of', recommended: true, why: '在所比较的 Qwen 视觉语言模型中，ViT 给连接器提供图像特征，合并后才进入语言主干。', reverseWhy: '先算编码器的图像块数，再看连接器如何减少语言主干的位置数。' },
       { to: 'mrope', type: 'pairs_with', why: '图像 token 进了语言模型，用时间、行、列三个位置索引' },
       { to: 'embedding', type: 'pairs_with', why: '文字查表等于 one-hot 乘矩阵，图像块是像素向量乘矩阵，都是一次线性投影' }] },
   { id: 'kv-cache', name: 'KV cache', map: 'serving', slot: 'kv-store',
@@ -158,10 +159,11 @@ export const parts: Part[] = [
       { to: 'quantization', type: 'pairs_with', why: 'K、V 用 FP8 或 FP4 存，比 16 位少一半或四分之三，另要存缩放等元数据' }] },
   { id: 'flash-attention', name: 'FlashAttention', map: 'serving', slot: 'kernel',
     question: '不把整张注意力矩阵写回显存，如何跨块得到同一行的精确归一化结果？', relations: [
+      { to: 'attention-scaling', type: 'optimizes', why: '在线归一化按块更新最大值与分母，不必将完整的缩放分数矩阵写回显存。', reverseWhy: '缩放后的分数无法一次放入片上内存时，按块更新最大值与分母。' },
       { to: 'attention', type: 'needs', recommended: true, why: '要知道 softmax 为什么需要整行数据', reverseWhy: '注意力的数学不变。把分数分块，并用在线 softmax，能少搬显存里的中间结果。' }] },
   { id: 'paged-attention', name: 'PagedAttention', map: 'serving', slot: 'kv-store',
     question: 'KV cache 不连续存放时，注意力如何定位某个 token？分页之后还剩哪些浪费？', relations: [
-      { to: 'kv-cache', type: 'needs', why: '分配的对象就是 KV cache' }] },
+      { to: 'kv-cache', type: 'optimizes', why: '按需分配物理页能减少预留的空位，不改变单个有效位置的 K、V 宽度。', reverseWhy: '分页针对预留浪费，不压缩有效的 K、V。' }] },
   { id: 'radix-attention', name: 'RadixAttention', full: '前缀缓存（基数树）', map: 'serving', slot: 'prefix-cache',
     question: '两条请求首尾相同、只在中间差一个 token，为什么分叉之后的 KV cache 不能直接复用？', relations: [
       { to: 'paged-attention', type: 'pairs_with', why: '缓存按 token 分页，前缀之间共用同一个显存池，不要求连续' },
@@ -219,6 +221,7 @@ export const parts: Part[] = [
       { to: 'sft', type: 'pairs_with', why: '逐 token 分布蒸馏和监督微调都可以写成交叉熵，前者用教师分布作为软目标' }] },
   { id: 'vlm', name: 'VLM', full: 'Vision-Language Model', map: 'model', slot: 'embed',
     question: '一张图在对话模板里只占一个标记，为什么进入语言主干后却要占几十个位置？', relations: [
+      { to: 'kv-cache', type: 'pairs_with', recommended: true, why: '图像特征进入自注意力序列后也占历史位置。相同的行数能否保证相同的缓存开销？', reverseWhy: '图像的合并倍率会改变预填充长度；相同的占位 ID 不保证视觉特征相同。' },
       { to: 'vit', type: 'needs', why: '从像素到图像块，每个特征在合并前对应哪个网格位置？' },
       { to: 'mrope', type: 'pairs_with', why: '空间坐标如何进入查询与键的旋转角度？' }] },
   { id: 'omni', name: 'Omni', full: 'Omni-modal Model', map: 'model', slot: 'embed',
@@ -251,6 +254,7 @@ export const parts: Part[] = [
       { to: 'grpo', type: 'pairs_with', why: '留一和组内标准化如何改变梯度尺度？' }] },
   { id: 'rlvr-prm', name: 'RLVR 与 PRM', full: 'Reinforcement Learning with Verifiable Rewards · Process Reward Model', map: 'post', slot: 'post',
     question: '最终答案通过验证，能否断定每一步推理都成立？', relations: [
+      { to: 'agent-rl', type: 'pairs_with', why: '多轮任务中，环境返回的观察、验证器的分数和可训练的策略动作属于不同位置。' },
       { to: 'reward-model', type: 'needs', why: '步骤评分和回答级偏好分的标签不同。' },
       { to: 'grpo', type: 'pairs_with', why: '同一组的所有答案都通过时，结果奖励的相对信号会消失。' }] },
   { id: 'agent-rl', name: 'Agentic RL', full: 'Agentic Reinforcement Learning', map: 'post', slot: 'post',

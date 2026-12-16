@@ -24,6 +24,12 @@ Use a unique formal `title` and short `navTitle`. The Chinese title separates th
 
 See [the tokenizer page](src/content/topics/zh/tokenizer.mdx) for prose, formulas and file evidence, [GQA](src/content/topics/zh/kv-sharing.mdx) for interactive figures and [RLOO](src/content/topics/zh/rloo.mdx) for a compact derivation. Add a numerical trace with locale resources and a caption; check the displayed numbers independently in `scripts/tests/`. Show a non-degenerate worked example and a runnable Python example with assertions, not bare pseudocode. Mark teaching simplifications. The example checker validates the syntax, math delimiters and allowed operations; keep examples self-contained and review any extensions to that list.
 
+### Correct one claim
+
+Use **查证依据 → 反馈这条依据** on the Chinese page to prefill the specific statement and its permalink. Supply the conflicting paper section or the immutable repository revision, file and field. For an observation, state the input, runtime and whether any weights were loaded. Submitting the form is separate from opening it.
+
+For a PR, change the explanation in its MDX context and the scoped claim in `src/data/topic-evidence.ts`. Cite a primary paper with the `paper` helper, or point `implementation` at a file and line range from `public/observations/sources.json`. The build resolves the revision and digest. If the same configuration is shown twice on one page, give the second `ConfigSample` a stable `anchor`. Keep article prerequisites separate from component relationships and give each edge a specific reason. **[Index and editorial contract](docs/knowledge-system.md)** explains the distinction. Do not edit generated JSON in `dist/`.
+
 ### Preview without installing anything
 
 Open the repository in a browser-based environment and run the dev server there:
@@ -91,12 +97,16 @@ The regular tests need Node 24 and Python 3.10+ with no Python packages. Numeric
 ```bash
 python3 -I scripts/check-examples.py --torch
 python3 -I scripts/model-snapshots.py --upstream
+# Also check the built model profiles against the pinned configs (requires a build).
+python3 -I scripts/model-snapshots.py --catalog
 python3 -I scripts/inspect-model-files.py --upstream
 # After a build, run npm run preview in another terminal. Use the actual port.
 python3 scripts/check-reading.py http://localhost:4321/open-llm-notes/ --channel chrome
 ```
 
-The browser check requires Python Playwright and Chrome (omit `--channel chrome` for bundled Chromium). It exercises search, file viewers, code copy, recorded outputs, JSON excerpts and historical bookmarks at three widths in both themes. Include `--widths 375 390 1024 1440` for the extra phone width. See the [evidence and review notes](docs/review/atlas-edition.md) for dependencies, upstream boundaries and the distinction between reading a header and downloading tensor data.
+The browser check requires Python Playwright and Chrome (omit `--channel chrome` for bundled Chromium). It exercises both language indexes, SVG and slider labels, search, file viewers, code copy, recorded outputs, JSON excerpts, investigation controls, citation deep links, correction parameters and historical bookmarks at three widths in both themes. Use `--widths 320 375 390 768 1024 1440` for the full visual regression set. See the [evidence and review notes](docs/review/atlas-edition.md) for dependencies, upstream boundaries and the distinction between reading a header and downloading tensor data.
+
+Use `src/styles/tokens.css` for color, type and spacing. Set `data-domain` at the nearest subject boundary; use `--accent` for navigation and `--c-*` for technical objects. Keep a label's ink separate from the corresponding data mark. `scripts/tests/design.test.mjs` checks the two themes against their reading, code and figure backgrounds.
 
 ## Pull requests
 

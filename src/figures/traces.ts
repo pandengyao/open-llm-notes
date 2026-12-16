@@ -2,6 +2,7 @@
 export interface Trace {
   kind: 'grid' | 'flow' | 'bars';
   values: (number | string | null)[][];
+  columnRoles?: ('key' | 'value' | 'total')[];
   highlight?: number[][];
   scales?: number[];
 }
@@ -35,7 +36,7 @@ export const traces = {
   "chunked-prefill": {kind: "bars", values: [[3, 5, 0], [2, 6, 0], [4, 2, 2]], scales: [8, 8, 8]},
   "pd-disaggregation": {kind: "bars", values: [[18, 0, 0], [6, 2, 8], [6, 2, 16]]},
   "expert-parallel": {kind: "flow", values: [["P₀", "P₀ · E₁", "P₀"], ["P₀", "P₁ · E₃", "P₀"], ["P₀", "P₁ · E₃", "P₀"], ["P₀", "P₁ · E₄", "P₀"]], highlight: [[], [1], [1], [1]]},
-  "kv-cache": {kind: "bars", values: [[48, 48, 192], [64, 64, 256], [16, 16, 64]]},
+  "kv-cache": {kind: "bars", columnRoles: ['key', 'value', 'total'], values: [[48, 48, 192], [64, 64, 256], [16, 16, 64]]},
   "paged-attention": {kind: "grid", values: [[0, 1, 2, 3], [4, 5, 6, 7], [8, 9, null, null]], highlight: [[], [3], [0]]},
   "radix-attention": {kind: "grid", values: [[3, 8, 2, 7, 6, 4], [3, 8, 2, 9, 6, 4], [3, 8, 2, null, null, null]], highlight: [[3], [3], [0, 1, 2]]},
   "hicache": {kind: "bars", values: [[2.32, 0.96], [3.28, 3.84], [4.56, 7.68]]},

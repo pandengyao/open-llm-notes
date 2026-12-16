@@ -23,3 +23,13 @@ Page: `src/content/topics/zh/grpo.mdx`
 **Where.** [**GRPO：组内优势估计与策略裁剪**](../../src/content/topics/zh/grpo.mdx) · **一组四份回答的优势与裁剪** and `#python-example`. Trace: `grpo`.
 
 **Status: Resolved.** [Shared checks and scope](atlas-edition.md). This is not an essence verification.
+
+## 2026-12-16 · Evidence and change over time
+
+**Question.** Should a missing verification result be treated as a zero?
+
+**Answer.** The two pinned TRL aggregation branches disagree. With the same first three rewards the advantage of the second response changes. The new control, CPU replay and regression test separate a zero, a missing score and the constant group. Clearing reset feedback immediately prevents a stale acknowledgement after a change.
+
+**Where.** `#trl-scale`, `#experiment-grpo-missing`, `GroupScale.svelte` and `scripts/observations/group_scale.py`.
+
+**Status: Open for discussion.** See the [**local verification record**](knowledge.md). Release approval and essence verification are separate.

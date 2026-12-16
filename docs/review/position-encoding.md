@@ -63,3 +63,13 @@ Fourth merged article, written with the pattern of `kv-sharing`, `sparse-compres
 **Where.** [**位置编码：RoPE 相对相位、频率扩展与多轴坐标**](../../src/content/topics/zh/position-encoding.mdx) · **旋转方向与共同平移** and `#python-example`. Trace: `position-encoding`.
 
 **Status: Resolved.** [Shared checks and scope](atlas-edition.md). This is not an essence verification.
+
+## 2026-12-16 · Profile-to-mechanism review
+
+**Question.** Is a model without RoPE necessarily NoPE?
+
+**Answer.** No. Inkling adds a query-dependent bias for relative distances inside its extent. At distance 1,024 that bias vanishes, but a global key is not masked by this rule. The Qwen profiles now show their actual interleaved frequency pairs rather than a plain RoPE diagram.
+
+**Where.** `#inkling-bias`, M-RoPE source link, the model reading map and the interleaved-frequency plate. See the [**per-card source ledger**](model-mechanisms.md).
+
+**Status: Open for discussion.** Local evidence only. No release, article approval or essence verification. Earlier review items retain their status.

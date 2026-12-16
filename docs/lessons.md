@@ -81,3 +81,34 @@ Judgments learned while reviewing and revising pages that apply beyond a single 
 - **Keep a byte atomic.** A horizontally scrolling ruler still needs non-shrinking cells, or inherited emergency wrapping can split every two-digit byte vertically.
 - **Validate a merge with the original bookmarks.** A target can exist but point to the wrong example if the original articles used identical heading IDs.
 - **Check a fresh development response after recording new evidence.** Reading a public file once at module load can leave stale data in the dev server even when a clean build succeeds.
+
+## Illustrated index and subject colors (2026-12-16)
+
+- **Keep subject and data colors independent:** a key stays a key when the reader moves from an attention diagram to an infrastructure article.
+- **Use the available track width:** a gallery, an article and a resizable sidebar can give the same widget different space at the same viewport width.
+- **Check actual glyph bounds:** compare SVG labels to their view box on screen and inspect individual HTML text runs so a deliberate second line is not mistaken for a split number.
+- **Test navigation during state changes:** a delayed height animation above the target can undo the reader's chapter jump.
+
+## Evidence and comparison (2026-12-16)
+
+- Do not use an unchanged field name or output shape to infer an unchanged architecture; trace the field into the consumer.
+- Cross a real storage boundary in a sparse-attention example, because candidate count, retained bytes and measured traffic can move in different directions.
+- Test an unavailable reward separately from a genuine zero and from an entirely constant group.
+- Verify that a pinned file exists at that revision, not just that the repository or a nearby architecture exists.
+- A reset acknowledgement must clear on the next interaction, even when its visual timer has not expired.
+
+## Model entry points (2026-12-16)
+
+- A shortcut can repeat a destination but must not own a second place in the reading sequence, a second count or a second current marker.
+- Verify current-link visibility after a saved disclosure finishes reopening, not just on initial navigation.
+- Never transfer usage, evaluation or user reports between checkpoints just because the configuration and reference code match.
+
+## Model-specific reading paths (2026-12-16)
+
+- A successful link check is insufficient: verify the visible heading, example scope and reverse link after activating the card.
+- Keep the actual mechanism, its closest general lesson and a comparison-only destination distinct in data as well as in typography.
+- Test a short prefix and both sides of a block boundary before interpreting a fixed-size selector output as a count of usable keys.
+- Check key storage separately from key scoring, selection granularity and measured memory traffic.
+
+- Carry technical paints on the data role, not a subject, SVG child index, coordinate or localized label.
+- Test light and dark heat labels against the mixed cell paint, including mid-scale values and reduced-motion state changes, not just against the page canvas.

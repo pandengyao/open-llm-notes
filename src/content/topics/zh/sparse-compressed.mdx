@@ -2,10 +2,12 @@
 title: DSA、CSA 与 HCA：稀疏选择与分块压缩
 navTitle: DSA · CSA · HCA
 preview: csa
+keywords: [CSA2, Reindex, Reuse, MiniMaxM3VLIndexer, KPool, 分块稀疏注意力]
 prerequisites: [zh/swa, zh/kv-sharing]
 question: 先选 token、先压缩再选、压缩后全读，分别减少了哪些计算？为什么不能只数最终参与注意力的条目？
 takeaway: 选择决定读哪些条目，压缩决定每个条目代表多少位置；总成本还要计入索引、压缩和局部窗口。
 ---
+import MechanismPlate from '../../../components/common/MechanismPlate.astro';
 import TraceFigure from '../../../components/common/TraceFigure.astro';
 import DsaPick from '../../../components/widgets/DsaPick.svelte';
 import CsaCost from '../../../components/widgets/CsaCost.svelte';
@@ -21,7 +23,7 @@ DeepSeek 后两代各给出了一种办法。V3.2 在 MLA 上加了 DeepSeek 稀
 
 <Predict
   client:visible={{ rootMargin: "400px" }}
-  prompt="DSA 让每个词只和 2048 个前文做注意力。前文 128K 时，KV cache 会怎么变？"
+  prompt="DSA 让每个查询至多选择 2048 个可见位置。前文 128K 时，KV cache 会怎么变？"
   options={["缩小到约 1/64：只需要存 2048 个", "不变", "变大一点"]}
   answer={2}
   explain="变大约 22%。下一个词要挑的 2048 个可能和这一个完全不同，所以前文每个 token 的 K、V 都得留着；索引器打分要用的 key 也得给每个 token 存一份（V3.2 每层 128 维）。按 BF16 算，128K 时 V3 是 8.58 GiB，V3.2 是 10.48 GiB。DSA 省的是计算。"
@@ -36,7 +38,7 @@ DeepSeek 后两代各给出了一种办法。V3.2 在 MLA 上加了 DeepSeek 稀
 | **不选择** | MLA（V3） | HCA（V4） |
 | **选择** | DSA（V3.2） | CSA（V4） |
 
-不压缩时前文每个 token 是一条；压缩时 HCA 每 128 个 token 合成一条，CSA 每 4 个合成一条。不做选择时全部条目参与注意力；做选择时 DSA 每个查询词只和 2048 个 token 做注意力，CSA 只和 1024 条（V4-Flash 是 512 条）。两种做法作用的时机不同，省下的东西也不同。
+不压缩时前文每个 token 是一条；压缩时 HCA 每 128 个 token 合成一条，CSA 每 4 个合成一条。不做选择时全部条目参与注意力；做选择时 V3.2 的 DSA 每个查询至多选 2048 个可见位置，V4-Pro 的 CSA 至多选 1024 条（V4-Flash 是 512 条）。两种做法作用的时机不同，省下的东西也不同。
 
 **挑选是每个查询词各做一次。** 这一个词挑中的条目，下一个词可能一条都不要，所以前文的 K、V 一条都不能丢：挑选省计算，不省缓存。它还需要一个比主注意力便宜得多的打分器先看一遍全部候选，否则挑之前就已经把要省的算完了。
 
@@ -214,11 +216,82 @@ DeepSeek-V4-Pro 的 61 层里，第 1、2 层是 HCA，之后从第 3 层起 CSA
 
 ## 主流模型中的应用
 
-GLM-5.3、Mistral Large 4、Kimi K3.1 Pro、GLM-5.3-Flash 都在 MLA 上加了 DSA，每个查询挑 2048 个。区别在索引器要不要每层都算：GLM-5.3 的 78 层里只有 21 层自己算索引（config 的 `indexer_types` = full），其余 57 层借用别层挑好的位置，省掉大部分索引器的计算。
+GLM-5.3、Mistral Large 4 和 Kimi K3.1 Pro 的稀疏层基于 MLA，选择预算为 2048 个位置，并非每个查询都选满。GLM-5.3 的 78 层中只有 21 层计算索引，其余 57 层复用。不要把这个层数套给 GLM-5.3-Flash。
 
-DeepSeek-V4-Pro 的 CSA 层每个词挑 1024 条。DeepSeek-V4-Flash（本站没有收录）的 43 层里前两层只有滑动窗口，之后 CSA、HCA 交替，共 21 层 CSA、20 层 HCA，CSA 每个词挑 512 条（§4.2.1，config 的 `index_topk`）。两个型号的 HCA 都是每 128 个 token 一条。DeepSeek-V4.1-Flash 用的是改过的 CSA2，结构见它的模型页。
+DeepSeek-V4-Pro 的 CSA 层至多选 1024 条。V4-Flash 的 CSA 层至多选 512 条，和 V4.1-Flash 的上限相同，但压缩倍率与跨层共享方式不同。前面的 [CSA 算例](#csa) 用的是 **V4-Pro 的 4 倍压缩**，不是下面的 CSA2。
 
 ERNIE 5.5 Flash Preview 的 37 个 HCA 层同样每 128 个 token 压成一条，其余 6 层用 MLA + DSA。[百度的 vLLM-ERNIE 实现](https://github.com/baidu/vLLM-ERNIE/blob/ba322a5634f91d3e6f96ae711df72ddaf3c38b6e/src/vllm_ernie/models/ernie5_5/nvidia/attention.py)复用了 DeepSeek V4 的 HCA 压缩器，并加上 ERNIE 的门控与 VHA。
+
+<h3 id="csa2">DeepSeek-V4.1-Flash：CSA2 的条目与跨层复用</h3>
+
+输入 16 个 token，第 3 层最后一个查询不可能选出 512 条全局记录：此时只有 8 条。第 21 层有 16 条，因为解码器的全局分支逐位置投影，不再压缩。这里的编码器和解码器是模型的两段主干，**不是** Prefill 与 Decode 两个执行阶段。
+
+<MechanismPlate id="csa2" locale="zh" caption="图 2　上排每两个位置产出一条全局记录，下排每个位置对应一条。各层另有至多 128 个位置的局部窗口。" />
+
+[固定配置](https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/blob/314113f8a7dadb388215396ba5fbee2c610a04d6/config.json) 的层索引从 0 开始。表 4 使用从 1 开始的层序号。[参考实现](https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/blob/314113f8a7dadb388215396ba5fbee2c610a04d6/inference/model.py#L723-L764) 分开判断谁生成全局 KV、谁负责选择位置。
+
+<p class="table-caption"><span class="cap-num">表 4</span>CSA2 的四种主干层职责（共 40 层）</p>
+
+| 层序号 | 类型 | 全局 KV 与索引键 | 选取位置 |
+| --- | --- | --- | --- |
+| 1、2 | 纯窗口 | 无 | 不运行全局选择 |
+| 3、9、15、21 | Full | 自己生成；前三层 2 合 1，第 21 层 1 对 1 | 独立选择，不等于全注意力 |
+| 25、29、33、37 | Reindex | 共享第 21 层发布的记录 | 在候选范围内重新打分 |
+| 其余 30 层 | Reuse | 沿用当前共享记录 | 复用最近索引源的结果，不另选 512 条 |
+
+[索引器](https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/blob/314113f8a7dadb388215396ba5fbee2c610a04d6/inference/model.py#L562-L582) 先屏蔽不可见条目。设 $E$ 是本次调用处理到的总长度，$r$ 是该层全局分支的压缩比。独立选择的返回槽数为 $\min(512,\lfloor E/r\rfloor)$。预填充时，位置索引为 $t$ 的查询只能看到 $\lfloor(t+1)/r\rfloor$ 条完整记录，不可达的槽用 $-1$ 标记。单步解码时 $t=E-1$。解码器第 21 层还生成[候选块掩码](https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/blob/314113f8a7dadb388215396ba5fbee2c610a04d6/inference/model.py#L584-L611)：每块 8 条，最多保留 2048 块，最新可见块优先。Reindex 不是在全部历史上无条件重选。
+
+```python
+def csa2(end, ratio, t):
+    # Teaching model: full source, finite scores, no extra candidate pruning.
+    slots = min(512, end // ratio)
+    return slots, min(slots, (t + 1) // ratio)
+
+assert [csa2(16, 2, t) for t in (0, 1, 14, 15)] == [
+    (8, 0), (8, 1), (8, 7), (8, 8)]
+assert csa2(16, 1, 15) == (16, 16)
+assert csa2(1026, 2, 1025) == (512, 512)  # 513 visible entries
+```
+
+**教学简化版。** 只算 Full 的返回槽及有效条目，不模拟分数。16 个输入位置在四个全局源层共生成 $3\times8+16=40$ 条记录，而非 40 层各存一份。若每条按 512 维共享 KV 加 128 维索引键、两者均按 BF16，逻辑载荷为 $40\times640\times2=51{,}200$ 字节。这里不含局部窗口、压缩器状态、草稿分支或预分配。模型卡的 FP4 口径不能直接代入这个算例。
+
+<h3 id="minimax-blocks">MiniMax-M3.1-Flash：块内最大值与局部优先</h3>
+
+最高分的键未必属于当前块，但当前块仍可占一个名额。[固定配置](https://huggingface.co/MiniMaxAI/MiniMax-M3.1-Flash/blob/ce7f4df87d2e05262f5775f373dac4772f134041/config.json) 给出 4 个索引头、每块 128 个位置、最多 16 块和 1 个局部块。按此版 Transformers 的 [MiniMaxM3VLIndexer](https://github.com/huggingface/transformers/blob/1d95f4f02a6d2dbfbbe5373b8af2325449259d3a/src/transformers/models/minimax_m3_vl/modeling_minimax_m3_vl.py#L410-L498)，每个索引头分别与共享的索引键逐位置计算点积。先把未来和无效键屏蔽，再对**物理 KV 槽位**分块、取块内最大值。只有含有效键的当前块才优先，优先权在 16 块预算之内。
+
+<MechanismPlate id="block-sparse" locale="zh" caption="图 3　教学缩例：每块 3 个位置，预算 2 块。斜线表示不可见位置，第三块占一个局部名额。" />
+
+第一头的块内最大值为 9、6、2。若不优先，会选第 1、2 块；优先后选第 3、1 块，只有 4 个有效位置。若改按总和排序，第 2 块的 15 会超过第 1 块的 13，得到不同答案。第二头可以选到不同的远端块。
+
+```python
+def keep(scores, visible, size=3, budget=2):
+    # Teaching model: one query, no left padding. Ignore future slots.
+    blocks = [scores[i:min(i+size, visible)] for i in range(0, visible, size)]
+    maxima = [max(b) for b in blocks]
+    rank = sorted(range(len(blocks)),
+                  key=lambda i: (i == len(blocks)-1, maxima[i]), reverse=True)
+    return sorted(rank[:budget])
+
+assert keep([9, 1, 3, 5, 6, 4, 2, 99], 7) == [0, 2]
+assert keep([3, 2, 1, 4, 8, 5, 1, 99], 7) == [1, 2]
+assert keep([1, 4], 2) == [0]
+```
+
+**教学简化版。** 返回从 0 开始的块索引。真实实现先保留物理槽位再掩码；全无效块不会靠局部优先复活。以单条无填充序列最后一个查询为例，长度 2049 时，当前块只有 1 个有效位置，另选至多 15 个满块，每个索引头至多覆盖 $15\times128+1=1921$ 个位置。不同头合并后可能超过单头的 16 块。在[该版 eager 和 SDPA 路径](https://github.com/huggingface/transformers/blob/1d95f4f02a6d2dbfbbe5373b8af2325449259d3a/src/transformers/models/minimax_m3_vl/modeling_minimax_m3_vl.py#L352-L370)中，每个索引头的掩码对应一组 16 个主查询头。
+
+[主缓存与索引](https://github.com/huggingface/transformers/blob/1d95f4f02a6d2dbfbbe5373b8af2325449259d3a/src/transformers/models/minimax_m3_vl/modeling_minimax_m3_vl.py#L450-L470) 的计量单位依旧是位置。60 层按 BF16 存主 K、V（4 组，各 128 维）和每位置一个 128 维索引键，一条长度为 131,072 的序列中，两项逻辑载荷分别为 15 GiB、1.875 GiB。这不代表稀疏内核的实际访存；不同后端也不一定物化完整的选择掩码。
+
+<h3 id="glm-kpool">GLM-5.3-Flash：KPool 只合并索引键</h3>
+
+在 [11 个稀疏层的配置](https://huggingface.co/zai-org/GLM-5.3-Flash/blob/46a050bec13002ad29ee795c16e61cf4fa3c4a9c/config.json) 中，`index_kpool` 为 4，`index_topk` 为 2048，`index_kpool_always_select_tail` 开启。[固定版 KPool](https://github.com/huggingface/transformers/blob/1d95f4f02a6d2dbfbbe5373b8af2325449259d3a/src/transformers/models/glm5_next/modeling_glm5_next.py#L1067-L1104) 在每组内沿位置对门值做 Softmax，再加权汇聚索引键；不是 Qwen4 的均值池化，也不是 MiniMax 对逐键得分取最大值。
+
+<MechanismPlate id="kpool" locale="zh" caption="图 4　教学示意：索引按组加权，预算缩为一个完整块，未满的尾部单独纳入。" />
+
+对单条无填充序列的最后一个查询，完整组最多选 512 个，另有 0–3 个尾部位置。长度从 7 增加到 8 时，主缓存从 7 条变为 8 条，完整索引键从 1 条变为 2 条。按 BF16，11 层新增 $11\times(512+128)\times2=14{,}080$ 字节；从 8 到 9 只增加 $11\times512\times2=11{,}264$ 字节。以上不计未满组缓冲和 34 层 KDA 的状态。[主缓存代码](https://github.com/huggingface/transformers/blob/1d95f4f02a6d2dbfbbe5373b8af2325449259d3a/src/transformers/models/glm5_next/modeling_glm5_next.py#L1239-L1264) 在展开前保存 MLA 的压缩表示。
+
+<h3 id="qsa-next">Qwen3.8-Flash-Next：块选择不是逐位置选择</h3>
+
+[这个版本的配置](https://huggingface.co/Qwen/Qwen3.8-Flash-Next/blob/812d96e10a0dd82b69d749e68693698cf6c36daa/config.json) 写明 4 个位置一组、预算 2048 个位置。与 V3.2 按位置筛选不同，选中完整组后，主注意力使用组内原始位置。[独立核对 Flash-Next 实现](https://github.com/huggingface/transformers/blob/1d95f4f02a6d2dbfbbe5373b8af2325449259d3a/src/transformers/models/qwen4_exp/modeling_qwen4_exp.py#L956-L980)可见，索引键也按组求均值，未满组默认[在预算外追加](https://github.com/huggingface/transformers/blob/1d95f4f02a6d2dbfbbe5373b8af2325449259d3a/src/transformers/models/qwen4_exp/modeling_qwen4_exp.py#L802-L862)。这里有 12 个 QSA 层，不是 Qwen4-35B-A3B 的 10 层。
 
 ## 思考题
 

@@ -5,7 +5,7 @@ import { widgetText } from '../widget-text';
 const zh = {
   k: '挑几个', // followed by k
   kValue: (k: number) => `挑 ${k} 个`,
-  tickNotes: { v32: '（V3.2）', all: '（全看）' },
+  tickNotes: { v32: 'V3.2', all: '全看' },
   earliest: '最早',
   current: '当前词 →',
   aria: (k: number) => `4096 个前文 token 里挑出分数最高的 ${k} 个`,

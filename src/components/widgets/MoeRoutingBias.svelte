@@ -56,7 +56,7 @@
     const id = setTimeout(next, 300);
     return () => clearTimeout(id);
   });
-  // Bar height: the share of tokens this expert received (2 chosen per token, so the mean is 2/8 = 25%, the max 100%)
+  // Bar length: the share of tokens this expert received (2 chosen per token, so the mean is 2/8 = 25%, the max 100%)
   let share = $derived(res.load.map((l) => l / T));
   let peak = $derived(Math.max(...res.load) / ((T * K) / E));
   let idle = $derived(res.load.filter((l) => l / (T * K) < 0.02).length);
@@ -92,17 +92,18 @@
     </div>
 
     <div class="chart" role="img" aria-label={s.chartLabel(peak.toFixed(2))}>
+      <div class="mean-key">{s.mean}</div>
       <div class="plot">
-        <i class="even" style="bottom: 25%"><span>{s.mean}</span></i>
         {#each share as p, i}
-          <div class="col">
-            <span class="pct num" style="bottom: calc({Math.max(p * 100, 0.8)}% + 4px)">{Math.round(p * 100)}%</span>
-            <div class="bar" class:bad={p > 0.5} class:idle={res.load[i] / (T * K) < 0.02} style="height: {Math.max(p * 100, 0.8)}%"></div>
+          <div class="col" style:--share={`${p * 100}%`}>
+            <span class="expert">{s.expert(i + 1)}</span>
+            <div class="meter">
+              <div class="bar" class:bad={p > 0.5} class:idle={res.load[i] / (T * K) < 0.02}></div>
+            </div>
+            <span class="pct num">{Math.round(p * 100)}%</span>
+            <small class="bias num">b = {res.b[i] >= 0 ? '+' : '−'}{Math.abs(res.b[i]).toFixed(2)}</small>
           </div>
         {/each}
-      </div>
-      <div class="names">
-        {#each share as _, i}<span>{s.expert(i + 1)}<small class="num">b = {res.b[i] >= 0 ? '+' : '−'}{Math.abs(res.b[i]).toFixed(2)}</small></span>{/each}
       </div>
     </div>
 
@@ -118,7 +119,7 @@
         <span class="k2">{s.stats.idle.k2}</span>
       </div>
       <div class="stat trend">
-        <svg viewBox="-2 -4 {W + 4} {H + 18}" class="spark" aria-hidden="true">
+        <svg viewBox="-2 -4 {W + 4} {H + 25}" class="spark" aria-hidden="true">
           <line x1="0" x2={W} y1={H - H / MAXR} y2={H - H / MAXR} class="one" />
           <path d={line} class="trace" />
           <text x="0" y={H + 13} class="ax">{s.stats.line.first}</text>
@@ -156,18 +157,29 @@
   .ticks span.on { color: var(--ink); }
 
   .chart { max-width: 40rem; margin: 1rem auto 0; }
-  .plot { position: relative; height: 10rem; display: grid; grid-template-columns: repeat(8, 1fr); gap: 0.9rem; border-bottom: 1px solid var(--fig-line); }
-  .even { position: absolute; left: 0; right: 0; border-top: 1.5px dashed var(--fig-soft); pointer-events: none; }
-  .even span { position: absolute; right: 0; top: -1.2rem; font-size: 0.7rem; color: var(--soft); font-style: normal; }
-  .col { position: relative; display: flex; align-items: flex-end; }
-  .bar { width: 100%; background: color-mix(in srgb, var(--fig-ink) 55%, var(--surface)); border-radius: 5px 5px 1px 1px; transition: height var(--dur-3) var(--ease-move), background-color var(--dur-2) var(--ease-out), box-shadow var(--dur-2) var(--ease-out); }
+  .mean-key { display: flex; align-items: center; justify-content: flex-end; gap: .4rem; font-size: var(--t-micro); color: var(--fig-text); }
+  .mean-key::before { content: ''; width: 1.5rem; border-top: 1px dashed var(--fig-soft); }
+  .plot { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: .5rem; margin-top: .6rem; }
+  .col { display: grid; grid-template: 'value' auto 'bar' 10rem 'name' auto 'bias' auto / 1fr; text-align: center; white-space: nowrap; font-size: var(--t-caption); }
+  .expert { grid-area: name; padding-top: .35rem; }
+  .pct { grid-area: value; color: var(--ink); }
+  .bias { grid-area: bias; font-size: var(--t-micro); color: var(--soft); }
+  .meter { grid-area: bar; display: flex; align-items: end; position: relative; border-bottom: 1px solid var(--fig-line); }
+  .meter::after { content: ''; position: absolute; inset: auto 0 25%; border-top: 1px dashed var(--fig-soft); }
+  .bar { width: 100%; height: var(--share); background: color-mix(in srgb, var(--fig-ink) 55%, var(--surface)); border-radius: 5px 5px 1px 1px; transition: height var(--dur-3) var(--ease-move), width var(--dur-3) var(--ease-move), background-color var(--dur-2) var(--ease-out), box-shadow var(--dur-2) var(--ease-out); }
   .bar.idle { background: var(--fig-fill); box-shadow: inset 0 0 0 1px var(--fig-line); }
   .bar.bad { background: color-mix(in srgb, var(--c-bad) 18%, var(--surface)); box-shadow: inset 0 0 0 1.5px var(--c-bad); }
-  .pct { position: absolute; left: 0; right: 0; text-align: center; font-size: 0.74rem; color: var(--soft); transition: bottom var(--dur-3) var(--ease-move); }
-  .mrb.dragging .bar, .mrb.dragging .pct { transition-duration: 0ms; }
-  .names { display: grid; grid-template-columns: repeat(8, 1fr); gap: 0.9rem; margin-top: 0.4rem; }
-  .names span { display: flex; flex-direction: column; align-items: center; font-size: 0.76rem; color: var(--text); white-space: nowrap; }
-  .names small { font-size: 0.68rem; color: var(--soft); }
+  .mrb.dragging .bar { transition-duration: 0ms; }
+  /* Transpose, rather than shrinking eight expert names and signed biases. */
+  @container (width < 39rem) {
+    .plot { grid-template-columns: minmax(0, 1fr); }
+    .col { grid-template: 'name bar value bias' auto / 2.5rem minmax(0, 1fr) 2.6rem 4rem; gap: .4rem; align-items: center; text-align: end; }
+    .expert { text-align: start; padding: 0; }
+    .meter { height: 1rem; background: var(--fig-fill); border: none; }
+    .meter::after { inset: -.25rem auto -.25rem 25%; border: none; border-left: 1px dashed var(--fig-soft); }
+    .bar { width: var(--share); height: 100%; border-radius: 1px 3px 3px 1px; }
+    .bar.idle { background: var(--fig-soft); box-shadow: none; }
+  }
 
   .readout { max-width: 44rem; margin: 1.25rem auto 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 1.5rem; row-gap: 0.6rem; align-items: start; }
   .stat { display: flex; flex-direction: column; }
@@ -184,11 +196,6 @@
   .spark .end { text-anchor: end; }
   .state { grid-column: 1 / -1; min-height: calc(1.7em * 3); margin: 0.2rem 0 0; font-family: var(--font-serif); font-size: 1rem; line-height: 1.7; color: var(--text); }
   @container (max-width: 34rem) {
-    .chart { padding-inline: 0.15rem; }
-    .plot, .names { grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 0.28rem; }
-    .names span { text-align: center; white-space: normal; font-size: 0.69rem; }
-    .names small { font-size: 0.62rem; }
-    .pct { font-size: 0.65rem; }
     /* A third of the width left the sparkline about 80 px wide (its labels about 3 px); it takes a row of its own */
     .readout { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .trend { grid-column: 1 / -1; }

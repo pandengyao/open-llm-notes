@@ -1,4 +1,4 @@
-Open LLM Notes · model-file examples (2026-12-15)
+Open LLM Notes · model-file examples (2026-12-15 and 2026-12-16)
 
 The original model repositories retain their respective rights. Unmodified
 Apache-2.0 configuration, tokenizer and index files in ../snapshots/:
@@ -24,8 +24,17 @@ https://huggingface.co/unsloth/Qwen2.5-7B-Instruct-bnb-4bit/tree/bdd404162d94997
 sidecar · TheBloke/Mistral-7B-Instruct-v0.2-GPTQ
 https://huggingface.co/TheBloke/Mistral-7B-Instruct-v0.2-GPTQ/tree/7532d6bc89ef9300fb39d2d94ed4414ec534b72a
 
+vl2 · Qwen/Qwen2-VL-7B-Instruct
+https://huggingface.co/Qwen/Qwen2-VL-7B-Instruct/tree/eed13092ef92e448dd6875b2a00151bd3f7db0ac
+
+vl3 · Qwen/Qwen3-VL-8B-Instruct
+https://huggingface.co/Qwen/Qwen3-VL-8B-Instruct/tree/0c351dd01ed87e9c1b53cbc748cba10e6187ff3b
+
+qwen4 · Qwen/Qwen4-35B-A3B
+https://huggingface.co/Qwen/Qwen4-35B-A3B/tree/c93e56b88723044caa5fb44d752795e41f7a0cc8
+
 Full revision IDs, paths, upstream license links and file digests: sources.json.
-The six WebP images are crops from the Hugging Face file browser for the cited
+The eight WebP images are crops from the Hugging Face file browser for the cited
 repositories, not retypeset code. The Hugging Face interface and branding
 belong to their owners. Source lines and capture times are in sources.json.
 The DeepSeek configuration source excerpt in mla.webp is under the MIT

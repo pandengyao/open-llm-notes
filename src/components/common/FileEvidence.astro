@@ -27,7 +27,7 @@ for (const file of links) if (!src.files.includes(file)) throw new Error(`Unveri
     <a href={src.tree}><strong>{src.repo}</strong></a>
     {links.map(file => <a href={src.blob+file}>{file.split(/(?<=\/)/).map(segment => <>{segment}<wbr /></>)}</a>)}
   </div>
-  {capture && <figure data-capture={shot}>
+  {capture && <figure id={`capture-${shot}`} data-capture={shot}>
     <div class="scan" role="region" aria-label={alt}>
       <a href={image} aria-label={`查看原尺寸截图：${alt}`}>
         <img src={image} alt={alt} width={capture.width} height={capture.height} loading="lazy" decoding="async" style={`--scan-width:${capture.width/2}px`} />
@@ -77,12 +77,12 @@ for (const file of links) if (!src.files.includes(file)) throw new Error(`Unveri
   dl { margin: .4rem 0; font: 500 .85rem/1.65 var(--font-code); color: var(--ink); border-bottom: 1px solid var(--line); }
   dl > div { display: grid; grid-template-columns: minmax(0,1fr) 8rem 5rem; align-items: baseline; gap: .15rem 1rem; padding: .55rem 0; border-top: 1px solid var(--line); }
   dd { margin: 0; white-space: nowrap; text-align: right; }
-  dd:last-child { color: var(--brand); }
+  dd:last-child { color: var(--accent); }
   @container (max-width: 35rem) {
     dl > div { grid-template-columns: 1fr auto; }
     dt { grid-column: 1 / -1; }
     dd { text-align: left; }
   }
-  summary { cursor: pointer; padding-block: .55rem; color: var(--brand); }
+  summary { cursor: pointer; padding-block: .55rem; color: var(--accent); }
   details { color: var(--soft); }
 </style>

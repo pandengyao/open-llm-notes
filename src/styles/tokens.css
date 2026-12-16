@@ -1,0 +1,350 @@
+/* Three independent scales: reading surfaces, editorial accents and data.
+   A subject can change the current link, never the meaning of a vector. */
+:root {
+  color-scheme: light;
+  --bg: #ffffff;
+  --surface: #ffffff;
+  --ink: #16232c;
+  --text: #273640;
+  --soft: #506071;
+  --faint: #596a77;
+  --line: #d7e0e7;
+  --hair: #e8edf1;
+  --rule: #b7c4cd;
+  --side-bg: #f6f8fa;
+  --wash: #f0f3f6;
+  --diagram-bg: #fafbfd;
+  --control-bg: #f7f9fc;
+  --grid-line: #e6ecf1;
+
+  --brand: #006850;
+  --architecture: #00705b;
+  --systems: #2656bd;
+  --training: #a74019;
+  --on-accent: #ffffff;
+
+  /* Only the three subject frontispieces use colored paper. Catalog mats stay neutral. */
+  --architecture-paper: #e5f8ef;
+  --systems-paper: #e7f0ff;
+  --training-paper: #fff0df;
+  --architecture-edge: #92cdb7;
+  --systems-edge: #a6bff6;
+  --training-edge: #e6b693;
+  --ok: #096b52;
+  --no: #b52b40;
+
+  --fig-ink: #243643;
+  --fig-soft: #516879;
+  --fig-text: #364c5a;
+  --fig-line: #adbfcc;
+  --fig-fill: #eaf0f5;
+
+  /* Faint rules are for scaffolding. Use the stronger edge for meaningful outlines. */
+  --fig-edge: #60778a;
+  --tone-compress: #254f71;
+  --tone-reindex: #416a8c;
+  --tone-reuse: #5b7e9b;
+  --tone-linear: #747325;
+  --tone-window: #79838c;
+  --tone-sparse: #677581;
+  --tone-latent: #4c5e6b;
+
+  /* Numeric labels on continuous ink scales. The crossover is where black
+     and white offer equal contrast, not a threshold on the underlying data. */
+  --heat-on-low: #000000;
+  --heat-on-high: #ffffff;
+  --heat-pivot: .648;
+  --heat-surface-pivot: .675;
+
+  /* Marks and their darker text companions. Query blue also works as ink. */
+  --c-query: #2658c0;
+  --c-key: #cb6314;
+  --c-key-ink: #97430f;
+  --c-value: #078469;
+  --c-value-ink: #005f49;
+  --c-residual: #8a60b9;
+  --c-residual-ink: #6d3899;
+  --c-attention: #007a6e;
+  --c-ffn: #ad5210;
+  --c-flow: #43576a;
+
+  /* Technical objects do not inherit their enclosing subject or model. */
+  --c-embedding: #325bb1;
+  --c-probability: #337d68;
+  --c-response: #88602b;
+  --c-token-fill: #fce0e1;
+  --c-token-edge: #aa5662;
+  --c-attention-fill: #c7efe6;
+  --c-ffn-fill: #ffe2bb;
+  --c-norm-fill: #fff2cc;
+  --c-norm-edge: #926a20;
+  --c-output-fill: #dde8ff;
+  --c-layer-fill: #f7f9fc;
+  --c-residual-fill: #f0e6fc;
+
+  /* Group selection: summary before scoring, selected positions, edge and label. */
+  --c-block-input: #ddebff;
+  --c-block-fill: #bcd9ff;
+  --c-block-edge: #2257a9;
+  --c-block-ink: #143d86;
+  --c-tail-input: #fff2cc;
+  --c-tail-fill: #ffdc8c;
+  --c-tail-edge: #966100;
+  --c-tail-ink: #784500;
+  --c-bad: #c64251;
+  --c-bad-ink: #a32639;
+  --c-good: var(--c-value);
+  /* Signs are not correctness. A negative advantage need not be an error. */
+  --c-positive: #007d68;
+  --c-negative: #c7462b;
+
+  /* Categorical objects, always in this order: tokens, requests, tiles, etc.
+     Use the -ink variant for text; distinguish series by position or labels too. */
+  --c-obj-1: #3469cd;
+  --c-obj-2: #b8650d;
+  --c-obj-3: #ba437f;
+  --c-obj-4: #5f8125;
+  --c-obj-1-ink: #154c98;
+  --c-obj-2-ink: #855107;
+  --c-obj-3-ink: #9c2f65;
+  --c-obj-4-ink: #47691a;
+
+  /* Latin system face first (SF on Apple, Segoe UI on Windows), then a Chinese face for every platform;
+     Chinese pages prepend 'Han Punct' (below) so quotation marks, ellipses and dashes take the Chinese glyphs. */
+  --font-ui: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei UI', 'Microsoft YaHei', 'Noto Sans SC', 'Noto Sans CJK SC', 'Source Han Sans SC', sans-serif;
+  --font-display: 'Avenir Next', 'Segoe UI', var(--font-ui);
+  --font-serif: 'Noto Serif SC Variable', 'Noto Serif SC', 'Songti SC', serif;
+  --font-code: ui-monospace, 'SF Mono', 'JetBrains Mono', 'Cascadia Mono', Menlo, Consolas, monospace;
+
+  /* Type scale: the whole site uses only these steps; new UI elements take their size from here instead of ad-hoc values like 0.71rem.
+     Body 1.0625rem (17px); secondary 0.875rem (14px); small 0.8125rem (13px, the macOS minimum of 10pt);
+     anything smaller than 0.8125 is allowed only for tick labels inside figures, and never below 0.75rem (12px). */
+  --t-display: 2.5rem;      /* 40px  page title */
+  --t-section: 1.75rem;     /* 28px  level-2 heading */
+  --t-sub: 1.25rem;         /* 20px  level-3 heading */
+  --t-lead: 1.125rem;       /* 18px  lead, essence sentence */
+  --t-body: clamp(1rem, .94rem + .17vw, 1.0625rem);      /* 17px  body text */
+  --t-object: clamp(1.0625rem, 1rem + .18vw, 1.1875rem);
+  --t-caption: .8125rem;
+  --t-ui: 0.875rem;         /* 14px  UI, sidebar */
+  --t-small: 0.875rem;      /* 14px  captions (the floor for Chinese, one step above Latin) */
+  --t-micro: 0.75rem;       /* 12px  tags, ticks */
+  /* Old aliases are kept to avoid touching too many files at once */
+  --t-title: var(--t-section);
+
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.25rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --space-12: 3rem;
+  /* Plates keep a readable 240 × 150 drawing even on a four-column shelf. */
+  --atlas-min: 17rem;
+  --atlas-gap: clamp(1rem, 1.6vw, 1.5rem);
+  --atlas-row: clamp(1.5rem, 2.1vw, 2rem);
+  --atlas-tracks: repeat(auto-fill, minmax(min(100%, var(--atlas-min)), 1fr));
+  --plate-ratio: 8 / 5;
+  --plate-max: 23rem;
+  --reading-line: 72ch;
+  --max-home: 84rem;
+  --gutter: clamp(1.1rem, 3.5vw, 3.25rem);
+  --topbar: 3.9rem;
+  --header: var(--topbar);
+  --sidebar: 17.25rem;
+  --side-padding: 1.1rem;
+  --closed-rail: 3.25rem;
+  --knowledge-frame: 94rem;
+  --knowledge-gutter: clamp(1.4rem, 3.1vw, 3.1rem);
+  --knowledge-strip: 2.75rem;
+  --toc: 13rem;
+  --measure: 46rem;
+  --control-min: 2.125rem;
+  --control-text: 0.875rem;
+  --figure-pad: clamp(0.85rem, 4cqi, 1.75rem);
+  --shadow-sm: 0 1px 2px rgba(24, 24, 27, 0.05);
+  /* Three corner radii: buttons and inputs / cards / interactive figures and large containers */
+  --r-sm: 4px;
+  --r-md: 6px;
+  --r-lg: 8px;
+  --shadow: 0 1px 2px rgba(24, 24, 27, 0.04), 0 6px 20px rgba(24, 24, 27, 0.06);
+  --code-bg: #f6f8fa;
+  --code-text: #24292f;
+  --code-muted: #52606e;
+  --code-line: #d6dfe6;
+  --code-keyword: #923958;
+  --code-function: #624691;
+  --code-number: #275ba4;
+  --code-string: #076452;
+
+  /* Motion language: the whole site uses only these durations and three easing curves (JS uses src/lib/motion.ts, with the same values).
+     Dragging, continuous keyboard adjustment and restoring saved state: no easing, straight into place.
+     --dur-1 small repeated feedback: hover, press, frequently toggled small tags, exits;
+     --dur-2 state handoffs: appearance, text cross-fades, moving selection highlights, partial reveals, collapsing;
+     --dur-3 structural changes: sidebar collapse/expand, large regions expanding, bars moving to new values.
+     --ease-out for appearance and feedback: quick start, soft landing; --ease-move for one thing changing position or size */
+  --dur-1: 120ms;
+  --dur-2: 200ms;
+  --dur-3: 320ms;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-move: cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #151a21;
+  --surface: #1d2530;
+  --ink: #f1f5fa;
+  --text: #dee6ef;
+  --soft: #b9c6d5;
+  --faint: #a3b3c1;
+  --line: #374351;
+  --hair: #2c3845;
+  --rule: #475868;
+  --side-bg: #182029;
+  --wash: #283342;
+  --diagram-bg: #1d2530;
+  --control-bg: var(--surface);
+  --grid-line: #2f3d4b;
+
+  --code-bg: #161d25;
+  --code-text: #e6ebf0;
+  --code-muted: #aabac9;
+  --code-line: #374551;
+  --code-keyword: #ffa390;
+  --code-function: #d6b7f6;
+  --code-number: #95c5ff;
+  --code-string: #85d9c2;
+
+  --brand: #78e6bd;
+  --architecture: #73e3bc;
+  --systems: #9ebfff;
+  --training: #ffab7d;
+  --on-accent: #151a20;
+  --architecture-paper: #173631;
+  --systems-paper: #1f304d;
+  --training-paper: #392d27;
+  --architecture-edge: #285d50;
+  --systems-edge: #3c5680;
+  --training-edge: #774d33;
+  --ok: #65d6af;
+  --no: #ff949d;
+
+  --fig-ink: #e3ebf5;
+  --fig-soft: #a8bfd8;
+  --fig-text: #ccd9eb;
+  --fig-line: #637890;
+  --fig-fill: #303e51;
+  --fig-edge: #839ab2;
+  --tone-compress: #a5d7ff;
+  --tone-reindex: #80b7de;
+  --tone-reuse: #6893b4;
+  --tone-linear: #c2bf6a;
+  --tone-window: #8093a7;
+  --tone-sparse: #90a3b6;
+  --tone-latent: #b3c4d7;
+
+  --heat-on-low: #ffffff;
+  --heat-on-high: #000000;
+  --heat-pivot: .327;
+  --heat-surface-pivot: .409;
+
+  --c-query: #92bbff;
+  --c-key: #f99e53;
+  --c-key-ink: #ffc188;
+  --c-value: #4ed6a7;
+  --c-value-ink: #84e4c5;
+  --c-residual: #c099f7;
+  --c-residual-ink: #dbbcff;
+  --c-attention: #5bddc3;
+  --c-ffn: #ffb569;
+  --c-flow: #b4c4d3;
+  --c-embedding: #92bdff;
+  --c-probability: #6de3ba;
+  --c-response: #fcb873;
+  --c-token-fill: #462b3a;
+  --c-token-edge: #ff98b3;
+  --c-attention-fill: #164941;
+  --c-ffn-fill: #57351f;
+  --c-norm-fill: #46381e;
+  --c-norm-edge: #edc779;
+  --c-output-fill: #263e67;
+  --c-layer-fill: #1c2530;
+  --c-residual-fill: #372b4a;
+  --c-block-input: #213a5a;
+  --c-block-fill: #204a80;
+  --c-block-edge: #8fc0ff;
+  --c-block-ink: #cae4ff;
+  --c-tail-input: #483819;
+  --c-tail-fill: #674404;
+  --c-tail-edge: #fbc152;
+  --c-tail-ink: #fff0b2;
+  --c-bad: #ee727e;
+  --c-bad-ink: #ffa0a9;
+  --c-positive: #50ddb7;
+  --c-negative: #ff997c;
+  --c-obj-1: #80bbff;
+  --c-obj-2: #ffc459;
+  --c-obj-3: #ff94c7;
+  --c-obj-4: #b0d56a;
+  --c-obj-1-ink: #a7d0ff;
+  --c-obj-2-ink: #ffdc96;
+  --c-obj-3-ink: #ffb6d2;
+  --c-obj-4-ink: #bedf8f;
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 6px 20px rgba(0, 0, 0, 0.3);
+}
+
+/* Resolve mixed colors at the nearest domain boundary, not once on html.
+   The home page, cross-subject links and model catalogs can contain all three. */
+:root, [data-domain] {
+  --accent: var(--brand);
+  --accent-wash: color-mix(in srgb, var(--accent) 11%, var(--surface));
+  --accent-line: color-mix(in srgb, var(--accent) 78%, var(--surface));
+  --plate-paper: var(--diagram-bg);
+  --plate-edge: var(--line);
+}
+[data-domain='structure'] {
+  --accent: var(--architecture);
+  --plate-paper: var(--architecture-paper);
+  --plate-edge: var(--architecture-edge);
+}
+[data-domain='systems'] {
+  --accent: var(--systems);
+  --plate-paper: var(--systems-paper);
+  --plate-edge: var(--systems-edge);
+}
+[data-domain='post-training'] {
+  --accent: var(--training);
+  --plate-paper: var(--training-paper);
+  --plate-edge: var(--training-edge);
+}
+
+/* Put the scale on the cell (or SVG group) so its value and label share
+   the same paint. In older engines the fallback flips once, never fades. */
+.heat-cell {
+  --heat-base: var(--fig-fill);
+  --heat-cut: var(--heat-pivot);
+  --heat-color: color-mix(in srgb, var(--fig-ink) calc(var(--level) * 100%), var(--heat-base));
+  --heat-ink: color-mix(in srgb, var(--heat-on-high) calc(round(up, var(--level) - var(--heat-cut), 1) * 100%), var(--heat-on-low));
+}
+.heat-cell.on-surface { --heat-base: var(--surface); --heat-cut: var(--heat-surface-pivot); }
+@supports (color: contrast-color(black)) {
+  .heat-cell { --heat-ink: contrast-color(var(--heat-color)); }
+}
+
+/* Shiki emits one markup tree for both themes, including snapshot excerpts. */
+.astro-code {
+  --astro-code-background: var(--code-bg);
+  --astro-code-foreground: var(--code-text);
+  --astro-code-token-comment: var(--code-muted);
+  --astro-code-token-punctuation: var(--code-muted);
+  --astro-code-token-parameter: var(--code-text);
+  --astro-code-token-keyword: var(--code-keyword);
+  --astro-code-token-function: var(--code-function);
+  --astro-code-token-constant: var(--code-number);
+  --astro-code-token-string: var(--code-string);
+  --astro-code-token-string-expression: var(--code-string);
+  --astro-code-token-link: var(--code-number);
+}

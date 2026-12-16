@@ -61,3 +61,13 @@ Third article of the attention-variant merge (plan: `.planning/attention-merge.m
 **Where.** [**MQA、GQA 与 MLA：键值共享与潜表示压缩**](../../src/content/topics/zh/kv-sharing.mdx) · **同组查询头的不同输出** and `#python-example`. Trace: `kv-sharing` · `mla-example`.
 
 **Status: Resolved.** [Shared checks and scope](atlas-edition.md). This is not an essence verification.
+
+## 2026-12-16 · Visual review
+
+**Question.** Can a short MQA batch slider keep its range and a readable memory axis?
+
+**Answer.** All ten batch sizes are selectable. On the shortest tracks the intermediate stops are ticks rather than touching three-digit strings. The output reports the exact selection and the memory axis no longer stacks its endpoint or GB vertically.
+
+**Where.** `MqaBatch.svelte` and the gallery regression in `scripts/check-reading.py`.
+
+**Status: Open for discussion.** Local review only; see the [**shared visual release**](home.md).

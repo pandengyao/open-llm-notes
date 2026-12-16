@@ -25,7 +25,7 @@ Status: Approved for release by the user on 2026-12-12 (“提交发布吧”). 
 
 ## Open items
 
-- [ ] `ModelPicker.svelte` still has hard-coded Chinese (“选择模型”, “通用结构”, “全部模型”, search placeholder); the English home does not use the diagram yet, so this only shows on an English rendering. Move it to locale resources when the picker is next changed.
+- [x] `ModelPicker.svelte` had hard-coded Chinese (“选择模型”, “通用结构”, “全部模型”, search placeholder). Moved to `src/i18n/widgets/ModelPicker.ts` on 2026-12-16; checked the Chinese home and the English control in a temporary local fixture. The English home does not use the diagram yet.
 - [ ] Model data in `src/data/models.ts` (for example `blocksNote`, `highlight`, part names such as 按块稀疏) is Chinese only; an English diagram would show these notes in Chinese (seen: “× 60 blocks (48 个只含 MoE 的块 not counted)”). Needs English fields before an English home page uses the diagram.
 - [ ] On phones a long model name wraps inside its chip (“DeepSeek-V4.1- / Flash”) in the two-column chip grid; readable, but not as clean as one line.
 
@@ -61,3 +61,49 @@ Status: Approved for release by the user on 2026-12-12 (“提交发布吧”). 
 **Answer.** An open book, a turning page and one square token replace the three bars. `src/layouts/Base.astro` references the geometry in `public/favicon.svg#book` so the header can use the reader’s theme while the standalone favicon follows the system. Checked both locales, manual theme changes, the article home link and 16–180 px rasterizations in Chrome. The built page checks covered 320, 375, 390, 768, 1024 and 1440 px.
 
 **Status: Resolved.** Local checks passed on 2026-12-15. The user approved the book-and-token design for release on 2026-12-16.
+
+## 2026-12-16 · Illustrated index and subject colors
+
+**Question.** How can readers skim the previews as a coherent index, distinguish the three domains and still read the same diagram on a phone?
+
+**Answer.** The old plates floated between rules and repeated chapter labels; full titles wrapped at arbitrary points. Each of the 52 articles now has an 8:5 drawing area, a number in a separate gutter and a two-level caption from the MDX title. The images keep their own view boxes. Topic guides use the same diagrams with localized HTML legends. The catalog pairs four-item groups on tablets rather than leaving a fourth item on a row by itself. The three subject colors identify navigation; they do not redefine query, key, value, attention, residual or signed data. The book mark is unchanged.
+
+**Where.** `src/styles/tokens.css`, `Base.astro`, `Topic.astro`, `SectionPlate.astro`, `ArticleAtlas.astro`, `Thumb.astro`, `PlateTitle.astro`, `Catalog.astro`, `PartCard.astro`, `ModelDiagram.svelte`, `ModelPicker.svelte`, `src/figures/` and `src/i18n/`. SFT, DPO, GRPO and distillation previews now read the same numbers as the corresponding article traces. No article routes, model facts or review flags changed.
+
+**Review.** Compared the local baseline `bc4b685` and the new pages at 1440, 1024, 768, 390 and 375 px in both themes; also tested the new build at 320 px. The home grid measured four, three, two and one columns at the first four widths. Corrected uneven English and Chinese legend heights, crowded matrix labels, the end of the tablet diagram hidden by a fade, and a return button over the drawings. Removing the layer strip's height transition stopped a second scroll adjustment after selecting the generic model and immediately following a chapter link. `scripts/check-reading.py` now exercises that sequence and checks actual SVG bounds, both home languages and the widget gallery. See the [**widget review**](widget-phone-audit.md) for smaller controls.
+
+**Status: Open for discussion.** Local Chrome review only. The earlier icon approval does not cover the new visual system. Both index locales and the shared reading UI await release approval; model-specific descriptions remain Chinese and long model names can wrap in a narrow picker.
+
+## 2026-12-16 · Shared model shortcuts
+
+**Question.** Can the home diagram and KV cache picker use the directory's exact selection without hiding entries on phones or reserving a fixed number of positions?
+
+**Answer.** Both read `featuredModels(pool)` from `models.ts`; the current selection remains visible even outside the editorial set. Small containers expose an explicit count and disclosure when choices would otherwise be hidden. The separate full archive still supports search, keyboard selection and focus return. No new home section or change to the drawing. The [**navigation review**](models.md) records the empty, short and burst tests and the [**evidence review**](model-selection.md) explains the proposed order.
+
+**Where.** `ModelPicker.svelte`, its locale dictionary and the reading and navigation browser checks. **Status: Open for discussion.** The local change awaits human review. This does not change the previous visual review or the calculator’s content status.
+
+## 2026-12-16 · Profile-to-mechanism review
+
+**Question.** Does the existing model picker still lead to the same mechanism as the profile?
+
+**Answer.** Model-specific labels, hover explanations and layer links resolve through the same mapping without adding a section, changing selection or changing the home layout. The actual home label, not the center of a two-part SVG hit box, is the tested click target.
+
+**Where.** `ModelDiagram.svelte`, `model-diagram.ts` and `model-readings.ts`. See the [**per-card source ledger**](model-mechanisms.md).
+
+**Status: Open for discussion.** Local evidence only. No release, article approval or essence verification. Earlier review items retain their status.
+
+## 2026-12-16 · White paper and technical colors
+
+**Question.** How should the selected paper palette carry across both home-page diagrams and other pages?
+
+**Answer.** Scheme 03 is white, not warm white or the higher-saturation option. The three subject illustrations have their own paper and edge. The desktop SVG and mobile flow now read the same technical paints for tokens, attention, normalization, the FFN, the output and the residual stream. Replaced heavy dimming of neighboring labels with a small change in opacity and a localized underline. Technical paints do not use a vendor identity. The English landing uses the same subject plates without adding or translating articles.
+
+**Where.** `tokens.css`, `SectionPlate.astro`, `ModelDiagram.svelte`, `StructureMap.astro`, `Thumb.astro` and the shared reading and control styles.
+
+**Status: Open for discussion.** Local visual evidence only, pending human review. Prior content, approval and release statuses are unchanged.
+
+**Local validation.** The supplied reference has three scenes at 1440 and 375 px in both themes (12 originals). Captured both previous and updated builds at those widths and at 1024, 768 and 320 px. The latter widths have no supplied reference image; do not treat a resized desktop image as one. All 30 pairs kept their viewports, anchors, document heights, measured element bounds and model state. Chrome measured 18,552 visible text ranges on the final build using rendered backgrounds with text paint temporarily hidden, plus 1,142 state and figure color checks. These are scoped samples, not a claim about every pixel or browser. The input color pairs for technical attention and FFN ink were slightly darkened to retain the pre-existing 4.5:1 requirement against the neutral cell fill.
+
+**Pending verification.** Across 93 non-redirect pages, five widths and both themes, an initial rapid resize comparison found three height discrepancies, on AWQ and sparse/compressed attention. The original build already alternates its AWQ table at 320 px and the CSA2 table at 375 px. Separate 75-frame samples of both builds showed the same height states in matched conditions. The narrow-table behavior remains open and was not edited. No physical-device or production-site verification. No change to the existing QSA, KV cache, VLM or Ergo review decisions.
+
+**Normal-motion follow-up.** The default and theme-round-trip dimensions matched the prior build at the five widths. At 1440 px, hovering attention changed the diagram height from 502 to 505 px in both builds and both themes. The same small shift below the diagram reverted on pointer exit. **Open for discussion:** the existing hover hint geometry was intentionally left out of the color patch. At 1024 and 768 px, the existing three-stage controls reached the output end of the internally scrollable diagram on both builds.

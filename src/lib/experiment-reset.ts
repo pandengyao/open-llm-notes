@@ -6,11 +6,15 @@ export function experimentReset(figure: HTMLElement, reset: () => void) {
   if (!button || !feedback) return;
 
   const label = button.textContent;
+  let timer = 0;
   const clearFeedback = () => {
+    window.clearTimeout(timer);
+    timer = 0;
     button.textContent = label;
     feedback.textContent = '';
   };
-  let timer = 0;
+  // A new selection invalidates "restored" immediately, even during the feedback timeout.
+  const changed = () => { if (timer) clearFeedback(); };
   const restore = () => {
     reset();
     button.textContent = '已恢复';
@@ -21,9 +25,12 @@ export function experimentReset(figure: HTMLElement, reset: () => void) {
 
   button.hidden = false;
   button.addEventListener('click', restore);
+  figure.addEventListener('click', changed);
+  figure.addEventListener('input', changed);
   return {
     destroy() {
-      window.clearTimeout(timer);
+      figure.removeEventListener('click', changed);
+      figure.removeEventListener('input', changed);
       button.removeEventListener('click', restore);
       button.hidden = true;
       clearFeedback();

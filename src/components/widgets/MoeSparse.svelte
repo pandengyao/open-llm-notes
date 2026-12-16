@@ -64,7 +64,9 @@
           oninput={(e) => setSi(+(e.currentTarget as HTMLInputElement).value)}
           onpointerdown={() => (dragging = true)} onpointerup={() => (dragging = false)} onkeydown={() => (dragging = true)} onkeyup={() => (dragging = false)} onblur={() => (dragging = false)} onpointercancel={() => (dragging = false)} onlostpointercapture={() => (dragging = false)} />
         <div class="ticks" aria-hidden="true">
-          {#each stops as v, i}<span class:on={i === si} style="left: {(i / (stops.length - 1)) * 100}%">{v}{v === 256 ? '（V3）' : ''}</span>{/each}
+          {#each stops as v, i}
+            <span class:on={i === si} style="left: {(i / (stops.length - 1)) * 100}%">{v}{#if v === 256}<small class="tick-note">{s.tickV3}</small>{/if}</span>
+          {/each}
         </div>
       </div>
       <output class="num" for="msp-n">{N}<small>{s.unit}</small></output>

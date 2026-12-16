@@ -243,3 +243,15 @@ Not done: the figures' text is still hard-coded Chinese (locale migration, see `
 - States other than the default, except where noted; dark theme.
 - Information shown only on hover.
 - Text rendered as HTML but smaller than the 0.7 rem floor (not measured).
+
+## 2026-12-16 · Tick labels and diagram bounds
+
+**Question.** Does a clean page-width check also mean the labels are readable?
+
+**Answer.** No. At the right edge, an absolutely positioned label could break `1M` or `256` into separate lines. At 320 px the gallery also squeezed an expert count into a model annotation. The shared slider style now treats each number as a unit; notes get their own line on short tracks. `MqaBatch` marks intermediate stops without printing all ten labels on the smallest screens. The selected value and all ten positions remain available. `KvCalc` adjusts label density to the track, not the page, and keeps memory units together. The `MoeRoutingBias` sparkline and `CsaBlocks` map reserve room for the first and last glyphs.
+
+**Where and checks.** `src/styles/global.css`, `src/components/widgets/`, the corresponding locale resources and `scripts/check-reading.py`. The gallery is static, so its tests measure default tick and SVG bounds only. Interactions were tested separately on the real article pages. The local Chrome sweep included the gallery, KV cache, expert parallelism and MoE routing from 320 to 1440 px. The two themes were also exercised at 320, 375, 390, 768, 1024 and 1440 px.
+
+**Follow-up.** On the local production build, seven sliders covered 936 combinations of stop, width and theme. All six MoE bias settings retained eight experts, with bar lengths matching the underlying shares and rounded labels, and two assignments per token in total. The focus ring now encloses the ticks rather than crossing them. Home and End were checked on the MoE, MQA and HCA sliders at eight widths. These are rendering and interaction checks, not new measurements of model performance.
+
+**Status: Open for discussion.** Part of the [**visual release under review**](home.md), not a change to the numerical models.

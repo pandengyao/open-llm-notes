@@ -13,7 +13,7 @@
   "kimi-k3.1-pro": {"revision": "80aff651e9b2d2f5b9f70f92a0a7a77054418e16", "vocab": 163840, "keyDim": 192, "valueDim": 128, "ffn": {"activation": "SiTU-GLU", "denseDim": 33792, "expertDim": 3072, "latentDim": 3584}},
   "mistral-large-4": {"revision": "6c0166e17ab8a3d504ff1553804abec9fb0993dc", "vocab": 204800, "keyDim": 128, "valueDim": 128, "ffn": {"activation": "SwiGLU", "denseDim": 24576, "expertDim": 6144}},
   "nemotron-3-ultra": {"revision": "77df655d5e9f8362164ed14dd8b48f8bce657498", "vocab": 131072, "keyDim": 128, "valueDim": 128, "blockCount": 108, "ffn": {"activation": "ReLU²", "expertDim": 5120, "matrices": 2, "latentDim": 2048, "sharedDim": 10240, "expertLayers": 48}},
-  "minimax-m3.1-flash": {"revision": "ce7f4df87d2e05262f5775f373dac4772f134041", "vocab": 200064, "keyDim": 128, "valueDim": 128, "ffn": {"activation": "SwiGLU", "denseDim": 12288, "expertDim": 3072}},
+  "minimax-m3.1-flash": {"revision": "ce7f4df87d2e05262f5775f373dac4772f134041", "vocab": 200064, "keyDim": 128, "valueDim": 128, "ffn": {"activation": "SwiGLU-OAI（带截断）", "denseDim": 12288, "expertDim": 3072}},
   "mimo-v2.6-pro": {"revision": "c8cea722e6b03e0358b9e0ae3684b6d9c6fa01e8", "vocab": 152576, "keyDim": 192, "valueDim": 128, "ffn": {"activation": "SwiGLU", "denseDim": 16384, "expertDim": 2048}},
   "glm-5.3": {"revision": "ba32f8c19c8738e2c57c71798c601d477a7bf844", "vocab": 154880, "keyDim": 256, "valueDim": 256, "ffn": {"activation": "SwiGLU", "denseDim": 12288, "expertDim": 2048}},
   "step-5-preview": {"revision": "364b3b03fed2477aa0953fe855a2c4c8c48ee3cc", "vocab": 128896, "keyDim": 192, "valueDim": 192, "ffn": {"activation": "SwiGLU", "denseDim": 13824, "expertDim": 1536, "sharedDim": 1536, "trailingDenseLayers": 1}},

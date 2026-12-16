@@ -1,37 +1,47 @@
 ---
 import Thumb from './Thumb.astro';
+import PlateTitle from './PlateTitle.astro';
+import { sectionOf } from '../../data/nav';
 import { partById } from '../../data/parts';
 import { titleForPart } from '../../lib/titles';
 import { pathOf, articleOf } from '../../data/articles';
+import { cardScope, modelPath, variants } from '../../data/model-readings';
 import { rich, richTitle } from '../../lib/rich';
+import type { PlateId } from '../../i18n/plates';
 import type { Locale } from '../../i18n';
 
-interface Props { id: string; ready: boolean; note?: string; variant?: string; label?: string; model: boolean; locale: Locale }
-const { id, ready, note, variant, label, model, locale } = Astro.props;
-const p = partById[id];
-const title = ready ? await titleForPart(id) : undefined;
-const source = label ? (label.startsWith(p.name) ? '是否使用，config 没写明' : `最接近的组件：${p.name}`) : null;
+interface Props { id: string; ready: boolean; note?: string; variant?: string; plate?: PlateId; label?: string; model: boolean; contrast?: boolean; locale: Locale }
+const { id, ready, note, variant, plate, label, model, contrast = false, locale } = Astro.props;
+const target = model ? variants[id] : undefined;
+const topic = target?.topic ?? id;
+const p = partById[topic];
+if (!p) throw new Error(`Missing reading target: ${id}`);
+const title = target?.link ?? (ready ? await titleForPart(topic) : undefined);
+const legacy = target?.legacy ?? (model && id === 'mrope' ? 'rope' : id);
+const href = contrast && id === 'mtp' ? pathOf('mtp', 'draft-contrast') : modelPath(id);
 const detail = model || articleOf[id];
 ---
-<a class="card" href={import.meta.env.BASE_URL + pathOf(id)} title={title} id={`part-${id}`}>
-  <span class="thumb" aria-hidden="true"><Thumb id={id} variant={variant} locale={locale} /></span>
+<a class="card" data-domain={model ? sectionOf(topic) : undefined} href={import.meta.env.BASE_URL + href}
+    data-mechanism={model ? id : undefined} data-reading={model ? contrast ? 'contrast' : target ? 'variant' : 'principle' : undefined}
+    title={title} id={`part-${legacy}`}>
+  {model ? <span class="drawing" id={legacy !== id ? `part-${id}` : undefined}>
+    <span class="scope">{cardScope(id, contrast, plate)}</span>
+    <Thumb id={plate ?? target?.plate ?? id} variant={variant} locale={locale} />
+  </span> : <Thumb id={id} variant={variant} locale={locale} />}
   <span class="body">
-    {detail && <strong set:html={rich(label ?? p.name)} />}
-    {source && <span class="full">{source}</span>}
+    {detail && <strong set:html={rich(label ?? target?.name ?? p.name)} />}
     {model && <span class="note" set:html={rich(note ?? `通用问题：${p.question}`)} />}
-    <span class:list={['go', { detail: !!detail }]} set:html={richTitle(title ?? p.name)} />
+    {detail ? <span class="go" set:html={richTitle((contrast ? '对照：' : '') + (title ?? p.name))} /> : <span><PlateTitle title={title ?? p.name} /></span>}
   </span>
 </a>
 <style>
   .card { display: block; min-width: 0; }
-  .thumb { display: block; width: min(100%,var(--atlas-plate)); margin-inline: auto; }
-  .body { display: grid; gap: .32rem; padding-block: .85rem .4rem; font-size: 1rem; line-height: 1.6; text-wrap: pretty; overflow-wrap: anywhere; }
-  strong, .go { color: var(--ink); font-weight: 620; }
-  .note, .full, .detail { font-size: var(--t-ui); font-weight: 450; }
-  .full { color: var(--soft); }
-  .go.detail { color: var(--brand); font-weight: 550; }
-  .card:is(:hover,:focus-visible,:target) .go { color: var(--brand); text-decoration: underline; text-underline-offset: .26em; }
-  @container (min-width: 48rem) {
-    .card:only-child { display: grid; grid-template-columns: var(--atlas-min) minmax(0,1fr); align-items: center; gap: var(--atlas-gap); }
-  }
+  @container (max-width: 35rem) { .card { width: min(100%, var(--plate-max)); margin-inline: auto; } }
+  .body { display: grid; gap: var(--space-1); margin-top: var(--space-3); line-height: 1.6; text-wrap: pretty; overflow-wrap: anywhere; }
+  strong { color: var(--ink); font: 650 var(--t-object)/1.45 var(--font-ui); }
+  .note, .go { font-size: var(--t-ui); font-weight: 450; }
+  .drawing, .scope { display: block; min-width: 0; }
+  .scope { color: var(--soft); font: 500 var(--t-caption)/1.5 var(--font-ui); margin-bottom: var(--space-2); text-wrap: pretty; }
+  .go { color: var(--accent); }
+  .card:is(:hover,:focus-visible,:target,:has(.drawing:target)) .go { text-decoration: underline; text-underline-offset: .26em; }
 </style>

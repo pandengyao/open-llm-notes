@@ -14,8 +14,8 @@ const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replac
 export const W = 240;
 export const H = 150;
 
-// Font-size multiplier for card thumbnails. With 6 cards per row on the home page an illustration is only about 194px wide, so 11.5 text at original size shrinks to just over 9px and becomes hard to read;
-// thumbnails enlarge text by this factor (shapes unchanged) so on-screen text is at least 11px. Wrap sizes in thumbScale() when drawing
+// Optional label magnification for a compact illustration. The main catalog
+// fits the full drawing at its natural scale; fixed cells never enlarge.
 let TS = 1;
 export function thumbScale<T>(k: number, fn: () => T): T { const old = TS; TS = k; try { return fn(); } finally { TS = old; } }
 
@@ -27,6 +27,10 @@ export const C = {
   k: 'var(--c-key)',
   v: 'var(--c-value)',
   r: 'var(--c-residual)',
+  attention: 'var(--c-attention)',
+  flow: 'var(--c-flow)',
+  positive: 'var(--c-positive)',
+  negative: 'var(--c-negative)',
   bad: 'var(--c-bad)',
   good: 'var(--c-good)',
   ink: 'var(--fig-ink)',
@@ -98,7 +102,7 @@ export function arrow(x1: number, y1: number, x2: number, y2: number, o: Paint &
   const h = o.head ?? 4.5;
   const bx = x2 - ux * h, by = y2 - uy * h;
   const px = -uy * h * 0.5, py = ux * h * 0.5;
-  const col = o.stroke ?? C.soft;
+  const col = o.stroke ?? C.flow;
   return line(x1, y1, bx + ux * 0.5, by + uy * 0.5, { ...o, stroke: col })
     + el('path', { d: `M ${bx + px} ${by + py} L ${x2} ${y2} L ${bx - px} ${by - py} Z`, fill: col, 'fill-opacity': o.sop });
 }
@@ -158,7 +162,7 @@ const fonts: Record<Font, string> = {
   mono: 'var(--font-code)',
 };
 
-// aux: supplementary note. Hidden in card thumbnails (too small to read), shown in the illustration overview and on component pages
+// aux: supplementary note. Keep these visible on the full-width atlas plates.
 // fixed: text sits inside a fixed-size cell (tokenizer boxes, logical block indices in the page table), so it is not enlarged in thumbnails either, lest it overflow the cell
 export function text(x: number, y: number, s: string, o: { size?: number; fill?: string; anchor?: 'start' | 'middle' | 'end'; weight?: number; font?: Font; aux?: boolean; fixed?: boolean } = {}) {
   const font = o.font ?? 'ui';

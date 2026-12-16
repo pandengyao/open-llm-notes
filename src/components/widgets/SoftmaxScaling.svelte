@@ -223,7 +223,7 @@
   .track-wrap input { width: 100%; position: relative; z-index: 1; margin: 0; }
   .ticks { position: absolute; left: 9px; right: 9px; top: 33px; height: 1rem; }
   .ticks span { position: absolute; transform: translateX(-50%); font-size: 0.71rem; color: var(--soft); font-variant-numeric: tabular-nums; }
-  .ticks span.on { color: var(--brand); font-weight: 650; }
+  .ticks span.on { color: var(--accent); font-weight: 650; }
   .real-band { position: absolute; top: 3.05rem; left: calc(9px + (100% - 18px) * var(--from)); width: calc((100% - 18px) * (var(--to) - var(--from))); border-top: 1px solid var(--rule); }
   .real-band span { position: absolute; left: 50%; top: 0.15rem; transform: translateX(-50%); white-space: nowrap; font-size: 0.7rem; color: var(--soft); }
   .lab { font-size: 0.88rem; color: var(--text); white-space: nowrap; }
@@ -235,7 +235,7 @@
   .control-title { grid-area: 1 / 1; margin: 0; font-size: 0.82rem; font-weight: 600; color: var(--text); line-height: 1.65rem; }
   .options { grid-area: 2 / 1 / 3 / -1; display: flex; flex-wrap: wrap; gap: 0.32rem; margin-top: var(--space-1); }
   .ex-btn { padding-inline: 0.58rem; white-space: nowrap; }
-  .swap { grid-area: 1 / 2; justify-self: end; visibility: hidden; opacity: 0; color: var(--brand); border: 0; padding: 0 0.3rem; background: none; font: inherit; font-size: 0.8rem; line-height: 1.65rem; cursor: pointer; transition: opacity var(--dur-1) var(--ease-out); }
+  .swap { grid-area: 1 / 2; justify-self: end; visibility: hidden; opacity: 0; color: var(--accent); border: 0; padding: 0 0.3rem; background: none; font: inherit; font-size: 0.8rem; line-height: 1.65rem; cursor: pointer; transition: opacity var(--dur-1) var(--ease-out); }
   .swap.on { visibility: visible; opacity: 1; }
   .swap:hover { text-decoration: underline; text-underline-offset: 0.2em; }
 
@@ -250,13 +250,12 @@
   .col { display: flex; flex-direction: column; align-items: center; min-width: 0; }
   /* Each bar and the percentage above it share one clock, following the pointer while dragging. */
   .pct { position: absolute; left: 50%; translate: -50% 0; padding-inline: 0.12em; background: var(--surface); white-space: nowrap; font-size: 0.78rem; color: var(--soft); transition: color var(--dur-2) var(--ease-out), bottom var(--dur-3) var(--ease-move); }
-  .pct.peak { color: var(--ink); font-weight: 650; }
+  .pct.peak { color: var(--c-attention); font-weight: 650; }
   .track { position: relative; width: 100%; height: var(--plot-height); display: flex; align-items: flex-end; margin-top: var(--plot-top); }
   .bar { width: 100%; background: color-mix(in srgb, var(--fig-ink) 24%, var(--surface)); border-radius: var(--r-sm) var(--r-sm) 1px 1px;
     transition: height var(--dur-3) var(--ease-move), background-color var(--dur-2) var(--ease-out), box-shadow var(--dur-2) var(--ease-out); }
   .sm.dragging .bar, .sm.dragging .pct { transition-duration: 0ms; }
-  .bar.peak { background: var(--fig-ink); }
-  :global([data-theme='dark']) .bar.peak { background: color-mix(in srgb, var(--fig-ink) 78%, var(--surface)); }
+  .bar.peak { background: var(--c-attention); }
   /* Saturated bars get an outline so the change isn't signaled by red alone. */
   .bar.bad { background: color-mix(in srgb, var(--c-bad) 18%, var(--surface)); box-shadow: inset 0 0 0 1.5px var(--c-bad); }
   .word { font-family: var(--font-serif); font-size: 1.02rem; color: var(--ink); margin-top: 0.48rem; white-space: nowrap; }

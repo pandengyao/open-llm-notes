@@ -29,8 +29,8 @@
   // 288 units; row labels get lines of their own (the entries' label under its row, clear of the trapezoids) and the
   // window label a second line above the tokens, so no two labels meet.
   type Geo = { cls: string; narrow: boolean; CX: number; X0: number; TY: number; EY: number; SY: number; H: number };
-  const WIDE: Geo = { cls: 'wide', narrow: false, CX: 14, X0: 66, TY: 34, EY: 112, SY: 160, H: 196 };
-  const NARROW: Geo = { cls: 'narrow', narrow: true, CX: 7.2, X0: 4, TY: 34, EY: 96, SY: 168, H: 188 };
+  const WIDE: Geo = { cls: 'wide', narrow: false, CX: 14, X0: 72, TY: 34, EY: 112, SY: 160, H: 196 };
+  const NARROW: Geo = { cls: 'narrow', narrow: true, CX: 7.2, X0: 4, TY: 40, EY: 96, SY: 168, H: 188 };
   const TH = 18, EH = 16;
   const px = (g: Geo, i: number) => g.X0 + i * g.CX;
   const ex = (g: Geo, b: number) => px(g, b * M) + 3;                     // each entry is drawn under its own block
@@ -47,7 +47,7 @@
   {@const EW = ew(g)}
   <svg viewBox="0 0 {vw(g)} {g.H}" class="map {g.cls}" role="img" aria-label={s.aria(p + 1, made, picked.length, p - winL + 1)}>
     {#if g.narrow}
-      <text x={g.X0} y="11" class="rl start">{s.rows.tokens}</text>
+      <text x={g.X0} y="15" class="rl start">{s.rows.tokens}</text>
       <text x={g.X0} y={g.EY + EH + 13} class="rl start">{s.rows.entries}</text>
       <text x={g.X0} y={g.SY - 14} class="rl start">{s.rows.scores}</text>
     {:else}

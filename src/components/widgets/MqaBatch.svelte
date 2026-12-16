@@ -124,12 +124,17 @@
   .ticks { position: absolute; left: 9px; right: 9px; top: 34px; height: 1rem; }
   .ticks span { position: absolute; transform: translateX(-50%); font-size: 0.7rem; color: var(--soft); font-variant-numeric: tabular-nums; }
   .ticks span.on { color: var(--ink); }
+  /* Ten positions stay selectable; label every third one on the shortest tracks. */
+  @container (width < 18rem) {
+    .ticks span:not(:nth-child(3n + 1)) { width: 1px; height: .35rem; top: .35rem; font-size: 0; background: var(--rule); }
+    .ticks span.on:not(:nth-child(3n + 1)) { background: var(--accent); }
+  }
 
   .chart { max-width: 46rem; margin: 1rem auto 0; }
   .axis-row, .row { display: grid; grid-template-columns: 9.5rem 1fr 5.5rem; gap: 0.9rem; }
   .axis-row { height: 1.2rem; }
   .axis { position: relative; }
-  .axis span { position: absolute; transform: translateX(-50%); font-size: 0.7rem; color: var(--soft); font-variant-numeric: tabular-nums; }
+  .axis span { position: absolute; transform: translateX(-50%); font-size: var(--t-micro); color: var(--soft); font-variant-numeric: tabular-nums; white-space: nowrap; }
   .axis span.unit { transform: translateX(0.9rem); }
   .row { align-items: center; min-height: 3rem; }
   .rl { display: flex; flex-direction: column; line-height: 1.3; }

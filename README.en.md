@@ -2,7 +2,7 @@
 
 [中文](README.md) | English
 
-Open LLM Notes (开源大模型笔记) is an open-source set of technical notes on large language models: from model architecture through inference systems to post-training. Each page takes one idea: first one sentence on what it really does, then diagrams showing what problem it solves and why it takes this form.
+Open LLM Notes (开源大模型笔记) is an open collection of reproducible technical notes on model architecture, AI infrastructure and post-training. Follow a mechanism into a particular paper, checkpoint and implementation. A reported result, a local calculation and a teaching assumption are different kinds of evidence.
 
 Sound in the math, faithful to the code, confirmed by experiments, clear in the visuals.
 
@@ -18,9 +18,13 @@ Sound in the math, faithful to the code, confirmed by experiments, clear in the 
 
 52 Chinese articles cover 62 components, with [eight learning paths](https://pandengyao.github.io/open-llm-notes/paths/). Browse the illustrated index or jump from any article header to its worked example and Python calculation.
 
+**[Investigations](https://pandengyao.github.io/open-llm-notes/paths/#investigations)** connect fundamentals, frontier implementations and technical evolution through one question. Compare [four vision configurations](https://pandengyao.github.io/open-llm-notes/vlm/#vision-grid), [cross a QSA block boundary](https://pandengyao.github.io/open-llm-notes/kv-cache/#qsa-cache) or [replace a zero reward with a missing score in GRPO](https://pandengyao.github.io/open-llm-notes/grpo/#experiment-grpo-missing). Every Chinese article links to scoped evidence and a correction form for each note.
+
+The **[machine-readable index](https://pandengyao.github.io/open-llm-notes/knowledge.json)** is built from the same material. It links prerequisites, typed relations and their rationale, revisions, article anchors and replay instructions. It does not duplicate article bodies. Check the original scope before citing a claim. **[Format and maintenance](docs/knowledge-system.md)**.
+
 - **25 architecture pages covering 34 components**: tokenization and embedding; RoPE, YaRN, M-RoPE, NoPE; attention and its variants (MHA, MQA, GQA, MLA, SWA, DSA, CSA, HCA, Gated DeltaNet, KDA, Mamba-2); SwiGLU, MoE, MoE routing, n-gram lookup; residual connections, RMSNorm, hyper-connections, QK-Norm; output layer, sampling, MTP; ViT, VLM alignment, Omni synchronization and speech output.
 - **17 systems pages covering 18 components**: TTFT and goodput, continuous batching and chunked prefill, PD disaggregation, data/tensor/pipeline and expert parallelism, ZeRO and activation recomputation; KV cache, PagedAttention, RadixAttention, HiCache; FlashAttention, speculative decoding; quantization basics, GPTQ, AWQ, SmoothQuant, QAT.
-- **22 popular models**: Qwen4, DeepSeek, Kimi, GLM, Amazon Ergo, gpt-oss and others, with layer-by-layer structure, their components, and side-by-side comparison.
+- **[Models](https://pandengyao.github.io/open-llm-notes/models/) (Chinese edition)**: 22 profiles in four attention families. Find a model by name in the featured shortcuts, follow a component to its explanation, or [compare models](https://pandengyao.github.io/open-llm-notes/compare/). The directory, home diagram and KV cache calculator share one editorial selection, not a leaderboard. [**Selection evidence and versions**](docs/review/model-selection.md) · [**Card and mechanism audit**](docs/review/model-mechanisms.md).
 - **10 post-training pages**: SFT and LoRA, reward modeling, DPO, PPO and GAE, RLOO, GRPO, RLVR and PRMs, agentic RL, knowledge distillation, on-policy and reasoning distillation.
 
 Inspect actual repository screenshots, configuration excerpts, tensor metadata and Python output for [tokenization and chat templates](https://pandengyao.github.io/open-llm-notes/tokenizer/), [visual projection shards](https://pandengyao.github.io/open-llm-notes/vlm/) and [audio/video preprocessing](https://pandengyao.github.io/open-llm-notes/omni/). The **[source manifest](public/observations/sources.json)** pins repositories and revisions. These examples do not download weight payloads or present capacity estimates as performance measurements.
@@ -40,4 +44,4 @@ npm ci && npm run dev
 
 Then open http://localhost:4321/open-llm-notes/.
 
-`npm test` checks content, numbers, Python examples and provenance offline. Before committing, run `npm run check`, `npm run build` and `python3 scripts/check-pages.py` as well. The [contributing guide](CONTRIBUTING.md#checks) describes optional PyTorch, upstream and browser checks.
+`npm test` checks content, numbers, Python examples, provenance and color contrast in both themes offline. Before committing, run `npm run check`, `npm run build` and `python3 scripts/check-pages.py` as well. The [contributing guide](CONTRIBUTING.md#checks) describes optional PyTorch, upstream and browser checks.

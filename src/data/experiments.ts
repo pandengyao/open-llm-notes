@@ -1,5 +1,11 @@
 // One set of prompts serves the home-page entries, the in-article experiments and the page-top shortcuts.
 export const experiments = {
+  'grpo-missing': {
+    topic: 'grpo',
+    title: '区分零分与缺失奖励',
+    action: '固定 A、B、C 为 0、1、3 分，把 D 从 4 分改为 0 分，再改成缺失。',
+    observe: '比较两版基线计入的回答数。B 一直是 1 分，为什么优势会从零变成负数？',
+  },
   'attention-projection': {
     topic: 'attention',
     title: '用同一层比较两种打分方式',

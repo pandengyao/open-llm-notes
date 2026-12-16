@@ -61,3 +61,23 @@ This is the pilot of the attention-variant merge (plan: `.planning/attention-mer
 **Where.** [**DSA、CSA 与 HCA：稀疏选择与分块压缩**](../../src/content/topics/zh/sparse-compressed.mdx) · **先选位置与先压缩的差异** and `#python-example`. Trace: `sparse-compressed`.
 
 **Status: Resolved.** [Shared checks and scope](atlas-edition.md). This is not an essence verification.
+
+## 2026-12-16 · Visual review
+
+**Question.** Can the sparse and compressed attention controls keep their numeric labels intact on phones?
+
+**Answer.** DSA and HCA put model and boundary notes on a second line when space is tight. CSA reserves room above the first row and beside the long token label. With HCA compression off, the full count 1,048,576 now fits next to its description instead of breaking between digits.
+
+**Where.** `DsaPick.svelte`, `HcaRatio.svelte`, `CsaBlocks.svelte` and the corresponding locale resources.
+
+**Status: Open for discussion.** Local review only; see the [**shared visual release**](home.md).
+
+## 2026-12-16 · Profile-to-mechanism review
+
+**Question.** What does a query actually select in CSA2 and MiniMax?
+
+**Answer.** For a 16-position input, the final encoder source can see eight full entries, the decoder source 16. A uniform prefill result width is not a count for each row. Only Full and Reindex select independently; the latter reuses KV and is constrained by the candidate mask. MiniMax instead scores visible physical keys separately per index head, takes block maxima, and reserves a slot for a valid local block. At length 2,049 that leaves 1,921 valid positions per head, not an extra seventeenth block.
+
+**Where.** The `#csa2`, `#minimax-blocks`, `#glm-kpool` and `#qsa-next` sections and localized mechanism plates. V4-Pro and V3.2 anchors remain intact. See the [**per-card source ledger**](model-mechanisms.md).
+
+**Status: Open for discussion.** Local evidence only. No release, article approval or essence verification. Earlier review items retain their status.

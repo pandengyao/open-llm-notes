@@ -11,8 +11,7 @@ const zh = {
   window: '窗口 128',
   ratio: '压缩比', // followed by the symbol m′ in the component
   ratioValue: (m: number) => `每 ${m} 个 token 压成 1 条`,
-  tickNone: '1（不压）',
-  tickV4: '（V4）',
+  tickV4: 'V4',
   none: '不压',
   barTitle: '前文 1M 个 token = 每条合成几个 × 一共几条（对数轴）',
   zoomTitle: '放大最后 512 个 token：同一块合成同一条，最右边 128 个由窗口原样看',

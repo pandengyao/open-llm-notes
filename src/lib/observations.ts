@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 interface Source {
   repo: string; sha: string; date: string; host: 'hf' | 'github';
   license: string; licenseFile: string; tag?: string;
+  release?: string; announcement?: string;
   files: Record<string, string>;
   header?: { file: string; length: number; sha256: string };
 }
@@ -16,7 +17,7 @@ interface Manifest { sources: Record<string, Source>; screenshots: Record<string
 interface Observations {
   tensors: Record<string, Record<string, Tensor>>;
   tokenizer: { ids: number[]; decoded: string[]; pieces: string[]; prompt: string };
-  examples: Record<string, { stdout: string }>;
+  examples: Record<string, { stdout: string; sha256: string }>;
   versions: Record<string, string>;
 }
 // Public files are not imported by Vite. Re-read on a dev request so that

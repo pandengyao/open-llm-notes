@@ -75,7 +75,8 @@ def fetch(root):
             members = [v['rfilename'] for v in r.json()['siblings']]
             assert src['members'] == (members if key == 'text' else [v for v in members if 'q4_k_m' in v])
             return
-        if not (name.endswith(('.json', '.md', '.py', '.cpp')) or name in ('merges.txt', 'LICENSE-CODE', 'LICENSE-MODEL')):
+        if not (name.endswith(('.json', '.md', '.py', '.cpp')) or name in (
+                'merges.txt', 'LICENSE-CODE', 'LICENSE-MODEL', 'csrc/flash_attn/src/flash_fwd_kernel.h')):
             raise ValueError(f'Not a source or manifest: {name}')
         base = (f"https://huggingface.co/{src['repo']}/resolve/{src['sha']}" if src['host'] == 'hf'
                 else f"https://raw.githubusercontent.com/{src['repo']}/{src['sha']}")
@@ -182,6 +183,17 @@ def validate(rec):
     for key, src in local.items():
         assert all(src[f] == SOURCES[key][f] for f in ('sha', 'repo', 'license'))
         assert src['files'].items() <= SOURCES[key]['files'].items()
+    for key in ('vl2', 'vl', 'vl3', 'qwen4'):
+        row = SOURCES[key]
+        assert row['release'] <= row['date']
+        assert re.fullmatch(r'https://github.com/QwenLM/[\w.-]+/blob/[a-f0-9]{40}/README.md#L\d+', row['announcement'])
+    assert rec['examples']['vision_grid']['stdout'].splitlines() == [
+        f'{model} {height}x448: {height//patch}x{448//patch} -> {height*448//(2*patch)**2}'
+        for model, patch in [('vl2', 14), ('vl', 14), ('vl3', 16), ('qwen4', 16)]
+        for height in [224, 448]]
+    assert rec['examples']['group_scale']['stdout'].splitlines() == [
+        'group: -1.0954 -0.5477 0.5477 1.0954', 'group: 0.0000 0.0000 0.0000 0.0000',
+        'v0.23.1 -0.7071 0.0000 1.4141 -0.7071', 'v1.20.0 -0.8728 -0.2182 1.0910 0.0000']
     for key, rows in rec['tensors'].items():
         assert set(rows) == set(SOURCES[key]['header']['names'])
         for t in rows.values():

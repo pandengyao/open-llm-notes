@@ -7,7 +7,7 @@ import argparse
 import json
 import re
 from pathlib import Path
-from urllib.parse import unquote, urlsplit
+from urllib.parse import parse_qs, unquote, urlsplit
 
 from playwright.sync_api import expect, sync_playwright
 
@@ -30,7 +30,95 @@ QUERIES = {
     'merges.txt': 'tokenizer/', 'model.safetensors.index.json': 'vlm/', 'added_tokens.json': 'omni/',
     'quantize_config.json': 'gptq/', 'processor_config.json': 'vit/', 'generation_config.json': 'sampling/',
     'DeepSeek': 'models/', 'GGUF': 'quantization/',
+    'DeepStack': 'vlm/', 'indexer_budget': 'kv-cache/', 'nanstd': 'grpo/',
+    '技术演进': 'paths/#visual-tokens',
 }
+
+
+def check_atlas(page, *, english=False):
+    # SVG text is positioned in user units. Test rendered boxes, not an HTML
+    # scrollWidth or the number of characters, especially for math subscripts.
+    issues = page.evaluate('''english => {
+        const all = (s, root = document) => [...root.querySelectorAll(s)];
+        const box = el => el.getBoundingClientRect();
+        const issues = [];
+        const areas = all('[data-volume]');
+        const frames = all('[data-entry] [data-thumbnail]');
+        if (areas.length !== 3 || new Set(areas.map(e => getComputedStyle(e).getPropertyValue('--accent'))).size !== 3)
+            issues.push('missing domain plates or accent mapping');
+        if (!english && (!frames.length || frames.length !== all('[data-entry]').length))
+            issues.push('missing article preview');
+        for (const area of areas) {
+            const legend = area.querySelector('.legend');
+            if (legend.scrollWidth > legend.clientWidth + 1) issues.push(`legend overflow: ${area.dataset.volume}`);
+            for (const other of areas) {
+                if (Math.abs(box(area.parentElement).top - box(other.parentElement).top) < 1 &&
+                    Math.abs(box(area).bottom - box(other).bottom) > 1) issues.push('unaligned domain plates');
+            }
+        }
+        for (const frame of [...areas, ...frames]) {
+            const name = frame.dataset.thumbnail || frame.dataset.volume;
+            const svg = frame.querySelector('svg');
+            if (!svg || !box(svg).height) { issues.push(`missing SVG: ${name}`); continue; }
+            const r = box(frame), s = box(svg);
+            if (frame.dataset.thumbnail && (s.width < Math.min(240, innerWidth * .75) ||
+                Math.abs(r.height - r.width * 5/8) > 1)) issues.push(`thumbnail size: ${name}`);
+            const outside = (a,b) => Math.max(b.left-a.left, a.right-b.right, b.top-a.top, a.bottom-b.bottom) > 1;
+            if (outside(s,r)) issues.push(`SVG exceeds frame: ${name}`);
+            const texts = all('text', svg).filter(e => box(e).width);
+            texts.forEach((text,i) => {
+                const a = box(text);
+                if (outside(a,s)) issues.push(`clipped label: ${name} / ${text.textContent}`);
+                for (const other of texts.slice(i+1)) {
+                    const b = box(other);
+                    if (Math.min(a.bottom,b.bottom) - Math.max(a.top,b.top) > 1.5 &&
+                        Math.min(a.right,b.right) - Math.max(a.left,b.left) > 1.5)
+                        issues.push(`overlap: ${name} / ${text.textContent} / ${other.textContent}`);
+                }
+            });
+        }
+        return issues;
+    }''', english)
+    assert not issues, (page.url, page.viewport_size, issues)
+
+
+def check_widget_labels(page):
+    # The static gallery has tighter tracks than article pages. A number may
+    # not wrap, but a model name in its own tick-note can sit underneath it.
+    issues = page.evaluate('''() => {
+        const issues = [];
+        const rect = el => el.getBoundingClientRect();
+        const name = el => el.closest('.gallery li.card').id;
+        const tracks = document.querySelectorAll('.figure .slider .ticks, .calc .axis, .mb .axis');
+        if (!tracks.length) issues.push('missing widget axes');
+        for (const track of tracks) {
+            const ticks = [...track.children].filter(el => rect(el).width)
+                .sort((a,b) => rect(a).left - rect(b).left);
+            ticks.forEach((tick, i) => {
+                const r = rect(tick);
+                const range = new Range();
+                for (const node of tick.childNodes) {
+                    if (node.nodeType !== Node.TEXT_NODE || !node.textContent.trim()) continue;
+                    range.selectNodeContents(node);
+                    if (new Set([...range.getClientRects()].map(x => Math.round(x.top))).size > 1)
+                        issues.push(`${name(tick)}: wrapped tick ${node.textContent}`);
+                }
+                if (i && rect(ticks[i - 1]).right > r.left)
+                    issues.push(`${name(tick)}: overlapping ticks at ${tick.textContent}`);
+            });
+        }
+        for (const svg of document.querySelectorAll('.figure-body svg')) {
+            const s = rect(svg);
+            if (!s.width || getComputedStyle(svg).overflow === 'visible') continue;
+            for (const text of svg.querySelectorAll('text')) {
+                const t = rect(text);
+                if (t.width && Math.max(s.left-t.left, t.right-s.right, s.top-t.top, t.bottom-s.bottom) > 1)
+                    issues.push(`${name(text)}: clipped SVG text ${text.textContent}`);
+            }
+        }
+        return issues;
+    }''')
+    assert not issues, (page.url, page.viewport_size, issues)
 
 
 def check_reader(browser, base, width, mode, folder):
@@ -45,7 +133,7 @@ def check_reader(browser, base, width, mode, folder):
 
     def shot(name):
         if folder:
-            page.screenshot(path=folder / f'{name}-{width}-{mode}.png')
+            page.screenshot(path=folder / f'{name}-{width}-{mode}.png', animations='disabled')
 
     def visit(route):
         response = page.goto(base + route, wait_until='load', timeout=45000)
@@ -54,7 +142,31 @@ def check_reader(browser, base, width, mode, folder):
         assert page.evaluate('document.documentElement.dataset.theme') == mode
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
 
+    visit('en/')
+    check_atlas(page, english=True)
+    visit('widgets/')
+    check_widget_labels(page)
     visit('')
+    check_atlas(page)
+    shot('home')
+    # Follow the first chapter immediately after removing a model's layer
+    # strip. A delayed collapse can move the target out from under a click.
+    radios = page.locator('astro-island:not([ssr]) .models [role="radio"]')
+    expect(radios.first).to_be_visible()
+    if radios.count() > 1:
+        radios.nth(1).click()
+    else:
+        # An empty editorial selection still has the full archive and the same
+        # model → generic → chapter transition to exercise.
+        page.locator('.models .picker .more').click()
+        page.locator('.models .picker [role="option"]').first.click()
+    expect(page.locator('.diagram .detail')).to_be_visible()
+    radios.first.click()
+    page.locator('.chapters a[href="#attention"]').click()
+    expect(page).to_have_url(base + '#attention')
+    expect(page.locator('[data-entry="attention"]')).to_be_in_viewport()
+    page.locator('#header-return').click()
+    expect(page.locator('h1')).to_be_in_viewport()
     links = page.locator('[data-entry] .entry').evaluate_all('els => els.map(e => [e.title, e.href])')
     assert len(links) == len(list(TOPICS.glob('*.mdx')))
     page.locator('astro-island:not([ssr]) .trigger').click()
@@ -72,6 +184,11 @@ def check_reader(browser, base, width, mode, folder):
     expect(box).not_to_be_visible()
     page.locator('.plates a[href="#wall-post-training"]').click()
     expect(page.locator('#wall-post-training-title')).to_be_in_viewport()
+    shot('atlas')
+    page.locator('#header-return').click()
+    expect(page.locator('h1')).to_be_in_viewport()
+    page.locator('.plates a[href="#wall-post-training"]').click()
+    expect(page.locator('#wall-post-training-title')).to_be_in_viewport()
     page.locator('[data-entry="ppo-gae"] .entry').click()
     expect(page.locator('h1')).to_contain_text('PPO 与 GAE')
     page.locator('.reading-tools a[href="#python-example"]').click()
@@ -80,9 +197,58 @@ def check_reader(browser, base, width, mode, folder):
     assert not page.locator('.katex-error').count()
     shot('ppo')
 
+    visit('paths/')
+    expect(page.locator('[data-lens]')).to_have_count(4 * len(page.locator('#investigations article').all()))
+    page.locator('#kv-selection [data-lens="verify"]').click()
+    calculator = page.locator('#kv-calc[data-ready]')
+    expect(calculator).to_be_in_viewport()
+    expect(calculator).to_contain_text('压缩条目按长期平均算')
+    expect(calculator.locator('.readout')).to_contain_text('20.6')
+    shot('qsa')
+
     captures, runs = set(), set()
-    for slug in ('tokenizer', 'mha', 'vlm', 'omni', 'kv-sharing', 'gptq', 'moe', 'awq', 'vit', 'sampling', 'request-scheduling'):
+    for slug in ('tokenizer', 'mha', 'vlm', 'omni', 'kv-sharing', 'gptq', 'moe', 'awq', 'vit', 'sampling',
+                 'request-scheduling', 'grpo', 'kv-cache', 'sft'):
         visit(slug + '/')
+        if slug == 'vlm':
+            grid = page.locator('#vision-grid')
+            for h, expected in [(224, [128, 128, 98, 98]), (448, [256, 256, 196, 196])]:
+                grid.locator(f'input[value="{h}"]').check()
+                visible = grid.locator('.reading:visible')
+                assert visible.evaluate_all('es => es.map(e => +e.dataset.count)') == expected
+                assert all(e.locator('svg').bounding_box()['width'] > 70 for e in visible.all())
+            grid.evaluate('e => e.scrollIntoView({block:"start",behavior:"instant"})')
+            shot('vision')
+        if slug == 'grpo':
+            lab = page.locator('#experiment-grpo-missing')
+            page.locator('.reading-tools a[href="#experiment-grpo-missing"]').click()
+            options = lab.get_by_role('radio')
+            reset = lab.locator('[data-experiment-reset]')
+            expect(reset).to_be_visible()
+            for i, results in [(0, ['−0.5477', '−0.5477']), (1, ['0.0000', '0.0000']), (2, ['0.0000', '−0.2182'])]:
+                if i == 1:
+                    options.first.press('ArrowRight')
+                else:
+                    options.nth(i).click()
+                expect(options.nth(i)).to_have_attribute('aria-checked', 'true')
+                expect(lab.locator('.focus .num')).to_have_text(results)
+            shot('missing')
+            reset.click()
+            expect(options.first).to_have_attribute('aria-checked', 'true')
+            options.last.click()
+            expect(reset).to_have_text('恢复默认')
+            expect(lab.locator('.focus .num')).to_have_text(['0.0000', '−0.2182'])
+            page.locator('.reading-tools a[href="#evidence"]').click()
+            item = page.locator('#evidence li:has(a[href*="grpo_trainer.py"])').last
+            expect(item).to_be_visible()
+            item.locator('.type').click()
+            params = parse_qs(urlsplit(item.locator('.correction').get_attribute('href')).query)
+            assert params['quote'] == [item.locator('p').first.text_content()]
+            assert urlsplit(params['page_url'][0]).fragment == item.get_attribute('id') == urlsplit(page.url).fragment
+            page.reload()
+            expect(item).to_be_in_viewport()
+            expect(item).to_be_visible()
+            shot('evidence')
         if slug == 'tokenizer':
             tokens = page.locator('[data-token-run]')
             ids = tokens.locator('[data-token-id]').evaluate_all('els => els.map(e => +e.dataset.tokenId)')

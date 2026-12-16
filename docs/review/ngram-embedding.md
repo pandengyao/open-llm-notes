@@ -21,3 +21,13 @@ Page: `src/content/topics/zh/ngram-embedding.mdx`
 **Where.** [**N-gram 嵌入：多路哈希与上下文查表**](../../src/content/topics/zh/ngram-embedding.mdx) · **一次碰撞与多路寻址** and `#python-example`. Trace: `ngram-embedding`.
 
 **Status: Resolved.** [Shared checks and scope](atlas-edition.md). This is not an essence verification.
+
+## 2026-12-16 · Profile-to-mechanism review
+
+**Question.** Is Qwen PLE a literal copy of the V4.1 Engram example?
+
+**Answer.** No. In the reviewed Qwen4 code, one-based layer selection puts the lookup at layer two. Projection, gating and convolution remain; the Engram table size and memory traffic do not transfer.
+
+**Where.** The model applications section, PLE source and the model note. See the [**per-card source ledger**](model-mechanisms.md).
+
+**Status: Open for discussion.** Local evidence only. No release, article approval or essence verification. Earlier review items retain their status.

@@ -10,9 +10,10 @@ prerequisites: []
 {/* Template for a component page. Copy it to src/content/topics/zh/<id>.mdx and replace every value.
     Not rendered by the site: .mdx files outside src/content are not part of the content collection.
 
-    Adding a page needs two data entries; scripts/check-content.mjs fails and names both if either is missing:
+    Register the component, its family and at least one scoped primary source:
       src/data/parts.ts   — the component itself: id, name, slot, question, relations
       src/data/catalog.ts — which family it belongs to and where in that family
+      src/data/topic-evidence.ts — what a paper, versioned source or config supports and what it does not
     The `question` here and in parts.ts must be identical, word for word.
 
     Everything in {/* … *\/} is a comment and does not render. Delete the comments when you are done.

@@ -135,6 +135,8 @@
   .controls { max-width: 40rem; margin: 0 auto; display: flex; flex-direction: column; gap: 0.2rem; }
   .slider { display: grid; grid-template-columns: 15rem 1fr 3.2rem; align-items: center; gap: 1rem; }
   .lab { font-size: 0.86rem; color: var(--soft); line-height: 1.4; }
+  #ar-k { --slider-color: var(--c-key); }
+  #ar-v { --slider-color: var(--c-value); }
   .lab.lk { color: var(--c-key-ink); }
   .lab.lv { color: var(--c-value-ink); }
   .slider output { font-size: 1.05rem; font-weight: 650; color: var(--ink); text-align: right; }
@@ -159,7 +161,7 @@
   .wd { font-family: var(--font-serif); font-size: 1rem; color: var(--ink); }
   .cell { display: flex; align-items: center; gap: 0.5rem; min-width: 0; }
   .trk { flex: 1; height: 0.8rem; background: var(--fig-fill); border-radius: 3px; overflow: hidden; }
-  .bar { display: block; height: 100%; background: color-mix(in srgb, var(--fig-ink) 55%, var(--surface)); border-radius: 3px; transition: width var(--dur-3) var(--ease-move); }
+  .bar { display: block; height: 100%; background: var(--c-attention); border-radius: 3px; transition: width var(--dur-3) var(--ease-move); }
   .bar.vb { background: var(--c-value); opacity: 0.8; }
   .roles.dragging .bar { transition-duration: 0ms; }
   .pc { font-size: 0.8rem; color: var(--text); min-width: 2.9rem; text-align: right; }

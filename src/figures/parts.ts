@@ -2,8 +2,8 @@
 // Conventions: canvas 240×150; stroke 1.25; cells 8~10 with corner radius 1.5; variables in italics (q, k, v, h);
 // concept colors denote only their own concept; distinguishing colors (C.o1–o4, OBJ) tell apart individuals of the same kind; everything else is neutral gray.
 import { C, OBJ, box, line, path, dot, arrow, link, cached, legendCached, trap, text, spans, math, vec, grid, sqrtD, rnd, svg, thumbScale } from './kit';
-
-const range = (n: number) => Array.from({ length: n }, (_, i) => i);
+import { partText } from '../i18n/plates';
+import type { Locale } from '../i18n';
 
 // The attention-head family (MHA / MQA / GQA / MLA) shares one template, after DeepSeek-V2 Figure 3:
 // three rows of vertical bars, Q, K, V from bottom to top; what must be cached at inference time is hatched; sharing is a dotted line without arrowheads.
@@ -67,7 +67,7 @@ function mlaFig(rope: boolean, extra = true) {
 // GDN's gate α is a scalar, so the whole block fades uniformly; KDA's gate is a row aligned with the matrix columns, so each column fades by a different amount.
 // Illustrative special case: k is the unit vector e₃ and the write strength β = 1, so column 3 is fully overwritten by the new value while the other columns only decay by the gate.
 // A general key changes several columns according to its components, so the figure keeps this condition permanently labeled (review item 27).
-function deltaFig(perDim: boolean) {
+function deltaFig(perDim: boolean, words: ReturnType<typeof partText>) {
   const n = 5, cell = 8.4, gap = 1.4, step = cell + gap;
   const S0 = Array.from({ length: n }, (_, r) => Array.from({ length: n }, (_, c) => 0.66 + rnd(r, c) * 0.1));
   const g = perDim ? [0.15, 0.4, 0.65, 0.9, 1] : Array(n).fill(0.5);
@@ -77,23 +77,23 @@ function deltaFig(perDim: boolean) {
   const A = 16, B = 118, Y0 = 46;
   let s = '';
   s += draw(A, Y0, S0) + box(A - 2, Y0 - 2, n * step + 2.6, n * step + 2.6, { stroke: C.r, sw: 1, r: 2.5 });
-  s += math(A + 24, Y0 + 66, 'S', { size: 13, fill: C.r, sub: 't−1' });
+  s += math(A + 24, Y0 + 63, 'S', { size: 13, fill: C.r, sub: 't−1' });
   // gate
   if (perDim) {
     g.forEach((gv, c) => { s += box(B + c * step, 22, cell, cell, { fill: C.ink, op: 0.1 + gv * 0.8, r: 1.5 }); });
     s += math(B - 8, 30, 'α', { size: 12, fill: C.ink, anchor: 'end' });
-    s += text(B + 24, 18, '每一列一个门', { size: 11.5, fill: C.soft, aux: true });
+    s += text(B + 24, 18, words.gate[1], { size: 11.5, fill: C.soft, aux: true });
   } else {
     s += box(B + 2 * step, 22, cell, cell, { fill: C.ink, op: 0.5, r: 1.5 });
     s += math(B + 2 * step - 6, 30, 'α', { size: 12, fill: C.ink, anchor: 'end' });
-    s += text(B + 24, 18, '整块一个门', { size: 11.5, fill: C.soft, aux: true });
+    s += text(B + 24, 18, words.gate[0], { size: 11.5, fill: C.soft, aux: true });
   }
   s += arrow(A + n * step + 6, Y0 + 24, B - 8, Y0 + 24, { stroke: C.soft });
   s += draw(B, Y0, S1) + box(B - 2, Y0 - 2, n * step + 2.6, n * step + 2.6, { stroke: C.r, sw: 1.25, r: 2.5 });
   s += box(B + kc * step - 1.2, Y0 - 1.2, cell + 2.4, n * step, { stroke: C.ink, sw: 1.1, r: 1.5 });
-  s += math(B + 24, Y0 + 66, 'S', { size: 13, fill: C.r, sub: 't' });
-  s += text(B + kc * step + 4, Y0 + 80, '这一列先擦后写', { size: 11.5, fill: C.ink, aux: true });
-  s += text(B + kc * step + 4, Y0 + 94, '示意特例：k = e₃，β = 1', { size: 10, fill: C.soft });
+  s += math(B + 24, Y0 + 63, 'S', { size: 13, fill: C.r, sub: 't' });
+  s += text(B + kc * step + 4, Y0 + 82, words.overwrite, { size: 11.5, fill: C.ink, aux: true });
+  s += text(B + kc * step + 4, Y0 + 98, `${words.example}：k = e₃，β = 1`, { size: 11.5, fill: C.soft });
   s += math(214, 40, 'q', { size: 12, fill: C.q, sub: 't' }) + arrow(214, 45, 214, 56, { stroke: C.q });
   s += arrow(B + n * step + 4, Y0 + 24, 204, Y0 + 24, { stroke: C.soft }) + math(216, Y0 + 28, 'o', { size: 12, fill: C.ink, sub: 't', anchor: 'start' });
   return s;
@@ -185,27 +185,7 @@ function compressFig(ratio: 4 | 128) {
   return s;
 }
 
-// Aligned, unitless pairs: a preference comparison and two categorical distributions.
-function pairedBars(a: number[], b: number[]) {
-  return line(24, 112, 216, 112, { stroke: C.line }) + a.map((v, i) => {
-    const x = 36 + 60 * i;
-    return box(x, 112 - v, 18, v, { fill: C.soft }) + box(x + 20, 112 - b[i], 18, b[i], { fill: 'var(--brand)' })
-      + text(x + 19, 130, String.fromCharCode(65 + i), { fill: C.ink });
-  }).join('');
-}
-
-const figs: Record<string, () => string> = {
-  sft: () => range(5).map((i) => {
-    const x = 20 + 42 * i;
-    return box(x, 27, 30, 26, { fill: C.fill }) + text(x + 15, 45, ['P₁','P₂','A₁','A₂','EOS'][i], { size: 12 })
-      + (i > 1 ? arrow(x + 15, 57, x - 27, 89, { stroke: 'var(--brand)' })
-        + box(x - 42, 94, 30, 22, { stroke: 'var(--brand)' }) + text(x - 27, 110, ['A₁','A₂','EOS'][i - 2], { size: 12 }) : '');
-  }).join(''),
-  dpo: () => pairedBars([64,32,64], [48,16,96]),
-  grpo: () => line(24, 75, 216, 75, { stroke: C.soft }) + [-48, -24, 24, 48].map((h, i) =>
-    box(38 + i * 44, Math.min(75, 75 - h), 30, Math.abs(h), { fill: h > 0 ? 'var(--brand)' : C.soft })
-  ).join(''),
-  distillation: () => pairedBars([80,40,20], [80,20,40]),
+const figs: Record<string, (words: ReturnType<typeof partText>) => string> = {
   // ── Input ─────────────────────────────
   tokenizer: () => {
     // How the Qwen3 tokenizer actually splits “大语言模型拆开讲”: 6 pieces, one token each.
@@ -228,22 +208,21 @@ const figs: Record<string, () => string> = {
     });
     return s;
   },
-  embedding: () => {
+  embedding: (words) => {
     let s = '';
-    // Left: a token ID looks up the table and takes out the “猫” (cat) row; right: words with similar meanings cluster together in vector space.
-    // The two word groups use two distinguishing colors (animals, stationery); the remaining dots are other words, in neutral gray
-    s += box(22, 30, 46, 90, { stroke: C.line, r: 3 });
-    range(8).forEach((i) => { s += line(22, 41 + i * 11, 68, 41 + i * 11, { stroke: C.fill }); });
-    s += box(22, 63, 46, 11, { fill: C.o1, op: 0.3, stroke: C.o1, sw: 1, r: 0 });
-    s += text(45, 134, '查表', { size: 11.5 });
-    s += arrow(74, 68, 104, 49, { stroke: C.soft });
-    s += path('M 102 38 C 96 70, 146 92, 160 62 C 166 46, 132 28, 102 38 Z', { fill: C.o1, op: 0.1, stroke: C.o1, sw: 1, dash: '3 3' });
-    s += path('M 180 36 C 168 48, 186 72, 210 66 C 226 60, 218 38, 200 34 C 192 33, 185 33, 180 36 Z', { fill: C.o2, op: 0.1, stroke: C.o2, sw: 1, dash: '3 3' });
-    const pts: [number, number, string?, string?][] = [[114, 46, '猫', C.o1], [138, 58, '狗', C.o1], [118, 74, '兔', C.o1], [188, 44, '书', C.o2], [200, 58, '纸', C.o2], [176, 108], [150, 116], [206, 104], [112, 104]];
-    pts.forEach(([x, y, w, c]) => {
-      s += dot(x, y, w ? 3.5 : 2.5, { fill: c ?? C.soft, op: w ? 1 : 0.5 });
-      if (w) s += text(x + 7, y + 3.5, w, { fixed: true, size: 11.5, fill: C.ink, anchor: 'start', font: 'serif' });
+    // Illustrative clusters: do not let an outline cross any of the five labels.
+    s += box(16, 24, 49, 96, { stroke: C.line, r: 3 });
+    for (let i = 1; i < 8; i++) s += line(16, 24+i*12, 65, 24+i*12, { stroke: C.line, sw: 0.8 });
+    s += box(16, 60, 49, 12, { fill: C.o1, op: 0.3, stroke: C.o1, sw: 1, r: 0 });
+    s += text(40, 137, words.lookup);
+    s += arrow(69, 66, 96, 44);
+    s += path('M91 37C94 6 162 19 159 58C161 102 94 104 91 37Z', {fill:C.o1, op:.09, stroke:C.o1, dash:'3 3'});
+    s += path('M170 56C166 21 220 16 227 57C235 96 176 94 170 56Z', {fill:C.o2, op:.09, stroke:C.o2, dash:'3 3'});
+    [[105,40],[132,55],[114,73],[185,46],[198,66]].forEach(([x,y], i) => {
+      s += dot(x,y,3.5,{fill: i < 3 ? C.o1 : C.o2});
+      s += text(x+7,y+4,words.examples[i],{size:12, fill:C.ink, anchor:'start', font:'serif'});
     });
+    for (const [x,y] of [[102,112],[138,123],[169,105],[207,113]]) s += dot(x,y,2.5,{fill:C.soft, op:.6});
     return s;
   },
   vit: () => {
@@ -314,39 +293,48 @@ const figs: Record<string, () => string> = {
   },
 
   // ── Attention: basics ─────────────────
-  attention: () => {
+  attention: (words) => {
     // The current word's q is scored against every prior k, the scores are softmaxed into weights (bars), and the v's are summed by weight to give the output o
     let s = '';
     const w = [0.08, 0.5, 0.12, 0.22, 0.08];
     const xs = w.map((_, i) => 62 + i * 30);
     s += math(46, 36, 'k', { size: 12, fill: C.k }) + math(46, 110, 'v', { size: 12, fill: C.v });
     s += dot(22, 70, 9, { fill: C.q }) + math(22, 74.5, 'q', { size: 12, fill: C.paper });
-    s += arrow(32, 70, 52, 70, { stroke: C.soft });
+    s += arrow(32, 70, 52, 70);
     xs.forEach((x, i) => {
       s += box(x, 24, 14, 14, { fill: C.k, op: 0.85, r: 2 });
-      s += box(x + 3, 88 - w[i] * 60, 8, Math.max(w[i] * 60, 1.5), { fill: C.ink, op: i === 1 ? 0.85 : 0.3, r: 1 });
+      s += box(x + 3, 88 - w[i] * 60, 8, Math.max(w[i] * 60, 1.5), { fill: C.attention, op: i === 1 ? 1 : 0.55, r: 1 });
       s += box(x, 98, 14, 14, { fill: C.v, op: 0.2 + w[i] * 1.4, r: 2 });
       s += line(x + 7, 113, 200, 132, { stroke: C.v, sw: 0.6 + w[i] * 5, sop: 0.35 + w[i] });
     });
     s += line(56, 88, 206, 88, { stroke: C.line });
-    s += text(222, 74, '权重', { size: 11.5, fill: C.soft, anchor: 'end' });
+    s += text(235, 74, words.weights, { size: 12, fill: C.attention, anchor: 'end' });
     s += dot(204, 132, 8, { fill: C.paper, stroke: C.soft }) + text(204, 136.5, 'Σ', { size: 12, fill: C.ink });
-    s += arrow(213, 132, 226, 132, { stroke: C.soft });
+    s += arrow(213, 132, 226, 132);
     s += box(228, 125, 10, 14, { fill: C.ink, op: 0.85, r: 2 });
     s += math(233, 119, 'o', { size: 12, fill: C.ink });
     return s;
   },
-  'attention-scaling': () => {
+  'attention-scaling': (words) => {
     // The same set of scores: unscaled they are √d times larger and softmax collapses onto one word; divided by √d the variation is normal. The top word is the same either way.
     const z = [0.35, 0.95, -0.4, 0.55, 0.1, 1.35];
     const soft = (c: number) => { const e = z.map((x) => Math.exp(x * c)); const t = e.reduce((a, b) => a + b, 0); return e.map((x) => x / t); };
     const top = z.indexOf(Math.max(...z));
-    const bars = (x0: number, v: number[], hi: boolean) => v.map((p, i) => box(x0 + i * 12, 108 - p * 70, 9, Math.max(p * 70, 1), { fill: hi && i === top ? C.bad : C.ink, op: i === top ? (hi ? 1 : 0.8) : 0.4, r: 1 })).join('');
-    let s = bars(26, soft(8), true) + line(22, 108, 100, 108, { stroke: C.soft });
-    s += bars(140, soft(1), false) + line(136, 108, 214, 108, { stroke: C.soft });
-    s += text(61, 128, '不缩放', { size: 11.5 });
-    s += text(166, 128, '除以', { size: 11.5, anchor: 'end' }) + sqrtD(170, 128, 11.5, C.soft);
-    s += arrow(106, 72, 128, 72, { stroke: C.soft });
+    // Both histograms have the same probability scale. Label the maxima
+    // rather than letting a tiny non-maximum bar look like a zero.
+    const bars = (x0: number, v: number[], hi: boolean) => {
+      const color = hi ? C.bad : C.attention;
+      let out = line(x0-3, 110, x0+80, 110, {stroke:C.soft});
+      v.forEach((p,i) => {
+        const h = Math.max(p*78, 1);
+        out += box(x0+i*13, 110-h, 10, h, {fill:i === top ? color : C.ink, op:i === top ? 1 : .38, r:1});
+      });
+      return out + text(x0+69, 103-v[top]*78, `${(v[top]*100).toFixed(1)}%`, {fill:color, font:'mono', size:12});
+    };
+    let s = bars(16, soft(8), true) + bars(135, soft(1), false);
+    s += text(54, 133, words.unscaled);
+    s += text(171, 133, words.divide, {anchor:'end'}) + sqrtD(175, 133, 12, C.ink);
+    s += arrow(105, 73, 127, 73);
     return s;
   },
 
@@ -409,8 +397,8 @@ const figs: Record<string, () => string> = {
   hca: () => compressFig(128),
 
   // ── Attention: no KV cache ────────────
-  'gated-deltanet': () => deltaFig(false),
-  kda: () => deltaFig(true),
+  'gated-deltanet': (words) => deltaFig(false, words),
+  kda: (words) => deltaFig(true, words),
 
   // ── FFN ───────────────────────────────
   swiglu: () => {
@@ -458,29 +446,29 @@ const figs: Record<string, () => string> = {
   },
 
   // ── Residuals and normalization ───────
-  residual: () => {
+  residual: (words) => {
     // Left: without residuals, every layer replaces the vector wholesale, and the signal has only one path through all layers;
     // right: with residuals, each layer only computes a delta added back to the trunk, and the trunk gains a direct path that bypasses every sublayer.
     // Gradient magnitudes are not drawn: residuals guarantee a direct path, not equal gradient magnitudes in every layer
     let s = '';
-    s += text(58, 18, '没有残差', { size: 11.5, fill: C.ink });
+    s += text(58, 18, words.withoutSkip, { size: 11.5, fill: C.ink });
     for (let i = 0; i < 4; i++) {
       const x = 14 + i * 26;
-      s += box(x, 52, 18, 18, { fill: C.paper, stroke: C.soft, r: 2.5 }) + math(x + 9, 65, 'F', { size: 11 });
+      s += box(x, 52, 18, 18, { fill: C.paper, stroke: C.soft, r: 2.5 }) + math(x + 9, 65, 'F', { size: 12 });
       if (i < 3) s += arrow(x + 19, 61, x + 25, 61, { stroke: C.soft });
     }
-    s += text(58, 96, '每层整个换掉', { size: 11.5, aux: true });
-    s += text(178, 18, '有残差', { size: 11.5, fill: C.ink });
+    s += text(58, 96, words.replace, { size: 11.5, aux: true });
+    s += text(178, 18, words.withSkip, { size: 11.5, fill: C.ink });
     s += arrow(128, 82, 232, 82, { stroke: C.r, sw: 2, head: 5 });
     for (let i = 0; i < 4; i++) {
       const x = 134 + i * 24;
-      s += box(x, 42, 16, 16, { fill: C.paper, stroke: C.soft, r: 2.5 }) + math(x + 8, 54, 'F', { size: 10.5 });
+      s += box(x, 42, 16, 16, { fill: C.paper, stroke: C.soft, r: 2.5 }) + math(x + 8, 54, 'F', { size: 12 });
       s += line(x + 4, 82, x + 4, 58, { stroke: C.soft });
       s += arrow(x + 12, 58, x + 12, 78.5, { stroke: C.soft });
       s += dot(x + 12, 82, 3.5, { fill: C.paper, stroke: C.r, sw: 1.1 });
     }
-    s += text(180, 104, '直通的主干', { size: 11.5, fill: C.r });
-    s += text(180, 120, '每层只加一个改动量', { size: 11.5, aux: true });
+    s += text(180, 104, words.stream, { size: 11.5, fill: C.r });
+    s += text(180, 120, words.delta, { size: 11.5, aux: true });
     return s;
   },
   rmsnorm: () => {
@@ -589,44 +577,41 @@ const figs: Record<string, () => string> = {
     s += legendCached(54, 136, '推理时缓存');
     return s;
   },
-  'paged-attention': () => {
-    // A request's 4 logical blocks are laid out in order; in GPU memory they are scattered across different physical blocks. The indices correspond, so the connecting lines cross.
-    // The 4 blocks use distinguishing colors o1–o4 (light tint), each logical block matching the physical block holding it; other requests' blocks are neutral gray
-    let s = '';
-    const lx = 16, ly = 30;
-    const px = 104, py = 24, cw = 22, ch = 17, cols = 5, gx = 3, gy = 4;
-    const mine: [number, number][] = [[2, 1], [0, 3], [3, 0], [1, 4]];
-    const other: [number, number][] = [[0, 0], [1, 1], [2, 3], [3, 2], [0, 4], [1, 2]];
-    const cellX = (c: number) => px + c * (cw + gx), cellY = (r: number) => py + r * (ch + gy);
-    mine.forEach(([r, c], i) => { s += link(lx + 34, ly + i * 21 + 8, cellX(c), cellY(r) + ch / 2, { stroke: C.ink, sw: 1 }); });
-    for (let i = 0; i < 4; i++) { s += box(lx, ly + i * 21, 34, 16, { fill: OBJ[i], op: 0.3, r: 2 }); s += text(lx + 17, ly + i * 21 + 12, String(i), { fixed: true, size: 11.5, fill: C.ink, font: 'mono' }); }
-    s += text(lx + 17, 128, '逻辑块', { size: 11.5 });
-    for (let r = 0; r < 4; r++) for (let c = 0; c < cols; c++) {
-      const mi = mine.findIndex(([a, b]) => a === r && b === c), isOther = other.some(([a, b]) => a === r && b === c);
-      s += box(cellX(c), cellY(r), cw, ch, mi >= 0 ? { fill: OBJ[mi], op: 0.3, r: 2 } : { fill: isOther ? C.ink : C.fill, op: isOther ? 0.22 : 1, r: 2 });
-      if (mi >= 0) s += text(cellX(c) + cw / 2, cellY(r) + 12.5, String(mi), { size: 11.5, fill: C.ink, font: 'mono' });
+  'paged-attention': (words) => {
+    // Draw mappings in the gutter only. Each path points at a row;
+    // matching tints and numerals identify the exact slot in that row.
+    const slots = [[2,1],[0,3],[3,0],[1,4]];
+    const others = new Set([0, 4, 6, 7, 13, 17]);
+    const y = (i: number) => 27 + 22*i;
+    const cell = (x: number, top: number, w: number, i: number) =>
+      box(x, top, w, 18, {fill:OBJ[i], op:.24, stroke:OBJ[i], sw:1})
+      + text(x+w/2, top+13, String(i), {size:12, fill:C.ink, font:'mono'});
+    let s = text(34, 17, words.logical) + text(163, 17, words.physical);
+    slots.forEach(([r],i) => {
+      s += cell(14, y(i), 40, i);
+      s += path(`M57 ${y(i)+9} C74 ${y(i)+9} 78 ${y(r)+9} 100 ${y(r)+9}`, {stroke: OBJ[i], sw: 1.5});
+    });
+    for (let r = 0; r < 4; r++) for (let c = 0; c < 5; c++) {
+      const i = slots.findIndex(([row,col]) => r === row && c === col);
+      const x = 104 + 25*c;
+      s += i < 0 ? box(x, y(r), 21, 18, {fill:others.has(r*5+c) ? C.line : C.fill}) : cell(x, y(r), 21, i);
     }
-    s += text(px + 2.5 * (cw + gx), 128, '物理块', { size: 11.5 });
-    s += box(176, 136, 8, 8, { fill: C.ink, op: 0.22, r: 1.5 }) + text(188, 143.5, '别的请求', { size: 11.5, anchor: 'start', aux: true });
-    return s;
+    return s + box(154, 126, 10, 10, {fill:C.line}) + text(170,135,words.occupied,{anchor:'start'});
   },
-  'radix-attention': () => {
-    // Prefix tree: requests with the same beginning share the leading nodes. Hit nodes are hatched (KV already cached), newly added ones have solid outlines, evicted ones are dashed with an ×.
-    // The two requests' distinct endings (问题 1, 问题 2) use distinguishing colors o1 and o2, so readers can see that they share the nodes above;
-    // the figure has failure red (×), so o3 is not used
-    let s = '';
-    const node = (x: number, y: number, t: string, kind: 'hit' | 'new' | 'evict', tint?: string) => {
-      let o = '';
-      if (kind === 'hit') o += cached(x - 26, y - 10, 52, 20, { r: 4, tint }) + box(x - 26, y - 10, 52, 20, { stroke: C.ink, sw: 1.25, r: 4 });
-      if (kind === 'new') o += box(x - 26, y - 10, 52, 20, { fill: C.paper, r: 4 }) + (tint ? box(x - 26, y - 10, 52, 20, { fill: tint, op: 0.28, r: 4 }) : '') + box(x - 26, y - 10, 52, 20, { stroke: C.ink, sw: 1.5, r: 4 });
-      if (kind === 'evict') o += box(x - 26, y - 10, 52, 20, { stroke: C.soft, dash: '3 2', r: 4 }) + path(`M ${x + 30} ${y - 4} l 7 7 m 0 -7 l -7 7`, { stroke: C.bad, sw: 1.25 });
-      return o + text(x, y + 4, t, { size: 11.5, fill: kind === 'evict' ? C.soft : C.ink });
+  'radix-attention': (words) => {
+    // A separate hatch swatch keeps the text legible on a cache hit.
+    const node = (x: number, y: number, label: string, kind: 'hit' | 'new' | 'evict', tint?: string) => {
+      const hit = kind === 'hit', evicted = kind === 'evict';
+      let out = box(x-36, y-12, 72, 24, {stroke:evicted ? C.soft : C.ink, fill:tint ?? C.paper, op:tint ? .18 : 1, dash:evicted ? '3 3' : undefined});
+      if (hit) out += cached(x-31, y-5, 10, 10, {r:1.5});
+      if (evicted) out += path(`M${x+42} ${y-4}l8 8m0 -8l-8 8`, {stroke:C.bad,sw:1.6});
+      return out + text(x+(hit ? 7 : 0), y+4, label, {fill:evicted ? C.soft : C.ink, size:11.5});
     };
-    s += line(120, 38, 70, 60, { stroke: C.soft }) + line(120, 38, 170, 60, { stroke: C.soft });
-    s += line(70, 80, 40, 98, { stroke: C.soft }) + line(70, 80, 100, 98, { stroke: C.soft });
-    s += node(120, 28, '系统提示', 'hit') + node(70, 70, '文档 A', 'hit') + node(170, 70, '文档 B', 'evict');
-    s += node(40, 108, '问题 1', 'hit', C.o1) + node(100, 108, '问题 2', 'new', C.o2);
-    return s;
+    let s = line(121,33,80,58,{stroke:C.flow}) + line(121,33,179,58,{stroke:C.flow});
+    s += line(80,82,40,106,{stroke:C.flow}) + line(80,82,121,106,{stroke:C.flow});
+    s += node(121,21,words.prefix,'hit') + node(80,70,words.docs[0],'hit') + node(179,70,words.docs[1],'evict');
+    s += node(40,118,words.questions[0],'hit',C.o1) + node(121,118,words.questions[1],'new',C.o2);
+    return s + legendCached(175,122,words.cached);
   },
   hicache: () => {
     // Three storage tiers laid out at equal width: KV blocks that don't fit in GPU memory move to host memory and then to external storage (SSD, distributed storage, etc.), and are fetched back into GPU memory when needed.
@@ -645,29 +630,29 @@ const figs: Record<string, () => string> = {
     s += text(238, 140, '挪出 / 取回', { size: 11.5, anchor: 'end' });
     return s;
   },
-  'flash-attention': () => {
+  'flash-attention': (words) => {
     // The N×N score table is never stored (dashed box). Each step loads one tile of Q, K and V into SRAM and computes that small tile of scores on the fly,
     // updates the row's running max and row sum via online softmax, rescales the existing output, then multiplies by V and accumulates into O.
     // What is written to GPU memory is O plus two statistics per row (m, ℓ); the figure draws only the main output O and omits the statistics.
     let s = '';
     const x = 56, y = 34, n = 76;
     s += box(x, y, n, n, { stroke: C.soft, dash: '3 3', r: 2 });
-    s += text(x + n / 2, y + n / 2 + 4, 'N×N', { size: 11.5, fill: C.soft });
-    s += text(x + n / 2, y + n + 14, '不存下来', { size: 11.5 });
+    s += text(x + n / 2, y + n - 11, 'N×N', { size: 11.5, fill: C.soft });
+    s += text(x + n / 2, y + n + 16, words.scores, { size: 11.5 });
     s += box(x - 14, y, 9, n, { fill: C.paper, stroke: C.q, sw: 1.1, r: 2 }) + box(x - 14, y + 38, 9, 19, { fill: C.q, op: 0.85, r: 2 });
     s += box(x, y - 14, n, 9, { fill: C.paper, stroke: C.k, sw: 1.1, r: 2 }) + box(x + 19, y - 14, 19, 9, { fill: C.k, op: 0.85, r: 2 });
     s += math(x - 9.5, y + n + 14, 'Q', { size: 12, fill: C.q });
     s += math(x + n + 6, y - 6, 'K', { size: 12, fill: C.k, anchor: 'start' });
     const sx = 166, sy = 30, sw = 62, sh = 54;
     s += box(sx, sy, sw, sh, { stroke: C.ink, sw: 1.25, r: 3 });
-    s += text(sx + sw / 2, sy - 5, '片上 SRAM', { size: 11.5, fill: C.ink });
+    s += text(sx + sw / 2, sy - 5, words.onChip, { size: 11.5, fill: C.ink });
     s += box(sx + 6, sy + 8, 7, 18, { fill: C.q, op: 0.85, r: 1.5 }) + box(sx + 17, sy + 8, 18, 7, { fill: C.k, op: 0.85, r: 1.5 }) + box(sx + 39, sy + 8, 7, 18, { fill: C.v, op: 0.85, r: 1.5 });
     s += box(sx + 17, sy + 19, 18, 18, { fill: C.ink, op: 0.7, r: 1.5 });
-    s += text(sx + sw / 2, sy + sh - 6, '现算现用', { size: 10.5, fill: C.soft, aux: true });
+    s += text(sx + sw / 2, sy + sh - 5, words.compute, { size: 11.5, fill: C.soft, aux: true });
     s += arrow(x - 4, y + 47, sx - 3, sy + 18, { stroke: C.q, sw: 1.1 }) + arrow(x + 40, y - 10, sx - 3, sy + 10, { stroke: C.k, sw: 1.1 });
     s += arrow(sx + sw / 2, sy + sh + 2, sx + sw / 2, 108, { stroke: C.ink, sw: 1.25 });
     s += box(sx + 2, 110, sw - 4, 9, { fill: C.ink, op: 0.85, r: 2 });
-    s += math(sx + 8, 134, 'O', { size: 12, fill: C.ink }) + text(sx + 16, 134, '写回', { size: 10.5, anchor: 'start', aux: true });
+    s += math(sx + 8, 134, 'O', { size: 12, fill: C.ink }) + text(sx + 16, 134, words.write, { size: 11.5, anchor: 'start', aux: true });
     return s;
   },
   'speculative-decoding': () => {
@@ -732,23 +717,23 @@ const figs: Record<string, () => string> = {
     s += text(38, 58, 'token', { size: 11.5, fill: C.soft });
     return s;
   },
-  mrope: () => {
+  mrope: (words) => {
     // An image cut into 3×3 patches: each patch has two position indices (row, column); M-RoPE splits the rotary dimensions into three sections, rotated by time, row and column respectively.
     // The three sections correspond to three axes, in distinguishing colors o1 (time), o2 (row), o3 (column); “行” and “列” on the left share colors with the row and column numbers on the patches.
     // These three sections are rotary dimensions shared by q and k, not the query itself, so Q blue is not used
     let s = '';
     for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) s += box(20 + c * 26, 28 + r * 26, 22, 22, { fill: C.ink, op: 0.12 + ((r * 3 + c) % 4) * 0.12, stroke: C.line, r: 2 });
-    s += spans(59, 18, [['图像块（'], ['行', C.o2], [', '], ['列', C.o3], ['）']], { size: 11.5 });
-    s += spans(31, 44, [['0', C.o2], [',', C.ink], ['0', C.o3]], { size: 10.5 }) + spans(83, 96, [['2', C.o2], [',', C.ink], ['2', C.o3]], { size: 10.5 });
-    const seg = [['时间', 0.3], ['行', 0.55], ['列', 0.8]] as const;
+    s += spans(59, 18, [[words.patch+'（'], [words.axes[1], C.o2], [', '], [words.axes[2], C.o3], ['）']], { size: 11.5 });
+    s += spans(31, 44, [['0', C.o2], [',', C.ink], ['0', C.o3]], { size: 12 }) + spans(83, 96, [['2', C.o2], [',', C.ink], ['2', C.o3]], { size: 12 });
+    const seg = [0.3, 0.55, 0.8];
     s += arrow(106, 66, 126, 66, { stroke: C.soft });
-    seg.forEach(([lab, op], i) => {
+    seg.forEach((op, i) => {
       const y = 34 + i * 30;
       s += box(134, y, 92, 18, { fill: OBJ[i], op: 0.25, r: 2 });
-      s += text(140, y + 13, lab, { size: 11.5, fill: C.ink, anchor: 'start' });
+      s += text(140, y + 13, words.axes[i], { size: 11.5, fill: C.ink, anchor: 'start' });
       s += dot(214, y + 9, 5, { fill: C.paper, stroke: OBJ[i], sw: 1 }) + line(214, y + 9, 214 + 4 * Math.cos(op * 6), y + 9 - 4 * Math.sin(op * 6), { stroke: OBJ[i], sw: 1.1 });
     });
-    s += text(180, 136, '旋转维度分三段', { size: 11.5 });
+    s += text(180, 136, words.split, { size: 11.5 });
     return s;
   },
   mamba: () => {
@@ -925,8 +910,8 @@ function pending() {
     + text(120, 82, '待写', { size: 13, fill: C.soft });
 }
 
-export function figure(id: string, variant?: string, scale = 1): string {
+export function figure(id: string, locale: Locale, variant?: string, scale = 1): string {
   const v = variant && variants[`${id}:${variant}`];
   const f = v || figs[id] || pending;
-  return thumbScale(scale, () => svg(f(), id));
+  return thumbScale(scale, () => svg(f(partText(locale)), id));
 }

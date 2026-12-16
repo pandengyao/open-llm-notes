@@ -29,7 +29,7 @@ const maxLayers = Math.max(...models.map((m) => m.layers));
     </header>
     <section class="strip-guide" aria-label="层图例">
       <h2>怎么看层条</h2>
-      <p class="rule">每一格代表一层。<span class="k"><i style="background: var(--fig-ink)"></i>墨色：每个词各存一份（GQA、MLA 看全部前文，最浅的 DSA 只挑一部分）</span><span class="k"><i style="background: var(--tone-compress)"></i>灰蓝：远处先压缩</span><span class="k"><i style="background: var(--tone-linear)"></i>橄榄：不存 KV，只存固定大小的状态</span><span class="k"><i class="half" style="background: color-mix(in srgb, var(--fig-ink) 30%, var(--surface))"></i>半高：只看最近一段</span></p>
+      <p class="rule">每一格代表一层。<span class="k"><i style="background: var(--fig-ink)"></i>墨色：每个词各存一份（GQA、MLA 看全部前文，最浅的 DSA 只挑一部分）</span><span class="k"><i style="background: var(--tone-compress)"></i>灰蓝：远处先压缩</span><span class="k"><i style="background: var(--tone-linear)"></i>橄榄：不存 KV，只存固定大小的状态</span><span class="k"><i class="half" style={`background: ${tone.swa}`}></i>半高：只看最近一段</span></p>
       <p class="grp-note">下面按每层注意力怎么看前文，分成四组；FFN 和位置编码不参与分组。</p>
     </section>
 
@@ -68,7 +68,7 @@ const maxLayers = Math.max(...models.map((m) => m.layers));
   .family { margin-top: var(--space-12); }
   .family h2 { font-size: 1.26rem; margin: 0 0 0.9rem; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.3rem 0.8rem; }
   .g-note { font-size: 0.84rem; font-weight: 400; color: var(--soft); }
-  .compare-link { border: 1px solid var(--brand-line); background: var(--brand-wash); }
+  .compare-link { border: 1px solid var(--accent-line); background: var(--accent-wash); }
   .grp-note { margin: 0.75rem 0 0; font-size: 0.9rem; color: var(--soft); }
   .rows { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--rule); }
   .row {
@@ -76,7 +76,7 @@ const maxLayers = Math.max(...models.map((m) => m.layers));
     padding: var(--space-4) var(--space-3); border-bottom: 1px solid var(--line);
     transition: background-color var(--dur-1) var(--ease-out);
   }
-  .row:hover, .row:focus-visible { background: var(--brand-wash); }
+  .row:hover, .row:focus-visible { background: var(--accent-wash); }
   .r-name { grid-row: 1 / 4; font-family: var(--font-display); font-size: 1.06rem; font-weight: 670; color: var(--ink); display: flex; flex-direction: column; gap: 0.2rem; }
   .r-date { font-family: var(--font-ui); font-weight: 400; font-size: 0.78rem; color: var(--soft); }
   .r-strip { display: flex; align-items: flex-end; gap: 1.5px; height: 18px; }

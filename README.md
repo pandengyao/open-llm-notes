@@ -2,7 +2,7 @@
 
 中文 | [English](README.en.md)
 
-一份开源的大模型技术笔记，从模型结构讲到推理系统，再到后训练。一页讲一个知识点：先用一句话点明它的本质，再用图讲清它解决什么问题、为什么这样设计。
+一份可以复算、查源和纠错的大模型技术笔记。按模型结构、工程实现和后训练组织，从一个机制出发，对照具体版本的论文、配置与实现，区分作者报告的结果、本站复算和教学假设。
 
 数学上讲得通，代码里对得上，实验中看得到，视觉上看得懂。
 
@@ -18,6 +18,10 @@
 
 52 篇中文文章、62 个技术组件、[8 条学习路径](https://pandengyao.github.io/open-llm-notes/paths/)。首页按专题展示结构图与文章缩略图；每篇文章均可从页首跳至手算示例和 Python 复算代码。
 
+**[从原理到实证](https://pandengyao.github.io/open-llm-notes/paths/#investigations)** 将经典基础、前沿解析和技术演进放在同一问题下。试试对照 [四份视觉配置](https://pandengyao.github.io/open-llm-notes/vlm/#vision-grid)、[跨过 QSA 的索引块边界](https://pandengyao.github.io/open-llm-notes/kv-cache/#qsa-cache)，或把 [GRPO 的零分改成缺失](https://pandengyao.github.io/open-llm-notes/grpo/#experiment-grpo-missing)。每篇文章的“查证依据”可定位原始出处、适用条件和纠错入口。
+
+**[结构化知识索引](https://pandengyao.github.io/open-llm-notes/knowledge.json)** 由构建生成，包含前置知识、关联理由、版本、原文锚点和复算入口。索引不是全文副本，引用时请回到原文核对范围。**[格式与维护约定](docs/knowledge-system.md)**。
+
 - **模型结构 25 页，覆盖 34 个组件**
   - 输入：分词、Embedding
   - 位置编码：RoPE、YaRN、M-RoPE、NoPE
@@ -32,7 +36,7 @@
   - KV cache 管理：KV cache、PagedAttention、RadixAttention、HiCache
   - 算子与解码：FlashAttention、投机解码
   - 量化：量化基础、GPTQ、AWQ、SmoothQuant、QAT
-- **22 个热门模型**：Qwen4、DeepSeek、Kimi、GLM、Amazon Ergo、gpt-oss 等，逐层梳理模型结构及其组件，支持并排比较。
+- **[热门模型](https://pandengyao.github.io/open-llm-notes/models/)**：22 份档案，按四类注意力架构归档。可从知识目录的「精选模型」按名称进入，沿组件回到原理，或[并排比较](https://pandengyao.github.io/open-llm-notes/compare/)。精选与首页、KV cache 计算器共用一份名单，不是排行榜。[**选取依据与版本核对**](docs/review/model-selection.md) · [**组件卡片与机制核对**](docs/review/model-mechanisms.md)。
 - **后训练 10 页**：SFT 与 LoRA、奖励建模、DPO、PPO 与 GAE、RLOO、GRPO、RLVR 与 PRM、Agentic RL、知识蒸馏、在策略与推理蒸馏。
 
 从[分词与对话模板](https://pandengyao.github.io/open-llm-notes/tokenizer/)到[视觉投影的分片索引](https://pandengyao.github.io/open-llm-notes/vlm/)和[音视频预处理](https://pandengyao.github.io/open-llm-notes/omni/)，可核对真实仓库截图、配置节选、张量元数据和 Python 输出。**[来源清单](public/observations/sources.json)** 固定仓库与提交；本组案例不下载模型权重，不将容量推算当作性能实测。
@@ -52,4 +56,4 @@ npm ci && npm run dev
 
 然后打开 http://localhost:4321/open-llm-notes/。
 
-`npm test` 离线检查内容、数值、Python 算例和来源摘要。提交前还需运行 `npm run check`、`npm run build` 和 `python3 scripts/check-pages.py`。可选的 PyTorch 复算、上游核对与浏览器检查见[贡献指南](CONTRIBUTING.md#checks)。
+`npm test` 离线检查内容、数值、Python 算例、来源摘要和明暗主题配色对比度。提交前还需运行 `npm run check`、`npm run build` 和 `python3 scripts/check-pages.py`。可选的 PyTorch 复算、上游核对与浏览器检查见[贡献指南](CONTRIBUTING.md#checks)。

@@ -10,7 +10,8 @@ const { id, locale, caption } = Astro.props;
 const { rows, columns } = traceText(locale)[id];
 const data: Trace = traces[id];
 const { values, kind } = data;
-if (values.length !== rows.length || values.some((row) => row.length !== columns.length)) {
+if (values.length !== rows.length || values.some((row) => row.length !== columns.length)
+    || (data.columnRoles && data.columnRoles.length !== columns.length)) {
   throw new Error(`Trace ${id} does not match its ${locale} labels`);
 }
 const format = (value: string | number | null) => value === null ? '×' : String(value).replace(/^-/, '−');
@@ -26,6 +27,15 @@ const height = 34 + 40 * rows.length;
 const negatives = columns.map((_, j) => values.some((row) => typeof row[j] === 'number' && row[j] < 0));
 const signed = data.scales ? negatives : columns.map(() => negatives.some(Boolean));
 const peak = Math.max(1e-8, ...values.flat().map((x) => typeof x === 'number' ? Math.abs(x) : 0));
+// Signed quantities encode direction, not correctness. Unsigned KV columns
+// use the same key/value identities as the storage diagram and attention lab.
+function barColor(value: number, col: number) {
+  if (signed[col]) return value < 0 ? 'var(--c-negative)' : 'var(--c-positive)';
+  const role = data.columnRoles?.[col];
+  if (role === 'key' || role === 'value') return `var(--c-${role})`;
+  if (id === 'attention-scaling') return 'var(--c-attention)';
+  return 'var(--accent)';
+}
 const cw = dx - gap;
 const origin = signed.map((diverging) => diverging ? cw / 2 : 0);
 const span = (v: number, col: number) => (cw - origin[col]) * Math.abs(v) / (data.scales?.[col] ?? peak);
@@ -33,7 +43,7 @@ const span = (v: number, col: number) => (cw - origin[col]) * Math.abs(v) / (dat
 <figure class="trace" data-trace={id}>
   <div class="plot" role="region" aria-label={caption} style={`--plot:${width}px`}>
     <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label={values.map((row, i) => `${rows[i]}: ${row.map((value, j) => `${columns[j]} ${format(value)}`).join(', ')}`).join('; ')}>
-      {columns.map((c,j) => <text x={labelWidth+j*dx+cw/2} y="18" class="label">{c}</text>)}
+      {columns.map((c,j) => <text x={labelWidth+j*dx+cw/2} y="18" class="label" data-column={data.columnRoles?.[j]}>{c}</text>)}
       {values.map((row,i) => (
         <g transform={`translate(0 ${31 + i * 40})`}>
           <text class="label row" x={labelWidth-12} y="20">{rows[i]}</text>
@@ -45,10 +55,10 @@ const span = (v: number, col: number) => (cw - origin[col]) * Math.abs(v) / (dat
               <g transform={`translate(${labelWidth+j*dx} 0)`}>
                 <rect x="0" y="0" width={cw} height="31" rx="2" class:list={['cell', { marked, masked: value === null }]} />
                 {kind === 'bars' && typeof value === 'number' && <>
-                  <rect x={value < 0 ? baseline-length : baseline} y="25" width={length} height="4" fill="var(--brand)" />
+                  <rect x={value < 0 ? baseline-length : baseline} y="25" width={length} height="4" fill={barColor(value,j)} />
                   {signed[j] && <path d={`M${baseline} 24v6`} stroke="var(--fig-ink)" />}
                 </>}
-                {kind === 'flow' && j < row.length - 1 && <path d={`M${cw+4} 15h16m-5 -4l5 4-5 4`} stroke="var(--brand)" stroke-width="1.3" fill="none" />}
+                {kind === 'flow' && j < row.length - 1 && <path d={`M${cw+4} 15h16m-5 -4l5 4-5 4`} stroke="var(--c-flow)" stroke-width="1.3" fill="none" />}
                 <text x={cw/2} y={kind === 'bars' ? 18 : 20} class:list={{ emphasis: marked, off: value === null }}>{format(value)}</text>
               </g>
             );
@@ -66,10 +76,14 @@ const span = (v: number, col: number) => (cw - origin[col]) * Math.abs(v) / (dat
   text { text-anchor: middle; font: 550 14px var(--font-code); fill: var(--ink); }
   .label { font: 500 14px var(--font-ui); fill: var(--soft); }
   .row { text-anchor: end; }
+  [data-trace='attention'] .label { fill: var(--c-key-ink); }
+  [data-trace='attention'] .row { fill: var(--c-query); }
+  .label[data-column='key'] { fill: var(--c-key-ink); }
+  .label[data-column='value'] { fill: var(--c-value-ink); }
   .cell { fill: var(--fig-fill); }
-  .marked { fill: var(--brand-wash); stroke: var(--brand); stroke-width: 1; }
-  .masked { fill: none; stroke: var(--rule); stroke-dasharray: 2 3; }
-  .emphasis { fill: var(--brand); font-weight: 700; }
+  .marked { fill: var(--accent-wash); stroke: var(--accent); stroke-width: 1; }
+  .masked { fill: none; stroke: var(--fig-edge); stroke-dasharray: 2 3; }
+  .emphasis { fill: var(--accent); font-weight: 700; }
   .off { fill: var(--soft); }
   @container (max-width: 20rem) {
     svg { min-width: calc(var(--plot) * .75); }

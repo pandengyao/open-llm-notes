@@ -201,7 +201,7 @@
   tbody tr:last-child > * { border-bottom: 0; }
   tr > :first-child { position: sticky; inset-inline-start: 0; min-width: 8.25rem; width: 15%; background: var(--surface); box-shadow: 1px 0 var(--line); }
   thead tr > :first-child { background: var(--side-bg); }
-  .changed > th { background: var(--brand-wash); }
+  .changed > th { background: var(--accent-wash); }
   .changed > td { color: var(--ink); }
   .cost b { display: block; font-size: 1.09rem; font-variant-numeric: tabular-nums; }
   .cost span { color: var(--soft); font-size: 0.81rem; }

@@ -3,13 +3,14 @@
 // sections share an article. Grid tracks depend on the actual available width.
 import PartCard from './PartCard.astro';
 import { segmentsOf, type Family } from '../../data/catalog';
+import type { PlateId } from '../../i18n/plates';
 import type { Locale } from '../../i18n';
 
 export interface CatalogGroup {
   id: string;
   title: string;
   question?: string;
-  items: { id: string; note?: string; variant?: string; label?: string }[];
+  items: { id: string; note?: string; variant?: string; label?: string; plate?: PlateId }[];
   sub?: Family['sub'];
 }
 interface Props { groups: CatalogGroup[]; ready: string[]; headingLevel?: 'h2' | 'h3'; model?: boolean; locale: Locale }
@@ -21,9 +22,9 @@ const { groups, ready, headingLevel: H = 'h3', model = false, locale } = Astro.p
       <H id={`fam-${g.id}`}>{g.title}</H>
       {model && g.question && <p>{g.question}</p>}
     </header>
-    {segmentsOf(g.id, g.items, g.sub).map(s => <div class="seg">
+    {segmentsOf(g.id, g.items, g.sub).map(s => <div class="seg" data-count={s.items.length}>
       {s.label && <p class="seg-label">{s.label}</p>}
-      {s.items.map(it => <PartCard {...it} locale={locale} ready={ready.includes(it.id)} model={model} />)}
+      {s.items.map(it => <PartCard {...it} locale={locale} ready={ready.includes(it.id)} model={model} contrast={model && g.id === 'related'} />)}
     </div>)}
   </section>)}
 </div>
@@ -33,11 +34,24 @@ const { groups, ready, headingLevel: H = 'h3', model = false, locale } = Astro.p
   header { display: flex; flex-wrap: wrap; gap: .5rem 1.2rem; align-items: baseline; margin-bottom: 1rem; }
   h2, h3 { margin: 0; color: var(--ink); font: 700 1.32rem/1.55 var(--font-serif); }
   p { margin: 0; font-size: var(--t-ui); color: var(--soft); }
-  .seg { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(var(--atlas-min),100%),1fr)); gap: var(--space-6) var(--atlas-gap); }
+  .seg { display: grid; grid-template-columns: var(--atlas-tracks); gap: var(--atlas-row) var(--atlas-gap); }
   .seg + .seg { margin-top: 1.6rem; border-top: 1px solid var(--hair); padding-top: 1.25rem; }
   .seg-label { grid-column: 1 / -1; font-weight: 550; margin-bottom: -.5rem; }
-  @container (min-width: 48rem) {
-    .fam:has(> .seg:only-of-type > :global(.card):only-child) { display: grid; grid-template-columns: minmax(11rem,1fr) 2.5fr; gap: var(--atlas-gap); }
-    .fam > .seg:only-of-type:has(> :global(.card):only-child) { display: block; }
+  /* Never leave a fourth mechanism alone below a row of three. At tablet
+     widths pair each diagram with a side caption instead of enlarging it. */
+  @container (min-width: 35rem) {
+    .seg[data-count='1'] { grid-template-columns: 1fr; }
+    .seg[data-count='1'] :global(.card) { display: grid; grid-template-columns: var(--atlas-min) minmax(0, 1fr); gap: var(--atlas-gap); align-items: center; }
+    .seg[data-count='1'] :global(.body) { margin-top: 0; }
+  }
+  @container (min-width: 52rem) {
+    .seg:is([data-count='2'], [data-count='4']) { grid-template-columns: repeat(2, minmax(0,1fr)); }
+    .seg:is([data-count='2'], [data-count='4']) :global(.card) { display: grid; grid-template-columns: max(16rem, 55%) minmax(0,1fr); gap: var(--space-4); align-items: center; }
+    .seg:is([data-count='2'], [data-count='4']) :global(.body) { margin-top: 0; }
+  }
+  @container (min-width: 66rem) {
+    .seg[data-count='4'] { grid-template-columns: repeat(4, minmax(0,1fr)); column-gap: var(--space-4); }
+    .seg[data-count='4'] :global(.card) { display: block; }
+    .seg[data-count='4'] :global(.body) { margin-top: var(--space-3); }
   }
 </style>

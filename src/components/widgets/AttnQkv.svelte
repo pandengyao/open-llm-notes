@@ -114,11 +114,10 @@
   .track { position: relative; width: 100%; height: 10rem; display: flex; align-items: flex-end; margin-top: 1.3rem; }
   /* --h is the weight in percent, set per column; the narrow layout turns the same value into a width */
   .pct { position: absolute; left: 0; right: 0; bottom: calc(var(--h) * 1% + 6px); text-align: center; font-size: 0.78rem; color: var(--soft); transition: bottom var(--dur-3) var(--ease-move), color var(--dur-2) var(--ease-out); }
-  .pct.peak { color: var(--ink); }
+  .pct.peak { color: var(--c-attention); }
   .bar { width: 100%; height: calc(var(--h) * 1%); background: color-mix(in srgb, var(--fig-ink) 22%, var(--surface)); border-radius: 6px 6px 2px 2px; transition: height var(--dur-3) var(--ease-move), background-color var(--dur-2) var(--ease-out); }
-  .bar.peak { background: var(--fig-ink); }
+  .bar.peak { background: var(--c-attention); }
   .bar.start { background: repeating-linear-gradient(45deg, color-mix(in srgb, var(--fig-ink) 40%, var(--surface)) 0 3px, var(--surface) 3px 6px); box-shadow: inset 0 0 0 1px var(--fig-soft); }
-  :global([data-theme='dark']) .bar.peak { background: color-mix(in srgb, var(--fig-ink) 78%, var(--surface)); }
   .word { font-family: var(--font-serif); font-size: 1.02rem; color: var(--ink); margin-top: 0.7rem; white-space: nowrap; }
   .word.soft { color: var(--soft); }
   .tag { font-size: 0.7rem; color: var(--soft); min-height: 1.1em; margin-top: 0.1rem; white-space: nowrap; }

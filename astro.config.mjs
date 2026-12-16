@@ -22,6 +22,6 @@ export default defineConfig({
       remarkPlugins: [remarkMath],
       rehypePlugins: [rehypeKatex, rehypeMathTail, rehypeSqrt, rehypeArxiv, rehypePartAnchors],
     }),
-    shikiConfig: { theme: 'github-dark-default' },
+    shikiConfig: { theme: 'css-variables' },
   },
 });

@@ -1,4 +1,4 @@
-"""Check Hugging Face for new models this site should cover, by comparing against the list in src/data/models.ts.
+"""Discover candidates for human review, not a ranking or an automatic featured list.
 
 Usage (from the repo root):
     python3 -I scripts/check-new-models.py            # last 45 days
@@ -71,7 +71,7 @@ def site_models() -> tuple[dict[str, str], set[str]]:
     if len(ids) != len(repos):
         print(f"note: models.ts has {len(ids)} ids and {len(repos)} configUrls; comparing by repo", file=sys.stderr)
     known = {r.lower(): r for r in repos}
-    # One model often has several repos (-FP8, -0813, -BF16): any repo whose name starts with a known repo name counts as known
+    # A dated release may have the same architecture but a distinct checkpoint and evaluation.
     return known, {r.split("/")[0] for r in repos}
 
 
@@ -96,9 +96,9 @@ def row(m: dict) -> dict:
     return {
         "repo": m.get("id", ""),
         "created": (m.get("createdAt") or "")[:10],
-        "downloads": m.get("downloads") or 0,
-        "likes": m.get("likes") or 0,
-        "trending": round(m.get("trendingScore") or 0, 1),
+        "downloads": m.get("downloads"),
+        "likes": m.get("likes"),
+        "trending": m.get("trendingScore"),
         "task": m.get("pipeline_tag") or "",
     }
 
@@ -112,7 +112,8 @@ def table(title: str, rows: list[dict], note: str = "") -> None:
         return
     print(f"   {'Repo':52} {'Created':>10} {'DL/30d':>11} {'Likes':>7} {'Trend':>7}  Task")
     for r in rows:
-        print(f"   {r['repo']:52} {r['created']:>10} {r['downloads']:>11,} {r['likes']:>7,} {r['trending']:>7}  {r['task']}")
+        dl, likes, trend = ("—" if r[k] is None else f"{r[k]:,}" for k in ("downloads", "likes", "trending"))
+        print(f"   {r['repo']:52} {r['created']:>10} {dl:>11} {likes:>7} {trend:>7}  {r['task']}")
 
 
 def main() -> None:
@@ -120,14 +121,14 @@ def main() -> None:
     ap.add_argument("--days", type=int, default=45, help="only consider repos created within this many days (default 45)")
     ap.add_argument("--likes", type=int, default=300, help="like threshold for new orgs (default 300)")
     ap.add_argument("--known-likes", type=int, default=50, help="like threshold for new models from known orgs (default 50)")
-    ap.add_argument("--top", type=int, default=15, help="max entries listed per category (default 15)")
+    ap.add_argument("--top", type=int, default=15, help="report sample per category, not a selection quota (default 15)")
     ap.add_argument("--json", action="store_true", help="output JSON, for CI")
     args = ap.parse_args()
 
     known, site_orgs = site_models()
     orgs = sorted(site_orgs | set(EXTRA_ORGS))
     cutoff = (dt.datetime.now(dt.UTC) - dt.timedelta(days=args.days)).strftime("%Y-%m-%d")
-    stems = {stem(r) for r in known.values()}
+    stems = {(r.split("/")[0], stem(r)) for r in known.values()}
 
     seen: dict[str, dict] = {}
     for org in orgs:
@@ -142,20 +143,21 @@ def main() -> None:
     new_version, new_model, newcomer = [], [], []
     for m in fresh:
         repo = m["id"]
-        if repo.lower() in known or any(repo.lower().startswith(k + "-") for k in known):
+        if repo.lower() in known:
             continue
         org = repo.split("/")[0]
-        if org in site_orgs and stem(repo) in stems:
+        if (org, stem(repo)) in stems or any(repo.lower().startswith(k + "-") for k in known):
             new_version.append(row(m))
         elif org in orgs:
-            if (m.get("likes") or 0) >= args.known_likes:
+            if m.get("likes") is not None and m["likes"] >= args.known_likes:
                 new_model.append(row(m))
         elif any(k.split("/")[1] in repo.lower() for k in known):
             continue  # third-party derivatives of models already on the site (e.g. Qwen4-35B-A3B-Strata)
-        elif (m.get("likes") or 0) >= args.likes:
+        elif m.get("likes") is not None and m["likes"] >= args.likes:
             newcomer.append(row(m))
 
-    key = lambda r: (-r["likes"], -r["downloads"])
+    # Missing values sort after real zeros and remain null in the CI report.
+    key = lambda r: tuple((r[k] is None, -r[k] if r[k] is not None else None) for k in ("likes", "downloads"))
     new_version = sorted(new_version, key=key)[: args.top]
     new_model = sorted(new_model, key=key)[: args.top]
     newcomer = sorted(newcomer, key=key)[: args.top]
@@ -174,7 +176,7 @@ def main() -> None:
     table("New models from known orgs", new_model, f"Models not on the site, likes >= {args.known_likes}: worth checking config.json for new mechanisms")
     table("Possible new orgs", newcomer, f"Not a known org, likes >= {args.likes}")
     print("\nBenchmark scores need a manual check: https://artificialanalysis.ai/leaderboards/models (open-weights tier only)")
-    print("Before changing the featured list, record downloads, likes, scores and fetch date in the evidence table at the end of src/data/models.ts.")
+    print("Before editing featured positions, record version, downloads, likes, trending, evaluation mode, date and editorial evidence in src/data/models.ts. Missing metrics are unknown, not zero.")
 
 
 if __name__ == "__main__":

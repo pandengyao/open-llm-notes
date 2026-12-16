@@ -3,6 +3,7 @@ import { partById, parts, type Part, type Relation } from '../../data/parts';
 import { articleTitles } from '../../lib/titles';
 const titles = await articleTitles();
 import { pageOf, pathOf } from '../../data/articles';
+import { sectionOf } from '../../data/nav';
 import { rich } from '../../lib/rich';
 
 // covers: on a merged article, every component it explains. Relations between them are left out (they are on the same page);
@@ -27,7 +28,9 @@ const incoming: Candidate[] = parts.filter((source) => !covers.includes(source.i
 function direction(relation: Candidate) {
   if (relation.type === 'needs' && !relation.incoming) return '前置知识';
   if (relation.type === 'alternative') return '替代方案';
-  if (relation.type === 'evolves_from') return relation.incoming ? '后续改进' : '原有做法';
+  if (relation.type === 'part_of') return relation.incoming ? '组成模块' : '所在架构';
+  if (relation.type === 'optimizes') return relation.incoming ? '优化方案' : '优化对象';
+  if (relation.type === 'evolves_from') return relation.incoming ? '后续设计' : '原有做法';
   const target = partById[relation.to];
   if (part.map === 'model' && target.map === 'serving') return '工程实现';
   if (part.map === 'serving' && target.map === 'model') return '模型原理';
@@ -51,10 +54,11 @@ const rest = related.slice(4);
       const list = (
         <ul class="relation-list">
           {group.map((relation) => (
-            <li><a href={base + pathOf(relation.to)} id={`part-${relation.to}`}>
+            <li data-domain={sectionOf(relation.to)}><a href={base + pathOf(relation.to)} id={`part-${relation.to}`}>
               <span class="direction">{direction(relation)}</span>
               <span class="relation-text">
                 <strong set:html={rich(titles.get(pageOf(relation.to)) ?? partById[relation.to].name)} />
+                {pageOf(relation.to) !== relation.to && <span class="component">{partById[relation.to].name}</span>}
                 {!ready.has(relation.to) && <span class="draft">简短回答</span>}
                 <span class="relation-reason" set:html={rich(relation.why)} />
               </span>
@@ -74,14 +78,15 @@ const rest = related.slice(4);
   .relation-list { list-style: none; padding: 0; margin: 0; display: grid; gap: var(--space-1); }
   .relation-list li + li { margin-top: 0; }
   .relation-list a { display: grid; grid-template-columns: minmax(6rem, 0.22fr) minmax(0, 1fr); gap: 0.3rem var(--space-4); padding: var(--space-2) var(--space-2); border-radius: var(--r-sm); line-height: 1.55; transition: background-color var(--dur-1) var(--ease-out); }
-  .relation-list a:is(:hover, :focus-visible) { background: var(--brand-wash); }
-  .direction { font-size: 0.8rem; color: var(--brand); padding-top: 0.15em; }
+  .relation-list a:is(:hover, :focus-visible) { background: var(--accent-wash); }
+  .direction { font-size: 0.8rem; color: var(--accent); padding-top: 0.15em; }
   .relation-text strong { font-size: 0.95rem; color: var(--ink); }
+  .component { margin-inline-start: .6em; color: var(--accent); font-size: var(--t-caption); }
   .draft { font-size: 0.76rem; margin-inline-start: var(--space-2); color: var(--soft); }
   .relation-reason { display: block; margin-top: var(--space-1); font-size: 0.87rem; color: var(--text); }
   details { margin-top: var(--space-2); }
   summary { padding: var(--space-2); color: var(--soft); font-size: 0.88rem; cursor: pointer; }
-  summary:hover { color: var(--brand); }
+  summary:hover { color: var(--accent); }
   details[open] .relation-list { margin-top: var(--space-1); }
   @media (max-width: 32rem) {
     .relation-list a { grid-template-columns: minmax(0, 1fr); }

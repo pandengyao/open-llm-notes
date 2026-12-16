@@ -20,15 +20,15 @@ const [a, b, operation, result] = objectives(locale)[id];
   .flow { display: grid; grid-template-columns: 1fr 3.5rem 1.1fr 3.5rem 1fr; gap: .35rem; align-items: center; font: 550 var(--t-ui)/1.5 var(--font-ui); text-align: center; }
   .inputs { display: grid; gap: .8rem; }
   span, strong { display: grid; place-content: center; padding: .65rem .35rem; background: var(--fig-fill); }
-  .flow strong { color: var(--brand); border-block: 1px solid var(--brand); background: var(--brand-wash); }
-  svg { width: 100%; display: block; fill: none; stroke: var(--brand); stroke-width: 1.5; }
+  .flow strong { color: var(--accent); border-block: 1px solid var(--accent); background: var(--accent-wash); }
+  svg { width: 100%; display: block; fill: none; stroke: var(--c-flow); stroke-width: 1.5; }
   figcaption { width: fit-content; margin: .75rem auto 0; color: var(--soft); font-size: var(--t-small); line-height: 1.75; text-align: justify; }
   @container (max-width: 34rem) {
     .flow { display: flex; flex-direction: column; }
     .inputs { width: 100%; grid-template-columns: repeat(2,minmax(0,1fr)); }
     .flow > :is(strong,span) { width: 80%; }
     svg { display: none; }
-    .flow > :is(.inputs,strong)::after { content: '↓'; color: var(--brand); line-height: 1; }
+    .flow > :is(.inputs,strong)::after { content: '↓'; color: var(--c-flow); line-height: 1; }
     .inputs::after { grid-column: 1 / -1; }
     .flow strong { display: block; position: relative; margin-bottom: 1.5rem; }
     .flow strong::after { position: absolute; top: calc(100% + .4rem); left: 50%; transform: translateX(-50%); }

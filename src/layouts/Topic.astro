@@ -9,6 +9,7 @@ import Thumb from '../components/home/Thumb.astro';
 import { getCollection, getEntries } from 'astro:content';
 import { partById } from '../data/parts';
 import { articleById, partsOf, writtenParts } from '../data/articles';
+import { modelKeys, variants } from '../data/model-readings';
 import { models, partNote } from '../data/models';
 import layerPatterns from '../data/layer-patterns.json';
 import { sections, sectionOf } from '../data/nav';
@@ -20,6 +21,7 @@ import { experiments, experimentAnchor, type ExperimentId } from '../data/experi
 import TopicEvidence from '../components/common/TopicEvidence.astro';
 import Connection from '../components/learning/Connection.astro';
 import { connectionIds, learningPaths } from '../data/learning';
+import { investigations } from '../data/investigations';
 import { correctionUrl, editFileUrl } from '../lib/contribute';
 import { t } from '../i18n';
 
@@ -45,20 +47,27 @@ const pre = d?.prerequisites?.length ? await getEntries(d.prerequisites) : [];
 
 const readyList = (await getCollection('topics', (e) => e.id.startsWith('zh/'))).map((e: any) => ({ id: e.id.replace(/^zh\//, ''), title: e.data.title as string }));
 const readyIds = writtenParts(readyList.map((e) => e.id));
-const uses = (m: any, id: string) => [...m.attention.parts, ...m.ffn.parts, ...m.position, ...m.extras].includes(id);
-const usedBy = models.filter((m) => covers.some((id) => uses(m, id)));
-// A model's note on this component; if there is none, don't pad it with the model's general introduction.
-// On a merged article each model lists the components it uses, each with its note when it has one.
-const noteFor = (m: any, id: string) => partNote(m, id, (layerPatterns as Record<string, string[]>)[m.id] ?? []);
-const usedNote = (m: any) => article
-  ? covers.filter((id) => uses(m, id)).map((id) => {
-    const note = noteFor(m, id), label = partById[id].name;
-    return !note ? label : note.startsWith(label) ? note : `${label}：${note}`;
-  }).join('；')
-  : noteFor(m, partId);
+// Keep the actual mechanism name when a section explains a variant. Comparison-only
+// cards (such as DSpark → MTP) are intentionally absent from this reverse lookup.
+const usedBy = models.flatMap(m => {
+  const keys = modelKeys(m).filter(key => covers.includes(variants[key]?.topic ?? key));
+  if (!keys.length) return [];
+  const labels = keys.map(key => {
+    const name = variants[key]?.name ?? partById[key].name;
+    const note = partNote(m, key, (layerPatterns as Record<string, string[]>)[m.id] ?? []);
+    if (!article && !variants[key]) return note;
+    return !note ? name : note.startsWith(name) ? note : `${name}：${note}`;
+  });
+  return [{ m, note: labels.filter(Boolean).join('；'), variant: keys.every(k => !!variants[k]) }];
+});
+const readingGroups = [
+  { title: '采用的模型', items: usedBy.filter(row => !row.variant) },
+  { title: '本篇涉及的模型变体', items: usedBy.filter(row => row.variant) },
+];
 const firstExperiment = entry && (Object.keys(experiments) as ExperimentId[]).find((id) => covers.includes(experiments[id].topic));
 const connection = connectionIds.find((id) => covers.includes(id));
 const paths = learningPaths.filter((path) => path.steps.some((step) => 'topic' in step && covers.includes(step.topic)));
+const checks = investigations.filter(item => Object.values(item.steps).some(s => covers.includes(s.topic)));
 const toc = headings.filter((h: any) => h.depth === 2);
 const shell = t('zh').shell;
 // Outline entries break between phrases where they can (at punctuation or spaces); an entry with no such point is
@@ -107,6 +116,7 @@ const wrapClass = (text: string) => (/[\s：、，；（）—]/.test(text) ? 'p
         <a href="#python-example">Python 实现</a>
         {firstExperiment && <a href={`#${experimentAnchor(firstExperiment)}`}>交互实验</a>}
         <a href="#takeaway">核心结论</a>
+        <a href="#evidence">查证依据</a>
       </nav>}
       {pre.length > 0 && (
         <p class="pre">前置知识：{pre.map((p: any, i: number) => (<>{i > 0 && '、'}<a href={`${base}${p.id.replace(/^zh\//, '')}/`} title={p.data.title}>{p.data.navTitle}</a></>))}</p>
@@ -162,22 +172,25 @@ const wrapClass = (text: string) => (/[\s：、，；（）—]/.test(text) ? 'p
       </section>
     )}
 
-    {usedBy.length > 0 && (
+    {readingGroups.filter(g => g.items.length > 0).map(({ title, items }) => (
       <section class="used">
-        <h2 class="label">采用的模型</h2>
+        <h2 class="label">{title}</h2>
         <ul>
-          {usedBy.filter((m) => usedNote(m)).map((m) => (
-            <li><a href={`${base}models/${m.id}/`}><strong>{m.name}</strong><span>{usedNote(m)}</span></a></li>
+          {items.filter(row => row.note).map(({ m, note }) => (
+            <li><a href={`${base}models/${m.id}/`}><strong>{m.name}</strong><span>{note}</span></a></li>
           ))}
-          {usedBy.some((m) => !usedNote(m)) && (
-            <li class="rest"><strong>其余按通用做法</strong><span>{usedBy.filter((m) => !usedNote(m)).map((m, i) => <>{i > 0 && '、'}<a href={`${base}models/${m.id}/`}>{m.name}</a></>)}</span></li>
+          {items.some(row => !row.note) && (
+            <li class="rest"><strong>未单列实现差异</strong><span>{items.filter(row => !row.note).map(({ m }, i) => <>{i > 0 && '、'}<a href={`${base}models/${m.id}/`}>{m.name}</a></>)}</span></li>
           )}
         </ul>
       </section>
-    )}
+    ))}
     {connection && <Connection id={connection} />}
     <RelatedTopics part={part} ready={readyIds} covers={covers} />
-    {d && <TopicEvidence ids={article ? [partId, ...covers] : [partId]} />}
+    {d && <TopicEvidence article={partId} title={title} />}
+    {d && checks.map(item => <nav class="path-links" aria-label="对照验证">
+      <span>对照验证</span><a href={`${base}paths/#${item.id}`}>{item.question}</a>
+    </nav>)}
     {d && paths.length > 0 && <nav class="path-links" aria-label="相关学习路径">
       <span>所属学习路径</span>
       {paths.map((path) => <a href={`${base}paths/${path.id}/`}>{path.title}</a>)}
@@ -297,7 +310,7 @@ const wrapClass = (text: string) => (/[\s：、，；（）—]/.test(text) ? 'p
 </script>
 <style>
   /* ch is resolved at body size once; headings and captions do not change the measure. */
-  .page.knowledge-article { min-height: 100%; font-size: var(--t-body); max-width: calc(min(72ch, var(--measure)) + 2 * var(--knowledge-gutter)); }
+  .page.knowledge-article { min-height: 100%; font-size: var(--t-body); max-width: calc(min(var(--reading-line), var(--measure)) + 2 * var(--knowledge-gutter)); }
   .knowledge-article .page-head { margin-bottom: var(--space-6); }
   .full-name { margin: -0.4rem 0 0.75rem; font-size: 0.95rem; color: var(--soft); }
   /* Chinese headings get no tightened letter-spacing: negative tracking makes the strokes of adjacent characters collide. The 41px step gives a 2.4× contrast with body text */
@@ -311,13 +324,13 @@ const wrapClass = (text: string) => (/[\s：、，；（）—]/.test(text) ? 'p
   .inline-toc summary { color: var(--ink); font-weight: 600; font-size: .9rem; cursor: pointer; padding-block: .26rem; }
   .inline-toc ol { list-style: none; display: grid; gap: var(--space-1) var(--space-6); grid-template-columns: repeat(2, minmax(0, 1fr)); margin: var(--space-3) 0 0; padding: 0; }
   .inline-toc a { display: block; padding: 0.22rem 0; font-size: 0.88rem; color: var(--soft); }
-  .inline-toc a:is(:hover, :focus-visible, [aria-current]) { color: var(--brand); }
+  .inline-toc a:is(:hover, :focus-visible, [aria-current]) { color: var(--accent); }
   .inline-toc [aria-current] { font-weight: 650; }
   :global(html.toc-off) .inline-toc { display: block; }
   @media (max-width: 64rem) { :global(html.toc-off) .inline-toc { display: none; } }
   .pre { font-size: 0.86rem; color: var(--soft); margin: 1rem 0 0; }
-  .pre a { color: var(--brand); }
-  .reading-tools { display: flex; flex-wrap: wrap; gap: .25rem 1.5rem; margin-top: var(--space-3); font: 600 var(--t-ui)/1.5 var(--font-ui); color: var(--brand); }
+  .pre a { color: var(--accent); }
+  .reading-tools { display: flex; flex-wrap: wrap; gap: .25rem 1.5rem; margin-top: var(--space-3); font: 600 var(--t-ui)/1.5 var(--font-ui); color: var(--accent); }
   .reading-tools a { display: inline-flex; align-items: center; min-height: 2.5rem; gap: .38rem; }
   .reading-tools a::after { content: '↓'; font-weight: 400; }
   .reading-tools a:hover { text-decoration: underline; text-underline-offset: .3em; }
@@ -326,27 +339,24 @@ const wrapClass = (text: string) => (/[\s：、，；（）—]/.test(text) ? 'p
   .pending p { margin: 0 0 0.75rem; font-size: 0.95rem; line-height: 1.75; color: var(--text); }
   .pending .gist { font-family: var(--font-serif); font-size: 1.05rem; line-height: 1.85; color: var(--ink); }
   .pending .p-note { margin: 0.4rem 0 0; font-size: 0.85rem; color: var(--soft); }
-  .pending .p-note a { color: var(--brand); }
+  .pending .p-note a { color: var(--accent); }
   .p-title { font-weight: 650; color: var(--ink) !important; font-size: 1rem !important; }
-  .pending a { font-size: 0.88rem; color: var(--brand); font-weight: 550; }
+  .pending a { font-size: 0.88rem; color: var(--accent); font-weight: 550; }
 
   .label { font-size: 0.8rem; font-weight: 600; color: var(--soft); margin: 0 0 0.75rem; letter-spacing: 0; }
-  /* Essence: the one sentence at the top of each component page that states plainly what it does (AGENTS.md, product principle 4) */
-  /* Essence: no box, only an ink-green left rule and Songti type, to set it apart from the frames of interactive figures */
   .eyebrow a:hover { text-decoration: underline; text-underline-offset: 0.2em; }
   .eyebrow .sep { color: var(--faint); margin: 0 0.1rem; }
-  /* The essence sentence is the most important line on the page: Songti, 20px, a larger left indent, like an epigraph in a book.
-     No background and no rounded corners, just an ink-green vertical rule, to set it apart from figure cards. */
-  .essence { max-width: var(--measure); margin: 0 0 2.5rem; padding: 0.15rem 0 0.15rem 1.1rem; border-left: 2px solid var(--brand); }
-  .e-label { margin: 0 0 0.35rem; font-size: 0.85rem; font-weight: 650; color: var(--brand); letter-spacing: 0.04em; }
+  /* A domain-colored rule distinguishes the essence from the interactive canvases. */
+  .essence { max-width: var(--measure); margin: 0 0 2.5rem; padding: 0.15rem 0 0.15rem 1.1rem; border-left: 2px solid var(--accent); }
+  .e-label { margin: 0 0 0.35rem; font-size: 0.85rem; font-weight: 650; color: var(--accent); letter-spacing: 0.04em; }
   .e-text { margin: 0; font-family: var(--font-serif); font-size: var(--t-body); line-height: 1.85; color: var(--ink); text-wrap: pretty; text-align: start; }
   .e-text.soft { font-size: 0.98rem; color: var(--text); }
   .e-src { margin: 0.4rem 0 0; font-size: .84rem; color: var(--soft); }
-  .e-view summary { margin-top: .65rem; font-size: var(--t-ui); cursor: pointer; color: var(--brand); }
+  .e-view summary { margin-top: .65rem; font-size: var(--t-ui); cursor: pointer; color: var(--accent); }
   .e-view[open] summary { margin-bottom: .5rem; }
   /* One-sentence summary: no divider; whitespace and the size contrast with the surrounding text set it apart */
   .takeaway { max-width: var(--measure); margin-top: calc(var(--space-12) + var(--space-4)); }
-  .takeaway .label { color: var(--brand); font-size: 0.86rem; }
+  .takeaway .label { color: var(--accent); font-size: 0.86rem; }
   .t-text { margin: 0; font-family: var(--font-serif); font-size: 1.12rem; line-height: 1.85; color: var(--ink); }
 
   .used { margin-top: 3rem; }
@@ -359,11 +369,11 @@ const wrapClass = (text: string) => (/[\s：、，；（）—]/.test(text) ? 'p
   .used span { color: var(--soft); }
   .used .rest strong { color: var(--soft); font-weight: 600; }
   .used .rest a { color: var(--text); text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 0.2em; }
-  .used .rest a:hover { text-decoration-color: var(--brand); }
+  .used .rest a:hover { text-decoration-color: var(--accent); }
 
   .path-links { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2) var(--space-4); margin-block: var(--space-8); font-size: 0.88rem; }
   .path-links span { color: var(--soft); }
-  .path-links a { color: var(--brand); }
+  .path-links a { color: var(--accent); }
   .article-contribute { margin-top: 3.2rem; padding-top: 1.6rem; border-top: 1px solid var(--line); }
   .article-contribute h2 { margin: 0 0 0.4rem; font-size: 1.1rem; font-family: var(--font-display); color: var(--ink); }
   .contribute-lead { margin: 0 0 1rem; font-size: 0.9rem; color: var(--soft); line-height: 1.8; }
@@ -373,7 +383,7 @@ const wrapClass = (text: string) => (/[\s：、，；（）—]/.test(text) ? 'p
   .contribute-card strong { font-size: 0.92rem; color: var(--ink); }
   .contribute-card span { font-size: 0.84rem; color: var(--soft); line-height: 1.6; }
   .contribute-first { margin: 0.9rem 0 0; font-size: 0.84rem; color: var(--soft); }
-  .contribute-first a { color: var(--brand); }
+  .contribute-first a { color: var(--accent); }
   @media (max-width: 46rem) { .contribute-actions { grid-template-columns: minmax(0, 1fr); } }
 
   /* Mobile strip outline: current section + on-page contents (the strip itself is in Base.astro and only shows at ≤ 64rem) */
@@ -389,7 +399,7 @@ const wrapClass = (text: string) => (/[\s：、，；（）—]/.test(text) ? 'p
   .strip-panel ol { list-style: none; margin: 0; padding: 0; }
   .strip-panel a { display: flex; align-items: center; min-height: 2.75rem; padding: 0.55rem var(--gutter); border-inline-start: 2px solid transparent; color: var(--text); font-size: 0.9375rem; line-height: 1.5; }
   .strip-panel a:active { background: var(--wash); }
-  .strip-panel a[aria-current] { border-inline-start-color: var(--brand); background: var(--brand-wash); color: var(--brand); font-weight: 600; }
+  .strip-panel a[aria-current] { border-inline-start-color: var(--accent); background: var(--accent-wash); color: var(--accent); font-weight: 600; }
   .strip-panel a[data-outline-top] { color: var(--soft); font-size: 0.875rem; }
   .strip-panel a:focus-visible { outline-offset: -3px; }
 
@@ -399,9 +409,9 @@ const wrapClass = (text: string) => (/[\s：、，；（）—]/.test(text) ? 'p
   .toc-title { padding-bottom: 0.25rem; font-weight: 600; color: var(--ink); margin: 0 0 0.6rem; }
   .toc ol { position: relative; list-style: none; margin: 0; padding: 0; border-left: 1px solid var(--line); }
   .toc a { display: block; padding: 0.34rem 0 0.34rem 0.85rem; color: var(--soft); line-height: 1.5; transition: color var(--dur-1) var(--ease-out); }
-  .toc a:is(:hover, :focus-visible, [aria-current]) { color: var(--brand); }
+  .toc a:is(:hover, :focus-visible, [aria-current]) { color: var(--accent); }
   /* Current-section indicator: a single vertical bar that slides to the new item as the page scrolls */
-  .toc :global(.toc-bar) { position: absolute; left: -1.5px; top: 0; width: 2px; height: 0; border-radius: 1px; background: var(--brand); opacity: 0; pointer-events: none;
+  .toc :global(.toc-bar) { position: absolute; left: -1.5px; top: 0; width: 2px; height: 0; border-radius: 1px; background: var(--accent); opacity: 0; pointer-events: none;
     transition: transform var(--dur-2) var(--ease-move), height var(--dur-2) var(--ease-move), opacity var(--dur-2) var(--ease-out); }
   .toc :global(.toc-bar.jump) { transition: none; }
   /* On narrow screens justification widens the gaps between Chinese characters; a ragged right edge reads better */

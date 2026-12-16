@@ -81,7 +81,7 @@
 <figure use:experimentReset={restoreDefaults} class="figure calc" id="kv-calc" class:dragging data-ready={mounted ? '' : undefined}>
   <div class="figure-body">
     <div class="pick">
-      <ModelPicker value={id} onpick={(v) => { const x = kvModels.find((k) => k.id === v); if (x) pick(x); }} ids={kvModels.map((k) => k.id)} label={s.model} />
+      <ModelPicker {locale} value={id} onpick={(v) => { const x = kvModels.find((k) => k.id === v); if (x) pick(x); }} ids={kvModels.map((k) => k.id)} label={s.model} />
     </div>
 
     <div class="slider">
@@ -185,12 +185,12 @@
   .lab { font-size: 0.9rem; color: var(--soft); white-space: nowrap; }
   .slider output { font-size: 1.05rem; font-weight: 650; color: var(--ink); text-align: right; white-space: nowrap; }
   .slider output small { font-size: 0.78rem; font-weight: 500; color: var(--soft); margin-left: 0.25em; }
-  .track-wrap { position: relative; padding-bottom: 1.4rem; }
+  .track-wrap { position: relative; padding-bottom: 1.4rem; container-type: inline-size; }
   .track-wrap input { width: 100%; position: relative; z-index: 1; }
   /* Hatch the part of the track beyond the model's maximum length */
   .beyond { position: absolute; top: 15px; height: 6px; left: calc(9px + (100% - 18px) * var(--at)); right: 9px; border-radius: 3px; background: repeating-linear-gradient(45deg, var(--soft) 0 1.2px, transparent 1.2px 4px); opacity: 0.7; pointer-events: none; }
   .ticks { position: absolute; left: 9px; right: 9px; top: 34px; height: 1rem; }
-  .ticks span { position: absolute; transform: translateX(-50%); font-size: 0.7rem; color: var(--soft); font-variant-numeric: tabular-nums; }
+  .ticks span { position: absolute; transform: translateX(-50%); font-size: var(--t-micro); color: var(--soft); font-variant-numeric: tabular-nums; }
   .ticks span.on { color: var(--ink); font-weight: 650; }
   .ticks span.over { text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--soft) 60%, transparent); }
   .limit-note { max-width: 42rem; height: calc(1.5em * 2); margin: 0.1rem auto 0; font-size: 0.78rem; line-height: 1.5; color: var(--soft); }
@@ -204,7 +204,6 @@
   .axis { position: relative; height: 1.2rem; }
   .tk { position: absolute; transform: translateX(-50%); font-size: 0.72rem; color: var(--soft); white-space: nowrap; }
   .tk:first-child { transform: none; }
-  .tk:last-of-type { transform: translateX(-100%); }
   .gpu-l { position: absolute; transform: translateX(-50%); font-size: 0.72rem; color: var(--ink); font-weight: 600; white-space: nowrap; }
   .gpu { position: absolute; top: -4px; bottom: -4px; z-index: 2; border-left: 1.5px dashed var(--fig-ink); }
   .lane { position: relative; height: 30px; border-radius: 4px; background: var(--wash); }
@@ -234,8 +233,13 @@
   .seg { height: 100%; min-width: 3px; transition: flex-basis var(--dur-3) var(--ease-move), background-color var(--dur-2) var(--ease-out); }
   .legend { list-style: none; margin: 0.55rem 0 0; padding: 0; display: flex; flex-wrap: wrap; align-content: flex-start; gap: 0.3rem 1.2rem; min-height: calc(3 * 1.25rem + 2 * 0.3rem); font-size: 0.78rem; line-height: 1.25rem; color: var(--soft); }
   .legend li { display: inline-flex; align-items: center; gap: 0.4rem; }
-  .legend .num { color: var(--ink); }
-  .fixed { font-size: 0.72rem; padding: 0 0.35rem; border-radius: 4px; background: var(--wash); color: var(--text); }
+  .legend .num { color: var(--ink); white-space: nowrap; }
+  .fixed { font-size: var(--t-micro); white-space: nowrap; padding: 0 0.35rem; border-radius: var(--r-sm); background: var(--wash); color: var(--text); }
+  @container (width < 26rem) {
+    .legend li { width: 100%; display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; gap: 0 .4rem; }
+    .legend .num { grid-column: 3; }
+    .legend .fixed { grid-column: 2; justify-self: start; }
+  }
   .sw { width: 10px; height: 10px; border-radius: 2px; flex: none; }
 
   /* Three equal-width columns, captions may wrap: number positions don't shift with caption length */
@@ -258,16 +262,20 @@
   :global(html.kv-deeplink) .calc:not([data-ready]) .figure-body, :global(html.kv-deeplink) .calc:not([data-ready]) .how { visibility: hidden; }
   .calc :global(.caption) { min-height: 183px; box-sizing: border-box; }
   .cav { color: var(--text); }
+  /* Density depends on the actual track between the label and the output. */
+  @container (width < 23rem) {
+    .ticks span:nth-child(even) { display: none; }
+  }
   @container (max-width: 34rem) {
     .slider { grid-template-columns: minmax(0, 1fr) auto; column-gap: 0.7rem; row-gap: 0; }
     .track-wrap { grid-column: 1 / -1; grid-row: 2; }
     .slider output { grid-column: 2; grid-row: 1; }
-    .ticks span:nth-child(even) { display: none; }
     .bars { grid-template-columns: 2.4rem minmax(0, 1fr); column-gap: 0.65rem; }
-    .axis .tk:last-of-type { visibility: hidden; }
     .axis .tk:nth-child(3) { inset-inline-start: auto !important; inset-inline-end: 0; transform: none; }
-    .gpu-l { transform: translateX(-65%); }
     .limit-note { height: auto; min-height: 3.6em; }
     .how { padding-inline: 1rem; }
+  }
+  @container (width < 18rem) {
+    .bars { grid-template-columns: 1.7rem minmax(0, 1fr); column-gap: .4rem; }
   }
 </style>

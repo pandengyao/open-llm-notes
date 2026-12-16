@@ -1,4 +1,6 @@
 ---
+// One mat for the two drawing systems. Legacy SVGs include a 2-unit safety
+// margin; new mechanism plates use the unpadded 240 × 150 canvas.
 import { figure } from '../../figures/parts';
 import { plates } from '../../figures/plates';
 import type { Locale } from '../../i18n';
@@ -6,11 +8,25 @@ import type { PlateId } from '../../i18n/plates';
 import MechanismPlate from '../common/MechanismPlate.astro';
 interface Props { id: string; variant?: string; locale: Locale }
 const { id, variant, locale } = Astro.props;
-const hasPlate = Object.hasOwn(plates,id);
+const hasPlate = Object.hasOwn(plates, id);
 if (!hasPlate && locale !== 'zh') throw new Error(`Missing localized thumbnail: ${locale}/${id}`);
 ---
-{hasPlate ? <MechanismPlate id={id as PlateId} locale={locale} /> : <span class="thumb" set:html={figure(id, variant)} />}
+<span class="plate" data-thumbnail={id} aria-hidden="true">
+  {hasPlate ? <MechanismPlate id={id as PlateId} locale={locale} /> : <Fragment set:html={figure(id, locale, variant)} />}
+</span>
 <style>
-  .thumb { display: block; line-height: 0; }
-  .thumb :global(svg) { width: 100%; height: auto; display: block; overflow: visible; }
+  .plate {
+    display: grid; container-type: inline-size; place-items: center; width: 100%; aspect-ratio: var(--plate-ratio);
+    background: var(--diagram-bg); border: 1px solid var(--line); border-radius: var(--r-lg);
+    transition: border-color var(--dur-1) var(--ease-out);
+  }
+  .plate > :global(svg), .plate > :global(.mechanism) {
+    display: block; width: 91%; height: auto; min-width: 0;
+  }
+  /* Give the smallest catalog tracks a little more drawing area without
+     dropping the safety margin or scaling the text independently. */
+  @container (max-width: 17rem) {
+    .plate > :global(svg), .plate > :global(.mechanism) { width: 96%; }
+  }
+  :global(a:is(:hover, :focus-visible, :target)) .plate { border-color: var(--accent-line); }
 </style>

@@ -3,6 +3,7 @@ import { modelById, models } from './models';
 import { modelEvidence } from './model-evidence';
 import { partById } from './parts';
 import layerPatterns from './layer-patterns.json';
+import { layerKey, variants } from './model-readings';
 import { byKind, kindAlias } from './tones';
 
 export const presets = [
@@ -27,7 +28,7 @@ export function modelComparison(id: string) {
   const kv = kvModels.find((entry) => entry.id === id)!;
   const layers = patterns[id];
   const attention = [...new Set(layers)].sort(byKind).map((kind) => ({
-    name: kinds[kind]?.name ?? partById[kind]?.name ?? kind,
+    name: kinds[kind]?.name ?? variants[layerKey(model, kind)]?.name ?? partById[kind]?.name ?? kind,
     count: layers.filter((layer) => layer === kind).length,
   }));
   const a = model.attention;
@@ -60,7 +61,7 @@ export function modelComparison(id: string) {
     hidden: number(model.hidden),
     layers: evidence?.blockCount ? `${evidence.blockCount} 个块，其中 ${model.layers} 个处理序列`
       : model.loop ? `${model.layers} 层权重，展开执行 ${model.layers + extraPasses} 层` : number(model.layers),
-    mechanisms: a.parts.map((id) => partById[id]?.name ?? id).join('、'),
+    mechanisms: a.parts.map((id) => model.cardLabel?.[id] ?? variants[id]?.name ?? partById[id]?.name ?? id).join('、'),
     attention: attention.map((item) => `${item.name} ${item.count} 层`).join('，'),
     heads: number(a.heads),
     kvHeads: hasHybridMla ? `HCA ${a.kvHeads}，MLA-DSA ${evidence?.mlaHeads}（配置值）` : evidence?.globalHeads ? `窗口层 ${a.kvHeads}，全局层 ${evidence.globalHeads}` : `${a.kvHeads}${mla ? '（配置值）' : ''}`,
