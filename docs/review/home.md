@@ -53,3 +53,11 @@ Status: Approved for release by the user on 2026-12-12 (“提交发布吧”). 
 **Where.** `src/pages/index.astro`, `src/pages/en/index.astro`, `ArticleAtlas.astro`, `SectionPlate.astro` and `src/i18n/plates.ts`.
 
 **Status: Resolved.** See the [atlas review](atlas-edition.md) for the browser checks.
+
+## 2026-12-15 · Site mark
+
+**Question.** Can the icon identify the notebook at both header and browser-tab sizes?
+
+**Answer.** An open book, a turning page and one square token replace the three bars. `src/layouts/Base.astro` references the geometry in `public/favicon.svg#book` so the header can use the reader’s theme while the standalone favicon follows the system. Checked both locales, manual theme changes, the article home link and 16–180 px rasterizations in Chrome. The built page checks covered 320, 375, 390, 768, 1024 and 1440 px.
+
+**Status: Resolved.** Local checks passed on 2026-12-15. The user approved the book-and-token design for release on 2026-12-16.

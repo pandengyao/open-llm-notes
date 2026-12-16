@@ -1,13 +1,13 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 22 22">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="#086047">
   <style>
-    .side { fill: #18181b; opacity: .35; }
-    .mid { fill: #0f766e; }
     @media (prefers-color-scheme: dark) {
-      .side { fill: #f4f4f5; opacity: .45; }
-      .mid { fill: #2dd4bf; }
+      :root { fill: #86dcb9; }
     }
   </style>
-  <rect class="side" x="1" y="7" width="5" height="8" rx="1.5" />
-  <rect class="mid" x="8.5" y="3" width="5" height="16" rx="1.5" />
-  <rect class="side" x="16" y="7" width="5" height="8" rx="1.5" />
+  <g id="book">
+    <path d="M0 6C7 6 14.5 10 14.5 18V30C10.5 26.9 5.5 25 0 25Z"/>
+    <path d="M17.5 30V16C17.5 11.5 19.8 8 22.5 6.5V16C18.5 20 17.5 26.5 17.5 30Z"/>
+    <path d="M20.5 30C21.3 21.5 25.5 16 32 14V25C28 25 24 26.7 20.5 30Z"/>
+    <rect x="25.5" y="3.5" width="6.5" height="6.5"/>
+  </g>
 </svg>

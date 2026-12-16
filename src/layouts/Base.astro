@@ -31,7 +31,7 @@ const s = t(lang);
 const shell = s.shell;
 const chinese = lang === 'zh';
 const base = import.meta.env.BASE_URL;
-const brandMark = `${base}favicon.svg?v=4`;
+const brandMark = `${base}favicon.svg?v=5`;
 const hasSidebar = Astro.slots.has('sidebar');
 // Article pages put their outline (current section + on-page contents) into the mobile strip; other sidebar pages show the location there
 const hasStripOutline = Astro.slots.has('strip');
@@ -76,7 +76,7 @@ const searchIndex = [
     <link rel="canonical" href={new URL(Astro.url.pathname, Astro.site)} />
     <meta property="og:title" content={title ?? s.siteTitle} />
     <meta property="og:description" content={description ?? s.siteTagline} />
-    <link rel="icon" type="image/svg+xml" href={brandMark} />
+    <link rel="icon" type="image/svg+xml" sizes="any" href={brandMark} />
     <script is:inline>
       // Set the color scheme before first paint to avoid a flash
       (() => {
@@ -98,10 +98,8 @@ const searchIndex = [
     <header class="header" style="view-transition-name: site-header">
       <div class:list={['topbar', { 'no-tabs': !chinese }]}>
         <a class="logo" href={chinese ? base : `${base}en/`} aria-label={shell.homeLabel}>
-          <svg class="mark" width="22" height="22" viewBox="0 0 22 22" aria-hidden="true">
-            <rect x="1" y="7" width="5" height="8" rx="1.5" fill="var(--ink)" opacity="0.35" />
-            <rect x="8.5" y="3" width="5" height="16" rx="1.5" fill="var(--brand)" />
-            <rect x="16" y="7" width="5" height="8" rx="1.5" fill="var(--ink)" opacity="0.35" />
+          <svg class="mark" width="26" height="26" viewBox="0 0 32 32" fill="var(--brand)" aria-hidden="true">
+            <use href={`${brandMark}#book`} />
           </svg>
           <span>Open LLM Notes</span>
         </a>
@@ -572,7 +570,7 @@ const searchIndex = [
     .tabbar a { padding: 0; }
     .tab-line { inset-inline: 0; }
     .logo { font-size: 1rem; gap: var(--space-2); }
-    .mark { width: 20px; height: 20px; }
+    .mark { width: 23px; height: 23px; }
     .tool { width: 44px; height: 44px; }
     .search-slot { width: auto; }
     .topbar { padding-inline: 0.8rem; gap: 0; }
