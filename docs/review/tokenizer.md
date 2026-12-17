@@ -265,3 +265,11 @@ Question from the user (2026-12-11): does running the tokenizer require the real
 **Answer and evidence.** No such append rule holds for editing text. On 2026-12-17 the local [**Qwen3-0.6B tokenizer**](https://huggingface.co/Qwen/Qwen3-0.6B/blob/c1899de289a04d12100db370d81485cdf75e47ca/tokenizer.json) replay without added special tokens gave `35946, 104373, 99565, 99593, 21894` for `我昨天买了一本`. Adding `书` replaces the last piece with `本书` (`101602`). Adding `小说` or `漫画` instead preserves all five IDs and adds `104032` or `107006`. These are encodings of four whole strings, not a model generation trace.
 
 **Resolved locally.** `tokenizer-lab.ts` renders the opening row and examples with `replayQwen`, the same pinned encoder and merge replay used by the free-input worker. Comparing the common ID prefix identifies the changed suffix. The first version incorrectly opened on an unrelated preset. The opening state now matches reset without a scroll handler. The separate widget gallery retains a valid free-input default with no article props. Tests cover the actual home link, editing across anchors, the three endings, reset, live encoding and byte selection. This is an interaction revision, not human approval of the article.
+
+### 2026-12-17 · Cold entry from the home question
+
+**Question.** Does the experiment land below the reading toolbar when fonts finish loading during a long animated jump?
+
+**Finding.** With normal motion on the [**first deployed revision**](https://github.com/pandengyao/open-llm-notes/commit/df90e12e732fedf73f8456ab3c984606d67f35cd), the 375 and 320 px cold starts could leave the top of the workbench above the viewport even though the IDs were correct. Reduced motion landed at the intended 60 px inset. A browser comparison changing only the target's scroll behavior reproduced the correct inset in normal motion too.
+
+**Resolution.** Use immediate native placement for this fragment in `TokenizerWorkbench.svelte`, without a timer, input reset or scroll listener. `check-reading.py` retains the reduced-motion path and checks the prompt, final ID and twelve frames of target position with normal motion. Production delivery is tracked separately.

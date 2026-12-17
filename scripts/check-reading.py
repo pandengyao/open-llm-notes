@@ -256,6 +256,28 @@ def check_reader(browser, base, width, mode, folder):
         page.locator('.pan-nav button').last.click()
         expect(page.locator('.fig .pbar.top').first).to_be_in_viewport(ratio=.99)
     check_completion(page, base, width)
+    # Repeat with motion enabled: an obsolete scroll destination during font
+    # loading can leave the input visible but the entire question off screen.
+    page.emulate_media(reduced_motion='no-preference')
+    visit('')
+    page.locator('.bridge a').click()
+    expect(page).to_have_url(base + 'tokenizer/#tokenizer-workbench')
+    page.wait_for_load_state('load')
+    page.evaluate('document.fonts.ready')
+    expect(page.locator('#tokenizer-input')).to_be_enabled()
+    expect(page.locator('#tokenizer-workbench .prompt')).to_be_in_viewport(ratio=.99)
+    expect(page.locator('.token-result code').last).to_be_in_viewport(ratio=.99)
+    assert page.evaluate('''async () => {
+        const root = getComputedStyle(document.documentElement);
+        if (root.scrollBehavior !== 'auto') return false;
+        for (let i = 0; i < 12; i++) {
+            await new Promise(resolve => requestAnimationFrame(resolve));
+            const y = document.querySelector('#tokenizer-workbench').getBoundingClientRect().top;
+            if (Math.abs(y - parseFloat(root.scrollPaddingTop)) > 1) return false;
+        }
+        return true;
+    }'''), 'The deep link must keep the experiment below the fixed header'
+    page.emulate_media(reduced_motion='reduce')
     visit('')
     check_catalogs(page, visit)
     visit('')

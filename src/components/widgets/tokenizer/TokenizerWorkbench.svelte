@@ -268,6 +268,9 @@
 </section>
 
 <style>
+  /* A cold page can reflow while the browser is animating to the old offset.
+     Use native, immediate fragment placement only for this deep link. */
+  :global(html:has(#tokenizer-workbench:target)) { scroll-behavior: auto; }
   section { --tk-pad: clamp(.75rem, 2.7vw, 2rem); margin-block:var(--space-6) var(--space-12); background:var(--surface); min-width:0; color:var(--ink); font:.9rem/1.5 var(--font-ui);
     border:1px solid var(--line); border-radius:var(--r-lg); overflow:hidden; position:relative; }
   form,.presets,.readout,.experiment { padding-inline:var(--tk-pad); }

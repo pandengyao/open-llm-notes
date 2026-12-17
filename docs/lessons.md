@@ -125,3 +125,4 @@ Judgments learned while reviewing and revising pages that apply beyond a single 
 - Measure header hit rectangles on both sides of each breakpoint with reserved actions hidden and visible, not just the icons at a typical phone width.
 - Switch a diagram and its pan controls using the same available-width condition, and verify the smallest labels with actual font metrics.
 - Render the first worked input through the same encoding path as the editor, and never reset an edited draft on visibility or hash changes.
+- For a deep link into a long illustrated page, test a cold visit with smooth scrolling enabled and verify the prompt, not just any visible portion of the widget.
