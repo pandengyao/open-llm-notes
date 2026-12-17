@@ -67,3 +67,30 @@
 **Answer and location.** `ModelRows.astro` derives buttons, positions and counts from the same [**stored layer patterns**](../../src/data/layer-patterns.json) as the strip. Buttons are siblings of the profile link. A second activation clears the marks. A short visible summary accompanies the marks, with all positions in the live region. Window-only layers retain half height. Positions are one-based storage positions, not loop executions; a filtered context-block strip is explicitly labeled as such. No new ranking, model facts or selection review.
 
 **Resolved locally.** `check-model-navigation.py` compares each archive legend to its actual strip, checks single selection, deselection and the unchanged URL. In the featured view the QSA example marked positions 4 through 40 in steps of four. Tested the profile link, the corresponding principle and the archive separately. The pre-existing technical review items remain open.
+
+## 2026-12-17 · Read the layer sequence before the estimate
+
+**Question.** Which layers can read a position, which heads share a record, and which records survive the next token?
+
+**Resolved for the Chinese profiles.** The shared profile now puts the original weight-order strip and legend before estimates, sources and component links. [**Profile openings**](../../src/data/model-profiles.ts) are gated by `featured`, not used to select models or replace `highlight` elsewhere. Archive introductions, component and comparison links, earlier anchors and physical layer order are retained. The comparison and systems links follow the components. Qwen4's main question replaces the earlier link to the same cache example.
+
+**Evidence rechecked on 2026-12-17.** Replayed the [**layer derivations**](../../scripts/fetch_layer_patterns.py) with all 22 [**pinned configurations**](../../src/data/model-config-evidence.json), matching every stored position. Re-read the eight official cards and pinned implementations listed in the [**per-checkpoint ledger**](model-mechanisms.md). No weights, inference benchmarks or new selection review. The following are reading targets, not additional adoption edges.
+
+| Checkpoint | What the reader can verify | Destination |
+|---|---|---|
+| Qwen4-35B-A3B | Only the 10 QSA layers have 16 query heads and two KV heads here. Main KV grows per position; one index key per complete group of four. The 30 recurrent layers retain state. | `kv-cache/#qsa-cache` |
+| DeepSeek-V4.1-Flash | Original `314113f8`, not 1017. With 16 tokens, layers 3 and 21 write 8 and 16 global records respectively. All 40 layers have a window, only two have no global branch. | `sparse-compressed/#csa2` |
+| Kimi K3.1 Pro | 69 recurrent layers, 24 sparse layers. Per-key-dimension decay in KDA; the decay-only illustration is not a measured attention map. | `linear-attention/#kda` |
+| Amazon Ergo | 64 layers use GQA. The two-window example explains overlap, not the model's exact window size. | `swa/#worked-example` |
+| Inkling 2 Mini | 24 layers of weights, 48 applications. A distance outside the bias table does not itself mask a key. | `position-encoding/#inkling-bias` |
+| GLM-5.3-Flash | The eighth position completes another group of index keys; the ninth only adds a main record. | `sparse-compressed/#glm-kpool` |
+| Qwen3.8-27B | 48 recurrent and 16 GQA layers. The single-channel example shows why a nonorthogonal old key reads a changed value. | `linear-attention/#worked-example` |
+| MiniMax-M3.1-Flash | Each index head takes block maxima. The valid local block uses one of at most 16 slots, not a seventeenth. | `sparse-compressed/#minimax-blocks` |
+
+**Legend and accounting.** [**ErgoConfig**](https://github.com/huggingface/transformers/blob/1d95f4f02a6d2dbfbbe5373b8af2325449259d3a/src/transformers/models/ergo/configuration_ergo.py#L119-L123) derives the global positions 4, 8, …, 64. [**ErgoAttention**](https://github.com/huggingface/transformers/blob/1d95f4f02a6d2dbfbbe5373b8af2325449259d3a/src/transformers/models/ergo/modeling_ergo.py#L194-L238) groups the heads independently of the window. The [**shared labels**](../../src/i18n/model-layers.ts) also distinguish visibility for gpt-oss, Gemma, Inkling and MiMo. Step's sparse global branch is not dense global attention. GQA stays a component and a reading link; the full-prefix legend links to causal attention. `cacheBasis` uses state types, byte widths and checkpoint-specific conditions, not wording in `how`. The calculator, its baselines and the layer patterns are unchanged.
+
+**Local checks.** Profile walks covered each question and its destination, including keyboard and touch. Checked the 128K calculator and comparison routes, including the out-of-range case. Initial narrow checks found final tick labels reaching 5–6 px beyond some strips. Kept each marker centered and moved only the numeral inward. A fast development-server walk sampled anchors during scrolling and logged ResizeObserver diagnostics; settled walks and built pages were checked separately.
+
+**Pending verification.** Physical-device behavior, production kernel allocation and earlier article reviews remain independent. In particular, this does not close the separate Ergo positional annotation, QSA, KV cache, VLM or narrow-table items, or change any editorial sign-off.
+
+**Follow-up.** The first automation pass selected 128K before the comparison controls had hydrated on the default pair, leaving the 8K readout visible. Waiting for hydration and verifying the actual selection and `tokens` URL parameter gave the expected out-of-range result for Qwen3-0.6B and the same 128K estimate as the calculator for the other 21 profiles. No arithmetic was changed. The two longer activation summaries now wrap together rather than splitting the label. The 375 px Qwen4 strip moved from about 1326 to 403 CSS px below the page top, with its legend and question visible at 812 px height.

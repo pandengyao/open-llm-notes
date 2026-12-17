@@ -147,3 +147,7 @@ Division of labor: settled rules go into [AGENTS.md](../AGENTS.md); judgments th
 ## Home lettering and desktop whitespace (2026-12-17)
 
 **Request and resolution.** Keep the handwritten strokes, level the title and reduce the wide gaps without stretching the cards. The [**home review**](review/home.md) records how the Chinese index scopes its measure and preserves space for the interactive diagram and search.
+
+## Model profiles: one question after the strip (2026-12-17)
+
+**Request and resolution.** Show a model's distinguishing mechanism before its specification sheet. Keep one question that the destination actually answers, move secondary links down and distinguish prefix visibility, query grouping and retained state. See the [**profile review**](review/models.md) for the eight checkpoints, evidence, reading targets and limits.

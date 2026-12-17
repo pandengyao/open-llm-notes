@@ -1,9 +1,8 @@
 ---
 import { models, familyName, type Model } from '../../data/models';
-import { layerKey, variants } from '../../data/model-readings';
-import { partById } from '../../data/parts';
+import { layerReading } from '../../i18n/model-layers';
 import patterns from '../../data/layer-patterns.json';
-import { tone, kindAlias, byKind } from '../../data/tones';
+import { tone, byKind } from '../../data/tones';
 import zh from '../../i18n/zh';
 
 interface Props { items: Model[]; archive?: boolean }
@@ -16,7 +15,6 @@ const longest = Math.max(...models.map(m => m.layers));
     const layers = (patterns as Record<string, string[]>)[m.id];
     if (layers?.length !== m.layers || layers.some(k => !tone[k])) throw new Error(`Incomplete layer strip: ${m.id}`);
     const kinds = [...new Set(layers)].sort(byKind);
-    const name = (id: string) => kindAlias[id]?.name ?? variants[layerKey(m, id)]?.name ?? partById[id]?.name ?? id;
     const loop = m.loop;
     const count = loop ? words.loop(m.layers, m.layers + (loop.to - loop.from) * (loop.passes - 1)) : words.count(m.layers);
     return <li>
@@ -38,9 +36,10 @@ const longest = Math.max(...models.map(m => m.layers));
           // Positions refer to stored weights, not repeated passes or omitted MoE-only blocks.
           const positions = layers.flatMap((type, i) => type === k ? [i + 1] : []);
           const label = words.positions(positions, !!m.blocksNote);
+          const { name } = layerReading(m, k, 'zh');
           return <button type="button" disabled class="r-kind" data-k={k} style={`--kind:${tone[k]}`}
-            aria-pressed="false" data-short={label.short} data-full={label.full}>
-            <span class="sw"></span>{name(k)} {words.count(positions.length)}
+            aria-pressed="false" data-short={label.short} data-full={`${name}：${label.full}`}>
+            <span class="sw"></span>{name} {words.count(positions.length)}
           </button>;
         })}
       </div>

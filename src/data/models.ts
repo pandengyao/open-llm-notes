@@ -631,7 +631,7 @@ export const models: Model[] = [
     rope: { theta: '1,000,000', dims: '每头 128 维全部旋转' },
     position: ['rope', 'nope'],
     extras: ['residual', 'rmsnorm', 'qk-norm'],
-    distinction: '每 3 层滑动窗口后接 1 层全局注意力，每个专家的输出单独做 RMSNorm。',
+    distinction: '64 层都用 GQA。每 4 层中，前 3 层只看最近 512 个位置，第 4 层看全部前文。',
     highlight: 'GQA + 滑动窗口 3:1、256 选 8 的 MoE、aux-loss-free 路由，这些组件都是前几代就有的。三处不常见：全局层不加任何位置编码（位置只由窗口层提供）；专家的激活是不带门的 ReLU²，不是 SwiGLU；每个专家的输出单独做一次 RMSNorm。按模型卡，总参数 1.1T、每个 token 用 55B，原生 1M 上下文，放出的权重是 MXFP4，发布日 2026-12-01。',
   },
 ];

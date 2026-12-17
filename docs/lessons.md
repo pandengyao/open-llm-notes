@@ -135,3 +135,8 @@ Judgments learned while reviewing and revising pages that apply beyond a single 
 ## Shared frame, local measure (2026-12-17)
 
 - When capping a page's inner width, measure the actual drawing after padding and check that viewport-dependent navigation gaps stop growing before they squeeze search.
+
+## Model reading paths (2026-12-17)
+
+- Label layer strips along the axis that actually changes between layers; a mask and a head-sharing scheme can apply simultaneously.
+- Keep cache accounting independent of how an explanation is worded, and test the boundary where another index group becomes complete.

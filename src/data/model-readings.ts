@@ -46,10 +46,21 @@ export function modelPath(key: string): string {
 // Layer patterns describe service and storage classes. Resolve the specific mechanism
 // before choosing a lesson, rather than sending all block selection to DeepSeek DSA.
 export function layerKey(m: Model, kind: string): string {
+  // Window and global layers can both share heads. The strip distinguishes visibility.
+  if (kind === 'gqa' && m.attention.parts.includes('swa')) return 'attention';
   if (kind.startsWith('csa2-')) return 'csa2';
   if (kind === 'dsa' && m.attention.parts.includes('kpool')) return 'kpool';
   if (kind === 'qsa' && m.attention.parts.includes('qsa-next')) return 'qsa-next';
   return kind === 'sparse-gqa' ? 'csa' : kind;
+}
+
+// These config fields describe the attention branch, not the recurrent heads.
+export function headScope(m: Model): string {
+  const parts = m.attention.parts;
+  if (parts.includes('qsa') || parts.includes('qsa-next')) return 'QSA ';
+  if (parts.includes('kda')) return 'MLA ';
+  if (parts.includes('gated-deltanet') || parts.includes('mamba')) return 'GQA ';
+  return '';
 }
 
 const generic: Record<string, string> = {

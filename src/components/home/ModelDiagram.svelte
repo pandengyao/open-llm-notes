@@ -17,9 +17,10 @@
   import ModelPicker from '../common/ModelPicker.svelte';
   import { fade } from 'svelte/transition';
   import { layerKey, modelPath, variants } from '../../data/model-readings';
-  import { tone, toneLabel, kindAlias, byKind } from '../../data/tones';
+  import { tone, byKind } from '../../data/tones';
   import { essence } from '../../data/essence';
   import type { Locale } from '../../i18n';
+  import { layerReading } from '../../i18n/model-layers';
   import { modelDiagramText } from '../../i18n/model-diagram';
   // The hover caption only fits two lines: use the first sentence of the essence
   const firstSentence = (t?: string) => t?.match(/^.+?[。？]/)?.[0] ?? t;
@@ -118,7 +119,7 @@
   let posUnknown = $derived(!!model?.related?.includes('rope'));
   let posId = $derived(model?.position.includes('relative-bias') ? 'relative-bias' : model?.position.includes('mrope') ? 'mrope' : posUnknown ? 'rope' : model?.position.includes('nope') ? 'nope' : 'rope');
 
-  const nameOf = (id: string) => (id === 'csa2' ? 'CSA2' : kindAlias[id]?.name ?? variants[pageOf(id)]?.name ?? byId[id]?.name ?? id);
+  const nameOf = (id: string) => id === 'csa2' ? 'CSA2' : model ? layerReading(model, id, locale).name : byId[id]?.name ?? id;
   // When different layers use different attention, write it on two lines and note that the types alternate by layer rather than both being used in every layer
   let attnLines = $derived(model ? showKinds.map(nameOf) : [s.attention]);
   let attnSub = $derived.by(() => {
@@ -134,6 +135,7 @@
     if (kinds.includes('mla')) return s.attnMla(a.kvLoraRank!, a.ropeDim!);
     if (showKinds.includes('csa2')) return s.attnCsa2(a.slidingWindow!, a.indexTopk!);
     if (kinds.includes('csa')) return s.attnCsa(a.slidingWindow!);
+    if (kinds.includes('swa') && kinds.includes('gqa')) return s.attnWindowGqa(a.slidingWindow!);
     if (kinds.includes('swa')) return s.attnSwa(a.slidingWindow!, layers.filter((l) => l === 'swa').length);
     return s.attnGqa(a.heads, a.kvHeads);
   });
@@ -552,7 +554,7 @@
            chapter's links while the reader is trying to follow them. -->
       {#key model.id}<div class="detail-in" in:fade={t(2)}>
       <div class="strip-head">
-        <span class="strip-title">{s.stripTitle(model.name)}</span>
+        <span class="strip-title">{s.stripTitle(model.name)}{#if kinds.includes('swa') && kinds.includes('gqa')} · <a class="src" href={href('gqa')}>{s.sharedGqa}</a>{/if}</span>
         <a class="src" href={model.configUrl} target="_blank" rel="noopener">{s.stripSource}</a>
       </div>
       <div class="strip" role="img" aria-label={s.stripAria(model.layers, legend.map(([p, n]) => s.stripItem(nameOf(p), n)).join(s.stripListSep))}>
@@ -568,7 +570,8 @@
       <div class="strip-foot">
         <ul class="legend">
           {#each legend as [p, n]}
-            <li><span class="sw" data-k={p} style="background: {tone[p] ?? 'var(--fig-ink)'}"></span><a href={href(pageOf(p))}>{nameOf(p)}</a><span class="num">{s.layerCount(n)}</span>{#if toneLabel[p]}<span class="kind">{toneLabel[p]}</span>{/if}</li>
+            {@const layer = layerReading(model, p, locale)}
+            <li><span class="sw" data-k={p} style="background: {tone[p] ?? 'var(--fig-ink)'}"></span><a href={href(layer.target)}>{layer.name}</a><span class="num">{s.layerCount(n)}</span><span class="kind">{layer.note}</span></li>
           {/each}
         </ul>
         <span class="dir">{s.direction(model.layers)}</span>

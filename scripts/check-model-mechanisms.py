@@ -68,6 +68,38 @@ def review(browser, base, width, scheme, folder, walk_all):
         slug = urlsplit(profile).path.split('/')[-2]
         page.goto(profile)
         settled()
+        prompt = loc('main .explore')
+        expect(prompt).to_have_count(1)
+        assert page.evaluate('''() => {
+            const boxes = ['.page-head', '.strip', '.legend', '.explore', '.spec', '.catalog']
+              .map(s => document.querySelector(s).getBoundingClientRect());
+            const strip = document.querySelector('.strip-wrap');
+            return strip.scrollWidth <= strip.clientWidth &&
+              boxes.every((r, i) => r.height && (!i || r.top >= boxes[i-1].bottom - 1));
+        }'''), slug
+        if slug == 'qwen4-35b-a3b':
+            expect(prompt).to_be_in_viewport(ratio=.99)
+            expect(loc('.legend')).to_be_in_viewport(ratio=.99)
+            expect(loc('.facts')).to_contain_text('QSA 查询头')
+            expect(loc('.facts')).to_contain_text('QSA KV 头')
+        if slug == 'amazon-ergo':
+            expect(loc('.strip')).to_have_attribute('aria-label', '64 层：滑动窗口 48 层，全局注意力 16 层')
+            expect(loc('.legend a')).to_have_text(['滑动窗口', '全局注意力'])
+            expect(loc('a.card[data-mechanism="gqa"]')).to_have_count(1)
+        url = prompt.evaluate('a => a.href')
+        anchor = urlsplit(url).fragment
+        assert anchor and url.startswith(base), url
+        if width <= 1024:
+            prompt.tap()
+        else:
+            prompt.press('Enter')
+        expect(page).to_have_url(url)
+        settled()
+        expect(loc(f'main :is(h2,h3)[id="{anchor}"]')).to_be_in_viewport(ratio=.97)
+        shot('-question')
+        page.go_back()
+        expect(page).to_have_url(profile)
+        settled()
         if folder and width == 1440 and scheme == 'light':
             # Capture from the top of the document so its sticky header never overlays a tall catalog.
             bounds = loc('.catalog').bounding_box()

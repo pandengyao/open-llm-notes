@@ -3,8 +3,9 @@ import { modelById, models } from './models';
 import { modelEvidence } from './model-evidence';
 import { partById } from './parts';
 import layerPatterns from './layer-patterns.json';
-import { layerKey, variants } from './model-readings';
-import { byKind, kindAlias } from './tones';
+import { variants, headScope } from './model-readings';
+import { layerReading } from '../i18n/model-layers';
+import { byKind } from './tones';
 
 export const presets = [
   { title: 'GQA 与 MLA', a: 'qwen3-0.6b', b: 'deepseek-v3' },
@@ -18,7 +19,6 @@ export const batchOptions = [1, 2, 4, 8, 16, 32];
 export const precisions = [{ bits: 16, label: '16 位（BF16 / FP16）' }, { bits: 8, label: '8 位载荷' }, { bits: 4, label: '4 位载荷' }];
 export const contextLabel = (tokens: number) => tokens === 1048576 ? '1M（1,048,576）' : `${tokens / 1024}K`;
 
-const kinds = kindAlias as Record<string, { name: string }>;
 const patterns: Record<string, string[]> = layerPatterns;
 const number = (n: number | undefined) => n?.toLocaleString('en-US') ?? '待核实';
 
@@ -28,10 +28,11 @@ export function modelComparison(id: string) {
   const kv = kvModels.find((entry) => entry.id === id)!;
   const layers = patterns[id];
   const attention = [...new Set(layers)].sort(byKind).map((kind) => ({
-    name: kinds[kind]?.name ?? variants[layerKey(model, kind)]?.name ?? partById[kind]?.name ?? kind,
+    name: layerReading(model, kind, 'zh').name,
     count: layers.filter((layer) => layer === kind).length,
   }));
   const a = model.attention;
+  const scope = headScope(model);
   const dims = evidence && `${evidence.keyDim} / ${evidence.valueDim}`;
   const mla = a.parts.includes('mla');
   const headNote = evidence?.globalDim ? `窗口层 ${dims}，全局层 ${evidence.globalDim} / ${evidence.globalDim}` : dims ?? '待核实';
@@ -57,15 +58,17 @@ export function modelComparison(id: string) {
   const expertMacs = matrices * (routedHidden * expertDim * (model.ffn.activeExperts ?? 0) + hidden * sharedDim);
   const ffnMacs = ffn ? densePasses * denseMacs + expertPasses * (expertMacs + routerMacs + latentMacs) : null;
   const hasHybridMla = Boolean(evidence?.mlaHeads);
+  const sharedGqa = layers.includes('swa') && layers.includes('gqa');
+  const mechanisms = a.parts.map(id => model.cardLabel?.[id] ?? variants[id]?.name ?? partById[id]?.name ?? id);
   const rows = {
     hidden: number(model.hidden),
     layers: evidence?.blockCount ? `${evidence.blockCount} 个块，其中 ${model.layers} 个处理序列`
       : model.loop ? `${model.layers} 层权重，展开执行 ${model.layers + extraPasses} 层` : number(model.layers),
-    mechanisms: a.parts.map((id) => model.cardLabel?.[id] ?? variants[id]?.name ?? partById[id]?.name ?? id).join('、'),
+    mechanisms: mechanisms.join('、') + (sharedGqa ? '（窗口层与全局层均用 GQA）' : ''),
     attention: attention.map((item) => `${item.name} ${item.count} 层`).join('，'),
-    heads: number(a.heads),
-    kvHeads: hasHybridMla ? `HCA ${a.kvHeads}，MLA-DSA ${evidence?.mlaHeads}（配置值）` : evidence?.globalHeads ? `窗口层 ${a.kvHeads}，全局层 ${evidence.globalHeads}` : `${a.kvHeads}${mla ? '（配置值）' : ''}`,
-    headDim: hasHybridMla ? `HCA ${dims}，MLA-DSA ${evidence?.mlaKeyDim} / ${evidence?.mlaValueDim}` : headNote,
+    heads: scope + number(a.heads),
+    kvHeads: hasHybridMla ? `HCA ${a.kvHeads}，MLA-DSA ${evidence?.mlaHeads}（配置值）` : evidence?.globalHeads ? `窗口层 ${a.kvHeads}，全局层 ${evidence.globalHeads}` : `${scope}${a.kvHeads}${mla ? '（配置值）' : ''}`,
+    headDim: hasHybridMla ? `HCA ${dims}，MLA-DSA ${evidence?.mlaKeyDim} / ${evidence?.mlaValueDim}` : scope + headNote,
     cache: hasHybridMla ? 'HCA 512 维共享条目；MLA-DSA 512 维 latent + 64 维独立 K' : a.kvLoraRank && mla ? `${a.kvLoraRank} 维 latent${a.ropeDim ? ` + ${a.ropeDim} 维独立 K` : ''}` : '见关键结构与估算明细',
     ffn: model.ffn.experts ? `MoE${ffn ? ` · ${ffn.activation}` : ''}${denseLabel ? `，${denseLabel}用稠密 FFN` : ''}` : `稠密 · ${ffn?.activation ?? model.ffn.parts.map((part) => partById[part]?.name ?? part).join('、')}`,
     experts: model.ffn.experts ? `${model.ffn.experts} 选 ${model.ffn.activeExperts}；共享 ${model.ffn.sharedExperts ?? '待核实'}` : '稠密 FFN',

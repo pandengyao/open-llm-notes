@@ -21,36 +21,6 @@ export const tone: Record<string, string> = {
   'sparse-gqa': 'var(--tone-compress)',
 };
 
-// The one-line description after each attention type in the legend
-export const toneLabel: Record<string, string> = {
-  gqa: '标准注意力',
-  mla: '标准注意力，KV 压缩存',
-  dsa: '每次只挑一部分前文',
-  csa: '远处压缩 4 倍再挑',
-  'csa2-full': '生成全局 KV 和索引键，独立选取',
-  'csa2-reindex': '共享全局 KV 和索引键，重新选取',
-  'csa2-reuse': '沿用全局 KV 与已选位置',
-  qsa: '每 4 个有效位置一块，完整块预算 2048 个位置',
-  swa: '只有滑动窗口',
-  hca: '远处压缩 128 倍',
-  'gated-deltanet': '线性注意力',
-  kda: '线性注意力',
-  mamba: '状态空间层，不存 KV',
-  'block-sparse': '每 128 个物理位置一块，每个索引头至多选 16 块',
-  'sparse-gqa': '全局层，压缩后挑一部分',
-};
-
-// Layer types that appear in the layer strip but have no component page of their own: display only; model-readings.ts resolves their destinations
-export const kindAlias: Record<string, { name: string }> = {
-  'csa2-full': { name: 'CSA2 Full' },
-  'csa2-reindex': { name: 'CSA2 Reindex' },
-  'csa2-reuse': { name: 'CSA2 Reuse' },
-  qsa: { name: 'QSA' },
-  mamba: { name: 'Mamba-2' },
-  'block-sparse': { name: '按块稀疏' },
-  'sparse-gqa': { name: '压缩稀疏 GQA' },
-};
-
 // Fixed order for the legend and counts: no-KV types first, then near-context-only, then compressed, and finally full-context. Within a class, darkest to lightest
 export const kindOrder = ['gated-deltanet', 'kda', 'mamba', 'swa', 'csa2-full', 'csa2-reindex', 'csa2-reuse', 'csa', 'sparse-gqa', 'hca', 'dsa', 'qsa', 'block-sparse', 'mla', 'gqa'];
 export const byKind = (a: string, b: string) => {
