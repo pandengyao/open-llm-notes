@@ -139,3 +139,7 @@ Division of labor: settled rules go into [AGENTS.md](../AGENTS.md); judgments th
 **Request.** Make the site lighter and more approachable without obscuring technical distinctions or changing discovery order.
 
 **Response.** Use one handwritten frontispiece, small subject marks and role-based controls in the shared shell. Keep the diagrams and second-level groups prominent. Use the two other illustrations only in the directory and tokenizer experiment. Layer inspection and input completion explain observable changes rather than decorating the page. See the [**home**](review/home.md), [**model**](review/models.md) and [**tokenizer**](review/tokenizer.md) reviews for implementation and limits.
+
+## One shared frame in the home directory (2026-12-17)
+
+**Request and resolution.** Group the existing diagram and caption visually, without a second surface, shadow or new controls. Keep the whole entry navigable without losing individual mechanisms. The [**home review**](review/home.md) describes the localized `ArticleAtlas` styles and browser checks; this is not a new treatment for subject or profile cards.

@@ -41,26 +41,57 @@ const base = import.meta.env.BASE_URL;
   .groups {
     --columns: 1;
     display: grid; grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
-    gap: 2.75rem clamp(1.125rem, 4cqi, 2.5rem); align-items: start;
+    gap: 2.75rem clamp(1.125rem, 4cqi, 2.5rem);
   }
   .group, ul { display: grid; grid-template-columns: subgrid; }
-  .group { grid-column: span min(var(--size), var(--columns)); }
+  .group { grid-column: span min(var(--size), var(--columns)); grid-template-rows: auto 1fr; }
   h3, ul { grid-column: 1 / -1; margin: 0; }
   h3 { display: flex; align-items: center; gap: var(--space-4); margin-bottom: .75rem; font: 650 1rem/1.6 var(--font-ui); color: var(--accent); }
   h3::after { content: ''; height: 1px; flex: 1; background: var(--mat-line); }
-  h3 a, .sections a { padding-block: .4rem; }
+  h3 a { padding-block: .4rem; }
   h3 a:is(:hover,:focus-visible), .sections a:is(:hover,:focus-visible) { text-decoration: underline; text-underline-offset: .25em; }
   ul { list-style: none; padding: 0; row-gap: 2.75rem; }
-  li { min-width: 0; }
-  .entry { display: block; border-radius: var(--r-lg); }
-  h4 { margin: var(--space-3) 0 0; font: inherit; letter-spacing: 0; text-wrap: pretty; overflow-wrap: anywhere; }
-  .sections { display: flex; flex-wrap: wrap; column-gap: var(--space-3); }
-  .sections a { font: 550 var(--t-caption)/1.6 var(--font-ui); color: var(--accent); }
-  li:has(:target) :global([data-thumbnail]) { border-color: var(--accent); }
+
+  li {
+    --rim: color-mix(in srgb, #e5e5e8 55%, var(--rule));
+    /* Keep a 16-em caption measure at the narrow end of a column band. */
+    --inset: clamp(var(--space-3), 50% - 8 * var(--t-ui), var(--space-4));
+    position: relative; isolation: isolate; min-width: 0; display: flex; flex-direction: column;
+    background: var(--surface); border-radius: var(--r-lg);
+  }
+  :global([data-theme='dark']) li { --rim: color-mix(in srgb, var(--rule) 83%, var(--surface)); }
+  .entry { display: block; flex: 1; border-radius: inherit; padding-bottom: var(--space-4); }
+  /* The article link owns the rim and spare space, behind the selectable
+     text and the independent section links. It consumes no drawing width. */
+  .entry::after {
+    content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit;
+    border: 1px solid var(--rim); transition: border-color var(--dur-1) var(--ease-out);
+  }
+  /* Replace the thumbnail rim with equal padding to keep both SVG scales. */
+  .entry :global([data-thumbnail]) { border: 0; padding: 1px; background: transparent; transition: none; }
+  h4 { margin: 7px 0 0; padding-inline: var(--inset); font: inherit; letter-spacing: 0; text-wrap: pretty; overflow-wrap: anywhere; }
+  h4 :global(.claim) { word-break: keep-all; overflow-wrap: anywhere; text-wrap: pretty; }
+  /* Give the links the vertical breathing room, not their wrapper. Only the
+     links intercept the article's hit area, never the gaps between them. */
+  .entry:has(+ .sections) { padding-bottom: var(--space-1); }
+  .sections { display: flex; flex-wrap: wrap; column-gap: .8125rem; padding: 0 var(--inset) 9px; pointer-events: none; }
+  .sections a { pointer-events: auto; padding-block: var(--space-2); font: 600 var(--t-caption)/1.6 var(--font-ui); color: var(--brand); }
+  @media (hover: none) {
+    .sections { padding-bottom: 6px; }
+    .sections a { min-height: 44px; padding-block: var(--space-3); }
+  }
+  @media (hover: hover) {
+    .entry:hover::after { border-color: color-mix(in srgb, var(--brand) 62%, var(--surface)); }
+    .entry:hover :global(.subject) { color: var(--brand); text-decoration: none; }
+  }
+  li:has(:target, :focus-visible) .entry::after { border-color: var(--brand); }
+  .entry:focus-visible { outline: none; }
+  .entry:focus-visible::after { outline: 2px solid var(--brand); outline-offset: 3px; }
+  .entry:focus-visible :global(.subject) { color: var(--brand); text-decoration: none; }
   @container (width < 33rem) {
     .groups { max-width: 18rem; margin-inline: auto; row-gap: 1.75rem; }
     ul { row-gap: 1.9rem; }
-    h3 a, .sections a { padding-block: .6rem; }
+    h3 a { padding-block: .6rem; }
   }
   @container (width >= 33rem) { .groups { --columns: 2; } }
   @container (width >= 51rem) { .groups { --columns: 3; } }

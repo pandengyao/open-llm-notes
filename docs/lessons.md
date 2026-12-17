@@ -126,3 +126,8 @@ Judgments learned while reviewing and revising pages that apply beyond a single 
 - Switch a diagram and its pan controls using the same available-width condition, and verify the smallest labels with actual font metrics.
 - Render the first worked input through the same encoding path as the editor, and never reset an edited draft on visibility or hash changes.
 - For a deep link into a long illustrated page, test a cold visit with smooth scrolling enabled and verify the prompt, not just any visible portion of the widget.
+
+## Linked directory entries (2026-12-17)
+
+- Test the space between adjacent deep links as well as the links themselves when extending an article link across its container.
+- Inspect actual line breaks at the width where a new grid column fits, not only at common screen sizes.

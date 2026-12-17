@@ -59,10 +59,48 @@ def check_atlas(page, *, english=False):
                         issues.push(`wrong family target: ${group.id}`);
                 }
             }
+            const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+            const minHit = matchMedia('(hover: none)').matches ? 44 : 32;
+            const start = scrollY;
+            const rows = [];
             for (const frame of frames) {
-                const title = frame.closest('a').querySelector('.subject');
-                if (Math.abs(box(frame).left-box(title).left)>1) issues.push('indented caption');
+                const link = frame.closest('a.entry'), card = frame.closest('[data-entry]');
+                const id = card.dataset.entry, rect = box(card), image = box(frame);
+                const caption = box(link.querySelector('.subject'));
+                const inset = Math.min(rem, Math.max(.75 * rem, rect.width / 2 - 7 * rem));
+                if (Math.abs(image.left - rect.left) > 1 || Math.abs(image.right - rect.right) > 1 ||
+                    Math.abs(image.top - rect.top) > 1) issues.push(`inset image: ${id}`);
+                for (const label of link.querySelectorAll('.subject, .claim')) {
+                    const r = box(label);
+                    if (Math.abs(r.left - image.left - inset) > 1 || r.right > rect.right - inset + 1 ||
+                        r.top < image.bottom || r.bottom > rect.bottom || label.scrollWidth > label.clientWidth + 1)
+                        issues.push(`misaligned or clipped caption: ${id}`);
+                }
+                for (const sub of all('.sections a', card)) {
+                    const s = box(sub);
+                    if (s.height < minHit || s.left < rect.left + inset - 1 || s.right > rect.right - inset + 1 ||
+                        s.top < box(link.querySelector('h4')).bottom || s.bottom > rect.bottom)
+                        issues.push(`misplaced section link: ${sub.id}`);
+                }
+                const row = rows.find(r => Math.abs(r.top - rect.top) <= 1);
+                if (!row) rows.push({ top: rect.top, bottom: rect.bottom, title: caption.top });
+                else if (Math.abs(row.bottom - rect.bottom) > 1 || Math.abs(row.title - caption.top) > 1)
+                    issues.push(`uneven card row: ${id}`);
             }
+            // Test the actual hit stack, including spare space beside section links.
+            for (const card of all('[data-entry]')) {
+                card.scrollIntoView({block: 'center', behavior: 'instant'});
+                const r = box(card), main = card.querySelector('a.entry');
+                const hit = (x, y) => document.elementFromPoint(x, y)?.closest('a');
+                if (hit(r.right - 10, r.bottom - 10) !== main) issues.push(`dead card padding: ${card.dataset.entry}`);
+                for (const sub of all('.sections a', card)) {
+                    const s = box(sub);
+                    if (hit(s.left + s.width / 2, s.top + s.height / 2) !== sub ||
+                        hit(r.left + 8, s.top + s.height / 2) !== main || sub.closest('a.entry'))
+                        issues.push(`blocked section or gutter: ${sub.id}`);
+                }
+            }
+            scrollTo({ top: start, behavior: 'instant' });
         }
         for (const area of areas) {
             const legend = area.querySelector('.legend');
