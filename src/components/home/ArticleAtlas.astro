@@ -1,6 +1,5 @@
 ---
-// A reading route gets one plate. Keep the complete MDX title in the link
-// and heading; typeset its subject and claim as two lines of the same caption.
+// One plate per reading route; merged sections remain individually addressable.
 import type { NavGroup } from '../../data/nav';
 import { partById } from '../../data/parts';
 import { pathOf } from '../../data/articles';
@@ -9,56 +8,63 @@ import type { Locale } from '../../i18n';
 import Thumb from './Thumb.astro';
 import PlateTitle from './PlateTitle.astro';
 
-interface Props { groups: NavGroup[]; locale: Locale; home?: boolean }
-const { groups, locale, home = false } = Astro.props;
+interface Props { groups: NavGroup[]; href: string; locale: Locale }
+const { groups, href, locale } = Astro.props;
 const index = await articleIndex(locale);
 const base = import.meta.env.BASE_URL;
-const H = home ? 'h3' : 'h2';
-const items = groups.flatMap(group => group.items.map((item, i) => ({ group, item, first: !i })));
 ---
 <div class="atlas">
-  <nav class="chapters" aria-label="按主题定位">
-    {groups.map(g => <a href={'#'+g.id}>{g.title}</a>)}
-  </nav>
-  <ol>
-    {items.map(({group, item, first}, i) => {
-      const entry = index.get(item.id);
-      const title = entry?.title ?? item.label;
-      const preview = entry?.preview ?? item.parts?.[0] ?? item.id;
-      return <li id={first ? group.id : undefined} data-entry={item.id}>
-        <a class="entry" href={base + item.href} id={'part-'+item.id} title={title}>
-          <span id={first ? 'fam-'+group.id : undefined} class="sr-only">{group.title}</span>
-          <Thumb id={preview} locale={locale} />
-          <div class="caption">
-            <span class="folio" aria-hidden="true">{String(i+1).padStart(2,'0')}</span>
-            <H><PlateTitle title={title} /></H>
-          </div>
-        </a>
-        {item.parts && <div class="sections">{item.parts.map(id => <a id={'part-'+id} href={base + pathOf(id)}>{partById[id].name}</a>)}</div>}
-      </li>;
-    })}
-  </ol>
+  <div class="groups">
+    {groups.map(group => <section class="group" id={group.id} aria-labelledby={`fam-${group.id}`} style={`--size:${group.items.length}`}>
+      <h3 id={`fam-${group.id}`}><a href={`${base}${href}#${group.id}`}>{group.title}</a></h3>
+      <ul>
+        {group.items.map(item => {
+          const entry = index.get(item.id);
+          const title = entry?.title ?? item.label;
+          const preview = entry?.preview ?? item.parts?.[0] ?? item.id;
+          return <li data-entry={item.id}>
+            <a class="entry" href={base + item.href} id={`part-${item.id}`} title={title}>
+              <Thumb id={preview} locale={locale} />
+              <h4><PlateTitle title={title} /></h4>
+            </a>
+            {item.parts && <div class="sections">{item.parts.map(id => <a id={`part-${id}`} href={base + pathOf(id)}>{partById[id].name}</a>)}</div>}
+          </li>;
+        })}
+      </ul>
+    </section>)}
+  </div>
 </div>
 <style>
-  .atlas { container-type: inline-size; }
-  .chapters, .sections { display: flex; flex-wrap: wrap; align-items: baseline; }
-  .chapters { gap: 0 clamp(.95rem, 2cqi, 1.75rem); margin-block: var(--space-2) var(--space-4); }
-  .chapters a, .sections a { padding: .4rem 0; font: 550 var(--t-ui)/1.6 var(--font-ui); color: var(--soft); }
-  .chapters a:is(:hover,:focus-visible), .sections a:is(:hover,:focus-visible) {
-    color: var(--accent); text-decoration: underline; text-underline-offset: .25em;
+  .atlas { container-type: inline-size; margin-top: var(--space-6); }
+  /* Normal grid flow never fills earlier holes with a later family. Both levels
+     inherit the outer tracks so a lone plate is no wider than its neighbors. */
+  .groups {
+    --columns: 1;
+    display: grid; grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+    gap: 2.75rem clamp(1.125rem, 4cqi, 2.5rem); align-items: start;
   }
-  ol { display: grid; grid-template-columns: var(--atlas-tracks); gap: var(--atlas-row) var(--atlas-gap); list-style: none; margin: 0; padding: 0; }
-  li { min-width: 0; --indent: 2rem; }
+  .group, ul { display: grid; grid-template-columns: subgrid; }
+  .group { grid-column: span min(var(--size), var(--columns)); }
+  h3, ul { grid-column: 1 / -1; margin: 0; }
+  h3 { display: flex; align-items: center; gap: var(--space-4); margin-bottom: .75rem; font: 650 1rem/1.6 var(--font-ui); color: var(--accent); }
+  h3::after { content: ''; height: 1px; flex: 1; background: var(--accent-line); }
+  h3 a, .sections a { padding-block: .4rem; }
+  h3 a:is(:hover,:focus-visible), .sections a:is(:hover,:focus-visible) { text-decoration: underline; text-underline-offset: .25em; }
+  ul { list-style: none; padding: 0; row-gap: 2.75rem; }
+  li { min-width: 0; }
   .entry { display: block; border-radius: var(--r-lg); }
-  .caption { display: grid; grid-template-columns: var(--indent) minmax(0, 1fr); align-items: baseline; margin-top: var(--space-3); }
-  .folio { font: 550 var(--t-ui)/1 var(--font-code); color: var(--accent); }
-  h2, h3 { margin: 0; font: inherit; letter-spacing: 0; text-wrap: pretty; overflow-wrap: anywhere; }
-  .sections { margin-left: var(--indent); gap: 0 var(--space-3); }
-  .sections a { color: var(--accent); font-size: var(--t-caption); }
-  li:target :global([data-thumbnail]), li:has(:target) :global([data-thumbnail]) { border-color: var(--accent); }
-  @container (max-width: 35rem) {
-    ol { grid-template-columns: minmax(0,1fr); }
-    li { width: min(100%, var(--plate-max)); margin-inline: auto; }
-    .sections a, .chapters a { padding-block: .6rem; }
+  h4 { margin: var(--space-3) 0 0; font: inherit; letter-spacing: 0; text-wrap: pretty; overflow-wrap: anywhere; }
+  .sections { display: flex; flex-wrap: wrap; column-gap: var(--space-3); }
+  .sections a { font: 550 var(--t-caption)/1.6 var(--font-ui); color: var(--accent); }
+  li:has(:target) :global([data-thumbnail]) { border-color: var(--accent); }
+  @container (width < 33rem) {
+    .groups { max-width: 18rem; margin-inline: auto; row-gap: 1.75rem; }
+    ul { row-gap: 1.9rem; }
+    h3 a, .sections a { padding-block: .6rem; }
+  }
+  @container (width >= 33rem) { .groups { --columns: 2; } }
+  @container (width >= 51rem) { .groups { --columns: 3; } }
+  @container (width >= 67rem) {
+    .groups { --columns: 4; column-gap: clamp(1.25rem, (100cqi - 64rem) / 3, 4.75rem); }
   }
 </style>

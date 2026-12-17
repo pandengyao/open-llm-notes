@@ -107,3 +107,13 @@ Status: Approved for release by the user on 2026-12-12 (“提交发布吧”). 
 **Pending verification.** Across 93 non-redirect pages, five widths and both themes, an initial rapid resize comparison found three height discrepancies, on AWQ and sparse/compressed attention. The original build already alternates its AWQ table at 320 px and the CSA2 table at 375 px. Separate 75-frame samples of both builds showed the same height states in matched conditions. The narrow-table behavior remains open and was not edited. No physical-device or production-site verification. No change to the existing QSA, KV cache, VLM or Ergo review decisions.
 
 **Normal-motion follow-up.** The default and theme-round-trip dimensions matched the prior build at the five widths. At 1440 px, hovering attention changed the diagram height from 502 to 505 px in both builds and both themes. The same small shift below the diagram reverted on pointer exit. **Open for discussion:** the existing hover hint geometry was intentionally left out of the color patch. At 1024 and 768 px, the existing three-stage controls reached the output end of the internally scrollable diagram on both builds.
+
+## 2026-12-17 · Diagram first, then a grouped article index
+
+**Question.** Can readers locate a model, an article or a subsection without choosing a curriculum or scanning duplicate navigation?
+
+**Answer.** The interactive diagram comes first, with a single searchable picker. Generic, featured and remaining choices share one keyboard order. Questions, comparison and paths remain secondary. The index follows `sections → groups → items` from `nav.ts`. A group link opens the corresponding subject fragment. Merged articles have one plate, with their original section links below it. The English edition keeps its own illustrated entry.
+
+**Where.** `index.astro`, `ArticleAtlas.astro`, `ModelDiagram.svelte`, `ModelPicker.svelte` and the [**subject review**](atlas-edition.md). A focused option used to bubble Enter to the combobox and could select Generic; only the input now commits its active descendant. An explicit click or key activation on an option selects that option. The KV calculator retains its quick choices.
+
+**Status: Resolved** for the local reading path. The desktop grid measured 256 × 160 CSS pixels with 73.1 / 55.5 px gaps at 1440 / 1280. At 1024, 768, 375 and 320 it had three, two, one and one tracks respectively. The first diagram component starts at about 330 px at 375 × 844. The article count and model order are not layout parameters. Pending verification on physical phones, including the software keyboard.

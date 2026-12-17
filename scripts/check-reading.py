@@ -43,11 +43,27 @@ def check_atlas(page, *, english=False):
         const box = el => el.getBoundingClientRect();
         const issues = [];
         const areas = all('[data-volume]');
+        const subjects = english ? areas : all('.volume[data-domain]');
         const frames = all('[data-entry] [data-thumbnail]');
-        if (areas.length !== 3 || new Set(areas.map(e => getComputedStyle(e).getPropertyValue('--accent'))).size !== 3)
+        if (subjects.length !== 3 || new Set(subjects.map(e => getComputedStyle(e).getPropertyValue('--accent'))).size !== 3)
             issues.push('missing domain plates or accent mapping');
         if (!english && (!frames.length || frames.length !== all('[data-entry]').length))
             issues.push('missing article preview');
+        if (!english) {
+            if (areas.length || all('.atlas .chapters, .atlas .folio').length) issues.push('duplicate navigation');
+            for (const subject of subjects) {
+                if (!all('.group', subject).length) issues.push('ungrouped atlas');
+                for (const group of all('.group', subject)) {
+                    const href = subject.querySelector('header a').href + '#' + group.id;
+                    if (group.querySelector('h3 a').href !== href || !group.querySelector('[data-entry]'))
+                        issues.push(`wrong family target: ${group.id}`);
+                }
+            }
+            for (const frame of frames) {
+                const title = frame.closest('a').querySelector('.subject');
+                if (Math.abs(box(frame).left-box(title).left)>1) issues.push('indented caption');
+            }
+        }
         for (const area of areas) {
             const legend = area.querySelector('.legend');
             if (legend.scrollWidth > legend.clientWidth + 1) issues.push(`legend overflow: ${area.dataset.volume}`);
@@ -80,6 +96,49 @@ def check_atlas(page, *, english=False):
         return issues;
     }''', english)
     assert not issues, (page.url, page.viewport_size, issues)
+
+
+def check_catalogs(page, visit):
+    """Match both levels of the atlas to the section catalogs, including merges."""
+    expected = page.locator('.volume[data-domain]').evaluate_all('''volumes => volumes.map(v => ({
+      route: v.dataset.domain,
+      groups: [...v.querySelectorAll('.atlas .group')].map(g => ({
+        id: g.id, title: g.querySelector('h3 a').textContent,
+        links: [...g.querySelectorAll('[data-entry]')].flatMap(entry => {
+          const links = [...entry.querySelectorAll('.sections a')];
+          return (links.length ? links : [entry.querySelector('.entry')]).map(e => e.href);
+        })
+      }))
+    }))''')
+    for subject in expected:
+        visit(subject['route'] + '/')
+        actual = page.locator('.catalog .fam').evaluate_all('''families => families.map(g => ({
+          id: g.id, title: g.querySelector('h2').textContent,
+          links: [...g.querySelectorAll('a.card')].map(e => e.href)
+        }))''')
+        assert actual == subject['groups'], subject['route']
+        cards = page.locator('.catalog .card')
+        assert cards.count() == cards.locator('[data-thumbnail] svg').count()
+        issues = cards.evaluate_all('''els => {
+          const rect = e => e.getBoundingClientRect();
+          const frames = els.map(e => rect(e.querySelector('.plate')));
+          const dx = frames[0].x, w = frames[0].width;
+          const starts = [...new Set(frames.map(f => f.left).sort((a,b)=>a-b))];
+          const pitch = (starts.find(x => x > dx + 1) ?? dx+w) - dx;
+          const errors = [], titles = new Set();
+          els.forEach((e,i) => {
+            const f = frames[i], body = rect(e.querySelector('.body'));
+            const col = Math.round((f.x-dx)/pitch);
+            const caption = e.querySelector('.body').textContent.trim();
+            if (!caption || titles.has(caption) || caption !== e.title) errors.push(`caption: ${e.id}`);
+            titles.add(caption);
+            if (Math.abs(f.width-w)>1 || Math.abs(f.height-w*5/8)>1 || Math.abs(f.x-dx-col*pitch)>1 ||
+                Math.abs(body.left-f.x-(rect(els[0].querySelector('.body')).left-dx))>1)
+              errors.push(`alignment: ${e.id}`);
+          });
+          return errors;
+        }''')
+        assert not issues, (page.url, issues)
 
 
 def check_widget_labels(page):
@@ -149,21 +208,20 @@ def check_reader(browser, base, width, mode, folder):
     visit('')
     check_atlas(page)
     shot('home')
-    # Follow the first chapter immediately after removing a model's layer
-    # strip. A delayed collapse can move the target out from under a click.
-    radios = page.locator('astro-island:not([ssr]) .models [role="radio"]')
-    expect(radios.first).to_be_visible()
-    if radios.count() > 1:
-        radios.nth(1).click()
-    else:
-        # An empty editorial selection still has the full archive and the same
-        # model → generic → chapter transition to exercise.
-        page.locator('.models .picker .more').click()
-        page.locator('.models .picker [role="option"]').first.click()
-    expect(page.locator('.diagram .detail')).to_be_visible()
-    radios.first.click()
-    page.locator('.chapters a[href="#attention"]').click()
-    expect(page).to_have_url(base + '#attention')
+    check_catalogs(page, visit)
+    visit('')
+    # Immediately follow a directory link after removing the selected strip.
+    picker = page.locator('astro-island:not([ssr]) .models .picker')
+    for index in (1, 0):
+        picker.locator('.more').click()
+        picker.get_by_role('option').nth(index).click()
+        expect(page.locator('.diagram .detail')).to_have_count(index)
+    page.locator('.masthead a[href="#contents"]').click()
+    expect(page.locator('#wall-structure-title')).to_be_in_viewport()
+    page.locator('#fam-attention a').click()
+    expect(page).to_have_url(base + 'structure/#attention')
+    expect(page.locator('#fam-attention')).to_be_in_viewport()
+    visit('#attention')
     expect(page.locator('[data-entry="attention"]')).to_be_in_viewport()
     page.locator('#header-return').click()
     expect(page.locator('h1')).to_be_in_viewport()
@@ -182,12 +240,14 @@ def check_reader(browser, base, width, mode, folder):
         expect(first).to_have_attribute('href', re.compile('^' + pattern + ('' if route == 'models/' else '$')))
     page.keyboard.press('Escape')
     expect(box).not_to_be_visible()
-    page.locator('.plates a[href="#wall-post-training"]').click()
+    page.goto(base + '#wall-post-training')
+    expect(page).to_have_url(base + '#wall-post-training')
     expect(page.locator('#wall-post-training-title')).to_be_in_viewport()
     shot('atlas')
     page.locator('#header-return').click()
     expect(page.locator('h1')).to_be_in_viewport()
-    page.locator('.plates a[href="#wall-post-training"]').click()
+    page.goto(base + '#wall-post-training')
+    expect(page).to_have_url(base + '#wall-post-training')
     expect(page.locator('#wall-post-training-title')).to_be_in_viewport()
     page.locator('[data-entry="ppo-gae"] .entry').click()
     expect(page.locator('h1')).to_contain_text('PPO 与 GAE')
@@ -253,9 +313,28 @@ def check_reader(browser, base, width, mode, folder):
             tokens = page.locator('[data-token-run]')
             ids = tokens.locator('[data-token-id]').evaluate_all('els => els.map(e => +e.dataset.tokenId)')
             assert ids == RECORDS['tokenizer']['ids']
-            assert tokens.locator('> p').text_content() == RECORDS['tokenizer']['prompt'].replace('\n', '\\n')
-            tokens.locator('summary').click()
-            expect(tokens.locator('details p')).to_have_text(' · '.join(RECORDS['tokenizer']['pieces']))
+            assert tokens.locator('[data-role="content"][data-token-id]').count() == 4
+            assert tokens.locator('[data-special="true"]').count() == 3
+            assert tokens.locator('[data-role="thinking"][data-special="false"]').count() == 2
+            tokens.locator('.template summary').click()
+            assert tokens.locator('.template p').text_content() == RECORDS['tokenizer']['prompt']
+            tokens.locator('.pieces summary').click()
+            expect(tokens.locator('.pieces p')).to_have_text(' · '.join(RECORDS['tokenizer']['pieces']))
+            assert page.locator('.steps:not(.toy) li').evaluate_all(
+                'els => els.map(e => +e.dataset.merges)') == [0, 4, 8, 11]
+            assert page.locator('main a[href$="/embedding/"]').count() == 1
+            assert page.locator('#evidence li[id]').count() == len(page.locator('#evidence .works a').all())
+            for citation in page.locator('#evidence li[id]').all():
+                key = citation.get_attribute('id')
+                page.goto(base + 'tokenizer/#' + key)
+                expect(citation).to_be_in_viewport()
+                query = parse_qs(urlsplit(citation.locator('.correction').get_attribute('href')).query)
+                assert urlsplit(query['page_url'][0]).fragment == key
+                assert query['quote'] == [citation.locator('p').first.text_content()]
+            page.locator('#evidence summary').click()
+            expect(page.locator('#evidence details')).not_to_have_attribute('open', '')
+            assert page.evaluate('''() => document.querySelector('.footer').getBoundingClientRect().top
+                - document.querySelector('#tokenizer-workbench').getBoundingClientRect().bottom''') < 844
             # Exercise the actual Web Worker, not a pre-computed preset.
             workbench = page.locator('#tokenizer-workbench')
             workbench.scroll_into_view_if_needed()
@@ -277,6 +356,13 @@ def check_reader(browser, base, width, mode, folder):
                 if region.evaluate('e => e.scrollWidth > e.clientWidth + 1'):
                     expect(region).to_have_attribute('tabindex', '0')
             shot('worker')
+            for text, token in [('is', '285'), (' is', '374')]:
+                field.fill(text)
+                field.press('Enter')
+                expect(results).to_have_text([token])
+            field.fill('我喜欢吃苹果。Tokenization is unbelievably useful.')
+            field.press('Enter')
+            expect(results).to_have_text(expected)
             field.fill('长' * 43)
             field.press('Enter')
             expect(workbench.locator('.feedback')).to_contain_text('128')

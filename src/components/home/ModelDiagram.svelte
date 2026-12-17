@@ -245,16 +245,10 @@
 <figure class="diagram" aria-labelledby="site-title">
   <figcaption class="head">
     <h2 id="site-title">{s.title}</h2>
-    <p class="lede lede-pointer">{s.lede}</p>
-    <p class="lede lede-touch">{s.ledeTouch}</p>
+    <div class="models">
+      <ModelPicker {locale} value={modelId} onpick={pick} general dropdown label={s.pickLabel} />
+    </div>
   </figcaption>
-
-  <!-- The picker is rendered once, directly above the diagram, so tab order runs picker → diagram on every screen.
-       The state caption follows it in the DOM (screen readers hear what changed right after picking); on wide screens
-       CSS order shows it under the diagram, where hovering a block describes it. It is not focusable, so tab order is unchanged. -->
-  <div class="models">
-    <ModelPicker {locale} value={modelId} onpick={pick} general label={s.pickLabel} />
-  </div>
   <p class="hint" aria-live="polite">
       {#if hover && (byId[hover] || variants[hover] || hover === 'residual-stream')}
         {@const own = hover === 'residual-stream' ? undefined : model ? partNote(model, hover, layers) : undefined}
@@ -583,16 +577,13 @@
 </figure>
 
 <style>
-  .diagram { margin: 0; display: flex; flex-direction: column; padding: var(--space-6) 0 0; border-top: 1px solid var(--ink); }
-  .head { display: flex; flex-wrap: wrap; align-items: baseline; gap: .5rem 1.5rem; }
+  .diagram { margin: 0; display: flex; flex-direction: column; padding: var(--space-6) 0 0; border-top: 1px solid var(--line); }
+  .head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .65rem 1.5rem; }
   .head h2 { font-family: var(--font-serif); font-size: 1.45rem; margin: 0; letter-spacing: 0; }
-  .lede { margin: 0; max-width: var(--reading-line); font-size: var(--t-ui); color: var(--soft); text-wrap: pretty; }
-  .models { position: relative; z-index: 2; margin: 1.25rem 0 0; padding: .8rem 0; border-block: 1px solid var(--line); }
+  .models { max-width: 100%; }
   .pan-nav { display: none; }
   .canvas { margin: 0 -1rem; }
   .canvas:focus-visible { outline-offset: -3px; }
-  .stages text { font-size: 12px; font-weight: 600; fill: var(--fig-text); }
-  .stages line { stroke: var(--fig-line); }
   .fig { display: block; width: 100%; height: auto; overflow: visible; font-family: var(--font-ui); }
   a { cursor: pointer; }
   .hit, .dim, g { transition: opacity var(--dur-2) var(--ease-out); }
@@ -689,7 +680,7 @@
   .src { font-size: 0.78rem; color: var(--accent); }
   .strip { display: flex; align-items: flex-end; gap: 2px; height: 24px; }
   .strip span { flex: 1; min-width: 0; height: 100%; border-radius: 2px; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--fig-ink) 14%, transparent); }
-  .strip span[data-k='swa'] { height: 45%; }
+  .strip span[data-k='swa'] { height: 50%; }
   .strip-foot { display: flex; justify-content: space-between; gap: 1rem; margin-top: 0.55rem; font-size: 0.8rem; color: var(--soft); }
   .strip-mark { position: relative; height: 1.5rem; margin-top: 0.35rem; font-size: 0.76rem; color: var(--ink); }
   .strip-mark .bracket { position: absolute; left: calc(var(--a) * 100%); width: calc((var(--b) - var(--a)) * 100%); top: 0; height: 6px; border: 1.5px solid var(--ink); border-top: none; border-radius: 0 0 3px 3px; }
@@ -708,7 +699,7 @@
 
 
   /* Phone-only pieces are hidden by default; the media query at the end swaps the layouts */
-  .vflow, .lede-touch { display: none; }
+  .vflow { display: none; }
   .pan-hint { flex-basis: 100%; color: var(--soft); font-size: 0.8125rem; }
 
   @media (max-width: 67rem) {
@@ -720,20 +711,12 @@
     .pan-nav { display: flex; flex-wrap: wrap; align-items: center; gap: 0.45rem; margin: 0; padding-block: var(--space-3); }
     .pan-nav button { padding-inline: 0.65rem; }
   }
-  @media (hover: none) {
-    .lede-pointer { display: none; }
-    .lede-touch { display: block; }
-  }
-
   /* Phones: the vertical flow replaces the scrolling SVG; the state caption returns to its DOM place, between picker and flow */
   @media (max-width: 40rem) {
     .diagram { padding: 1.25rem 0 0; }
     .head h2 { font-size: 1.3rem; line-height: 1.4; word-break: keep-all; overflow-wrap: anywhere; }
-    .lede { font-size: .92rem; line-height: 1.75; }
-    .lede-pointer { display: none; }
-    .lede-touch { display: block; }
     .canvas-wrap, .pan-nav { display: none; }
-    .models { margin: 1rem 0 0; padding-top: 0.85rem; }
+    .models { flex-basis: 100%; }
     .hint { order: 0; display: block; height: auto; min-height: 0; max-width: none; margin: 0.6rem 0 0; font-size: 0.875rem; line-height: 1.65; text-align: start; }
     .hint .hint-name { display: inline; margin-inline-end: 0.5em; }
     .hint .hint-tag { display: inline-block; margin-inline-start: 0.4em; vertical-align: 0.05em; }

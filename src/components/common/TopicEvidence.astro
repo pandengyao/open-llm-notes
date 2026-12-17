@@ -1,12 +1,34 @@
 ---
 import { evidenceFor } from '../../lib/evidence';
 import { correctionUrl } from '../../lib/contribute';
-interface Props { article: string; title: string }
-const { article, title } = Astro.props;
-const items = evidenceFor(article);
+interface Props { article: string; title: string; compact?: boolean }
+const { article, title, compact = false } = Astro.props;
 const url = new URL(Astro.url.pathname, Astro.site).href;
+const items = evidenceFor(article).map(item => ({
+  ...item, correction: correctionUrl({ title, url: `${url}#${item.id}`, quote: item.claim }),
+}));
 ---
-{items.length > 0 && <details class="evidence" id="evidence">
+{items.length > 0 && (compact ? <nav id="evidence" class="references" aria-label="引用与纠错">
+  <div class="works">
+    {items.map(item => item.link && <a href={item.link.url} title={item.link.title}>{item.shortTitle ?? item.link.title}</a>)}
+  </div>
+  <div class="actions">
+    <slot />
+    <details class="corrections">
+      <summary>引用纠错</summary>
+      <ul>
+        {items.map(item => <li id={item.id}>
+          <a href={`#${item.id}`}>{item.shortTitle ?? item.type} #</a>
+          <div>
+            <p>{item.claim}</p>
+            {item.revision && <p class="origin">{item.revision.slice(0, 8)} · {item.fetched} · <a href={item.licenseUrl}>{item.license}</a></p>}
+            <a class="correction" href={item.correction} aria-label={`纠错：${item.claim}`}>纠错</a>
+          </div>
+        </li>)}
+      </ul>
+    </details>
+  </div>
+</nav> : <details class="evidence" id="evidence">
   <summary>来源与适用条件 <span>{items.length}</span></summary>
   <ul>
     {items.map((item) => <li id={item.id}>
@@ -15,14 +37,14 @@ const url = new URL(Astro.url.pathname, Astro.site).href;
         <p>{item.claim}</p>
         {item.link && <a href={item.link.url}>{item.link.title}{item.arxiv && ` · arXiv ${item.arxiv}`}</a>}
         {item.revision && <p class="origin"><code>{item.revision.slice(0, 8)}</code> · {item.fetched} · <a href={item.licenseUrl}>{item.license}</a></p>}
-        <a class="correction" href={correctionUrl({ title, url: `${url}#${item.id}`, quote: item.claim })}>反馈这条依据</a>
+        <a class="correction" href={item.correction}>反馈这条依据</a>
       </div>
     </li>)}
   </ul>
   <a href={`${import.meta.env.BASE_URL}knowledge.json`} download>下载全站知识索引（JSON）</a>
-</details>}
+</details>)}
 <script>
-  const box = document.querySelector<HTMLDetailsElement>('details#evidence');
+  const box = document.querySelector<HTMLDetailsElement>('details#evidence, #evidence .corrections');
   function locate() {
     const target = document.getElementById(location.hash.slice(1));
     if (box && target && box.contains(target)) {
@@ -34,6 +56,12 @@ const url = new URL(Astro.url.pathname, Astro.site).href;
   window.addEventListener('hashchange', locate);
 </script>
 <style>
+  .references { margin-top: var(--space-5); padding-top: .5rem; border-top: 1px solid var(--line); }
+  .works, .actions { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 1.25rem; }
+  .works a, .actions summary { padding-block: .75rem; color: var(--soft); font: 500 var(--t-ui)/1.5 var(--font-ui); }
+  .actions summary:hover { text-decoration: underline; }
+  .corrections[open] { flex-basis: 100%; }
+  .corrections ul { margin-top: 0; }
   .evidence { margin-block: var(--space-8); border-block: 1px solid var(--line); padding-block: var(--space-3); overflow-wrap: anywhere; }
   summary { color: var(--accent); cursor: pointer; font-weight: 650; }
   summary span { font: 500 var(--t-ui) var(--font-code); margin-left: .5em; color: var(--soft); }

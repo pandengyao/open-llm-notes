@@ -52,7 +52,9 @@ export interface Model {
   rope?: { theta: string; dims?: string }; // config's rope_theta, and how many dimensions rotate (qk_rope_head_dim or head_dim × partial_rotary_factor)
   position: string[];
   extras: string[];
-  // one sentence on the most noteworthy part of this model's architecture
+  // A single, checkpoint-specific distinction for the illustrated directory.
+  distinction: string;
+  // Longer notes are reserved for the profile and selected model diagram.
   highlight: string;
 }
 
@@ -73,6 +75,7 @@ export const models: Model[] = [
     rope: { theta: '1,000,000', dims: '每头 128 维全部旋转' },
     position: ['rope'],
     extras: ['residual', 'rmsnorm', 'qk-norm'],
+    distinction: '每层的 16 个查询头分成 8 组，每组共享一对 K、V 头。',
     highlight: '每层都是 GQA + SwiGLU + RMSNorm + QK-Norm。光 Embedding 表（151,936 × 1024）就有约 1.56 亿参数，占全部 0.6B 的四分之一多，所以输入表和输出头共用一张。',
   },
   {
@@ -89,6 +92,7 @@ export const models: Model[] = [
     rope: { theta: '10,000', dims: '单独的 64 维（qk_rope_head_dim）' },
     position: ['rope', 'yarn'],
     extras: ['residual', 'rmsnorm', 'mtp'],
+    distinction: 'MLA 把各头的键值信息压进同一个 512 维潜向量，位置键另存。',
     highlight: 'MLA 每层每 token 只存 576 个数（512 维压缩向量 + 64 维 RoPE），一条 128K 序列约 8.6 GiB（BF16，只算 KV），是 128 头、每头 K、V 各 128 维的 MHA 的约 1/57。',
   },
   {
@@ -105,6 +109,7 @@ export const models: Model[] = [
     rope: { theta: '10,000', dims: '单独的 64 维（qk_rope_head_dim）' },
     position: ['rope', 'yarn'],
     extras: ['residual', 'rmsnorm', 'mtp'],
+    distinction: '在 MLA 上增加索引器，按位置打分，每次至多选取 2048 个可见位置。',
     highlight: '在 V3 的 MLA 上加了 DSA：轻量索引器给前文每个 token 打分，每个 query 只和得分最高的 2048 个算注意力。长上下文时主注意力从随长度平方增长变成线性增长；KV cache 没有变小，索引器还要给每个 token 多存一份 128 维的 key。',
   },
   {
@@ -128,6 +133,7 @@ export const models: Model[] = [
     rope: { theta: '160,000（compress_rope_theta；config 的 rope_theta 10,000 只用于 DSpark 草稿层）', dims: '每头 512 维里的最后 64 维' },
     position: ['rope', 'yarn'],
     extras: ['residual', 'rmsnorm', 'qk-norm', 'mtp', 'hyper-connections'],
+    distinction: 'CSA 每 4 个位置压成一条再筛选，HCA 每 128 个位置压成一条后全部读取。',
     highlight: '128 个 query 头共用 1 条 512 维的压缩条目（K、V 是同一条，相当于 MQA）。每层都用 128 个 token 的滑动窗口看近处；远处 30 层每 4 个 token 压成 1 条再挑 1024 条（CSA），31 层每 128 个压成 1 条全看（HCA：前两层都是，之后和 CSA 交替）。按 V4 预览版技术报告，1M 上下文时单 token 计算量是 V3.2 的 27%，KV cache 是 10%。报告把原因归于压缩注意力和低精度存储。',
   },
   {
@@ -163,6 +169,7 @@ export const models: Model[] = [
       'vit': '视觉编码器 32 层、宽 1024，空间图像块边长 14 像素；不计入 40 层语言主干。',
       'hyper-connections': '4 条流，官方模型卡称为 Single-Pass mHC。通用图说明混合约束，不是实际内核的执行图。',
     },
+    distinction: '因果编码器和解码器各 20 层，解码器的全局 KV 由编码器末层输出投影得到。',
     highlight: '40 层分成 20 层因果编码器和 20 层解码器，解码器的全局 KV 从编码器最后的表示投影出来。按 README，加上 FP4 存 KV，每个 token 的全局 KV cache 只有 890 字节，约为上一代 V4-Flash（本站未收录）的 1/4；每个 token 预填充时用 8B 参数、解码时用 16B。',
   },
   {
@@ -180,6 +187,7 @@ export const models: Model[] = [
     rope: { theta: '150,000', dims: '每头 64 维全部旋转' },
     position: ['rope', 'yarn'],
     extras: ['residual', 'rmsnorm'],
+    distinction: '窗口层与全局层交替，窗口大小为 128 个位置。',
     highlight: '滑动窗口和全局注意力一层一层交替，128 选 4 的 MoE。每层每个头多一个可学习的 sink 分数（权重里的 self_attn.sinks，全局层和窗口层都有），没东西可看时，多出来的权重可以放在那里。',
   },
   {
@@ -198,6 +206,7 @@ export const models: Model[] = [
     rope: { theta: '窗口层 10,000，全局层 1,000,000' },
     position: ['rope'],
     extras: ['residual', 'rmsnorm', 'qk-norm', 'vit'],
+    distinction: '每 5 层滑动窗口后接一层全局注意力，窗口大小为 1024 个位置。',
     highlight: '稠密模型，滑动窗口和全局注意力 5:1，全局层的 K 和 V 共用一个投影。输入表和输出头共用一张（tie_word_embeddings）。',
   },
   {
@@ -226,6 +235,7 @@ export const models: Model[] = [
       'mtp': 'mtp_config 中有 3 层。这里说的是预测分支，不是主干中间 12 层的 3 次循环。',
       'vit': '视觉编码器有 23 层、宽 1024；主干的循环范围不适用于视觉层。',
     },
+    distinction: '第 7 至 18 层执行三遍，每一遍都复用这 12 层的权重。',
     highlight: '只存 24 层权重，中间第 7 到 18 层要跑 3 遍，每个 token 算 48 层（README）：循环层只存一套权重，计算时仍会重复执行。总参数 26.4B，每个 token 用 3.4B；中间那 12 层跑 3 遍，按 README 等效激活参数是 5.4B。位置分数使用相对距离偏置，不是 NoPE。2026-11-25 时 Hugging Face 趋势第 1。',
   },
   {
@@ -262,6 +272,7 @@ export const models: Model[] = [
       'gated-residual': '4 条流，读门的低秩瓶颈为 256。按门聚合后送进子层，写回权重另算，不要求双随机矩阵。',
       'vit': '视觉编码器 27 层、宽 1152，空间图像块边长 16 像素；相邻 2 × 2 块合并。',
     },
+    distinction: '每 3 层 Gated DeltaNet 后接 1 层 QSA，按块选择要读取的前文。',
     highlight: '和 Qwen3.8-Flash-Next 同一套架构，参数小了一个量级：每 4 层里 3 层 Gated DeltaNet、1 层 QSA，4 条门控残差流，256 选 8 的 MoE。按模型卡，主干 35B、每个 token 只用 3B，另有 20B 的 n-gram 查表和 2B 的 MTP，原生 1M 上下文。2026-12-10 时是 Hugging Face 趋势第 1。',
   },
   {
@@ -292,6 +303,7 @@ export const models: Model[] = [
       'mtp': 'mtp_num_hidden_layers 为 1。不据此推断草稿长度或接受率。',
       'vit': '视觉编码器 27 层、宽 1152，空间图像块边长 16 像素，相邻 2 × 2 块合并。',
     },
+    distinction: '每 4 层中只有 1 层用 GQA 保留逐位置的 KV，其余用 Gated DeltaNet 更新状态。',
     highlight: '稠密模型，每 4 层里 3 层是线性注意力（Gated DeltaNet），只有 1 层是标准注意力，所以 KV cache 只随 16 层增长。原生 262K 上下文。2026-11-25 时是 Hugging Face 上点赞最多的图文模型。',
   },
   {
@@ -311,6 +323,7 @@ export const models: Model[] = [
     rope: { theta: '10,000,000', dims: '旋转的 32 对维度按 11 / 11 / 10 分给时间、高、宽（mRoPE）' },
     position: ['mrope'],
     extras: ['residual', 'rmsnorm', 'qk-norm', 'mtp', 'gated-residual', 'vit'],
+    distinction: 'QSA 按块选择前文，残差流分为 4 路，读写由门控控制。',
     highlight: '和 Qwen3.8-27B 一样 3:1 混合线性注意力，但标准层换成了按块挑选的 QSA，残差流加宽成 4 路（Gated Residual），FFN 是 512 选 10 的 MoE。按 README，总参数 125B、每个 token 只用 6B，另有约 51B 放在 n-gram 嵌入表里查表。',
   },
   {
@@ -340,6 +353,7 @@ export const models: Model[] = [
       'hyper-connections': 'hc_mult 为 4；图表示混合矩阵的约束目标，不保证有限步迭代后严格满足等式。',
       'vit': '视觉编码器 24 层、宽 1024，空间图像块边长 14 像素，合并尺寸为 2 × 2。',
     },
+    distinction: 'KDA 与稀疏注意力混用，KPool 每 4 个位置汇聚一个索引键，不合并主缓存。',
     highlight: 'GLM 系列第一次用混合注意力：34 层 KDA、11 层 MLA + KPool DSA，残差流加宽成 4 条（mHC）。MLA 层不带 RoPE，每层每 token 缓存 512 维压缩向量，另为每个完整的四位置块保存一个 128 维索引键。',
   },
   {
@@ -367,6 +381,7 @@ export const models: Model[] = [
       'rmsnorm': 'RMSNorm 是归一化操作；跨层读写由 Attention Residuals 负责，二者不是同一个机制。',
       'vit': '视觉分支有 27 层，空间图像块边长为 14 像素；图中块数不代表模型的实际输入长度。',
     },
+    distinction: '69 层 KDA 更新固定大小的状态，另 24 层用 DSA 选择要读取的位置。',
     highlight: '93 层里 69 层是线性注意力 KDA，不存 KV，只存固定大小的状态；另外 24 层是不加位置编码的 MLA，再用 DSA 每次至多选 2048 个可见位置。整个模型每个 token 只在这 24 层存 KV（每层 576 个数，另加 DSA 索引器的 128 维 key）。按 README 总参数 2.8T，每个 token 用 104B，原生 1M 上下文。',
   },
   // The following 8 entries come from config.json files downloaded on 2026-11-26
@@ -392,6 +407,7 @@ export const models: Model[] = [
     rope: { theta: '10,000', dims: '单独的 64 维（qk_rope_head_dim）' },
     position: ['rope', 'yarn'],
     extras: ['residual', 'rmsnorm', 'vit'],
+    distinction: '28 层复用其他层选出的索引，另有跨层共享 KV 的设计。',
     highlight: '72 层都是 MLA + DSA，每个 query 只挑 2048 个前文。另有两处层间共用：28 层不自己算索引，借别层挑好的结果；9 层不存自己的 KV，借第 36 层的。每 4 层有 1 层不加位置编码。',
   },
   {
@@ -419,6 +435,7 @@ export const models: Model[] = [
     },
     position: [],
     extras: ['residual', 'rmsnorm', 'mtp'],
+    distinction: 'Mamba-2 更新递推状态，只有 12 个注意力块需要保存逐位置的 KV。',
     highlight: '108 个块里 48 个是 Mamba-2 状态空间层，12 个是注意力层，48 个只有 MoE。只有 12 个注意力层存 KV，每层只有 2 组；Mamba-2 层只存固定大小的状态，长度再长也不变。按名字，总参数 550B，每个 token 用 55B。',
   },
   {
@@ -446,6 +463,7 @@ export const models: Model[] = [
       'qk-norm': '主注意力按头归一化 Q、K；索引器的 Q、K 另行投影、归一化和旋转。',
       'vit': '视觉编码器 32 层、宽 1280，空间图像块边长 14 像素。',
     },
+    distinction: '按 128 个位置分块，每个索引头至多选 16 块，局部块也计入预算。',
     highlight: '60 层都是 GQA，再按块稀疏：前文每 128 个 token 分一块，每个索引头至多选 16 个有效块。和 DSA 按 token 挑不同，挑出来的是成块连续的前文。省的是计算，每层仍存全部前文的 K、V。按 README，总参数约 428B，每个 token 用 23B。',
   },
   {
@@ -469,6 +487,7 @@ export const models: Model[] = [
     rope: { theta: '全局层 10,000,000，窗口层 10,000（swa_rope_theta）', dims: '每头 192 维里转约 1/3（partial_rotary_factor 0.334）；config 只有这一个比例' },
     position: ['rope'],
     extras: ['residual', 'rmsnorm', 'vit'],
+    distinction: '60 层只看最近 128 个位置，另有 10 层读取全局上下文。',
     highlight: '窗口只有 128 个 token，窗口层和全局层 6:1，sink 只加在窗口层。70 层里只有 10 个全局层的 KV 随长度增长。和 gpt-oss（窗口 128，1:1）、Gemma 4（窗口 1024，5:1）放在一起，能看出窗口长短和全局层比例怎么取舍。',
   },
   {
@@ -490,6 +509,7 @@ export const models: Model[] = [
     rope: { theta: '8,000,000', dims: '单独的 64 维（qk_rope_head_dim）' },
     position: ['rope'],
     extras: ['residual', 'rmsnorm', 'mtp'],
+    distinction: '全部采用稀疏注意力，其中 21 层独立选取索引，57 层复用选择结果。',
     highlight: '和 GLM-5.3-Flash 结构完全不同：没有线性注意力，78 层都是 MLA + DSA。57 层不自己算索引，借别层挑好的 2048 个位置，省掉大部分索引器的计算。',
   },
   {
@@ -516,6 +536,7 @@ export const models: Model[] = [
     rope: { theta: '窗口层 10,000，全局层 10,000,000', dims: '窗口层整头 192 维都转；全局层转 1/3（partial_rotary_factors）' },
     position: ['rope'],
     extras: ['residual', 'rmsnorm', 'mtp', 'vit'],
+    distinction: '每 3 层滑动窗口后接 1 层压缩稀疏 GQA，后者从压缩条目中筛选。',
     highlight: '每 4 层里 3 层只看最近 512 个 token，1 层看全部前文；全局层上再做压缩稀疏，每个 query 只挑一部分来算。没有用 MLA，每个头 192 维，64 个 query 头共用 4 组 KV。',
   },
   {
@@ -544,6 +565,7 @@ export const models: Model[] = [
     extras: ['residual', 'rmsnorm', 'qk-norm', 'hyper-connections', 'vit'],
     related: ['mtp'],
     cardLabel: { mtp: 'DFly2 草稿模型' },
+    distinction: '稀疏注意力在 MLA 输出端逐元素门控，残差流分为 4 路。',
     highlight: '组件都是站里已有的：MLA + DSA、输出门、sink、4 路残差流、mRoPE。78 层、6144 维、21 层自己算索引 57 层共用，这几个数和 GLM-5.3 一样。按 README，总参数 770B，每个 token 用 49B。',
   },
   {
@@ -577,6 +599,7 @@ export const models: Model[] = [
     extras: ['residual', 'rmsnorm', 'qk-norm', 'hyper-connections'],
     related: ['mtp'],
     cardLabel: { mtp: 'DSpark 草稿' },
+    distinction: '37 层 HCA 每 128 个位置压成一条，其余 6 层使用稀疏选择。',
     highlight: '37 个 HCA 层把远处每 128 个 token 压成一条 512 维向量，由 64 个 query 头共用。另有 6 个 MLA + DSA 层从压缩缓存中选取位置。模型使用 4 路残差流（mHC）和 DSpark 草稿。官方模型卡披露总参数 280B，每个 token 激活 14B。',
   },
   {
@@ -608,17 +631,18 @@ export const models: Model[] = [
     rope: { theta: '1,000,000', dims: '每头 128 维全部旋转' },
     position: ['rope', 'nope'],
     extras: ['residual', 'rmsnorm', 'qk-norm'],
+    distinction: '每 3 层滑动窗口后接 1 层全局注意力，每个专家的输出单独做 RMSNorm。',
     highlight: 'GQA + 滑动窗口 3:1、256 选 8 的 MoE、aux-loss-free 路由，这些组件都是前几代就有的。三处不常见：全局层不加任何位置编码（位置只由窗口层提供）；专家的激活是不带门的 ReLU²，不是 SwiGLU；每个专家的输出单独做一次 RMSNorm。按模型卡，总参数 1.1T、每个 token 用 55B，原生 1M 上下文，放出的权重是 MXFP4，发布日 2026-12-01。',
   },
 ];
 
 export const modelById = Object.fromEntries(models.map((m) => [m.id, m]));
 
-// Grouped by how prior context is handled: the overview page, the sidebar and the home-page model buttons all use this order
+// Grouped by how prior context is handled: the overview page, the sidebar and the home-page model search results all use this order
 export const archGroups: { id: Model['arch']; title: string; note: string }[] = [
   { id: 'full', title: '全注意力', note: '每层每个词都看全部前文。MLA 压的是每个词存多少数，看的仍是全部前文' },
-  { id: 'window', title: '滑动窗口 + 全局', note: '大部分层只看最近一段，少数层看全部' },
-  { id: 'sparse', title: '稀疏或压缩', note: '远处的前文只挑一部分来算（DSA），或者几个词压成一条再看（CSA、HCA）' },
+  { id: 'window', title: '滑动窗口 + 全局', note: '局部窗口与全局注意力分层使用' },
+  { id: 'sparse', title: '稀疏或压缩', note: '选择部分位置或块，或将多处前文压成一条再读取' },
   { id: 'linear', title: '线性注意力混合', note: '大部分层把前文累加进一个固定大小的状态，不存 KV，计算量随长度线性增长；少数层仍存 KV' },
 ];
 

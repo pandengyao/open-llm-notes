@@ -1,0 +1,63 @@
+---
+import { models, familyName, type Model } from '../../data/models';
+import { layerKey, variants } from '../../data/model-readings';
+import { partById } from '../../data/parts';
+import patterns from '../../data/layer-patterns.json';
+import { tone, kindAlias, byKind } from '../../data/tones';
+import zh from '../../i18n/zh';
+
+interface Props { items: Model[]; archive?: boolean }
+const { items, archive = false } = Astro.props;
+const words = zh.modelDirectory;
+const longest = Math.max(...models.map(m => m.layers));
+---
+<ul class="rows">
+  {items.map(m => {
+    const layers = (patterns as Record<string, string[]>)[m.id];
+    if (layers?.length !== m.layers || layers.some(k => !tone[k])) throw new Error(`Incomplete layer strip: ${m.id}`);
+    const kinds = [...new Set(layers)].sort(byKind);
+    const name = (id: string) => kindAlias[id]?.name ?? variants[layerKey(m, id)]?.name ?? partById[id]?.name ?? id;
+    const loop = m.loop;
+    const count = loop ? words.loop(m.layers, m.layers + (loop.to - loop.from) * (loop.passes - 1)) : words.count(m.layers);
+    return <li>
+      <a href={`${import.meta.env.BASE_URL}models/${m.id}/`} class="row" data-model={m.id}>
+        <span class="r-name">{m.name}
+          <span class="r-facts num">{count} · {m.ffn.experts ? words.experts(m.ffn.experts, m.ffn.activeExperts!) : words.dense}</span>
+          {archive && <span class="r-date">{familyName[m.family]} · <span title={words.created}>{m.released}</span></span>}
+        </span>
+        <span class="r-detail">
+          <span class="r-hl">{m.distinction}</span>
+          {m.blocksNote && <span class="r-facts">{m.blocksNote}</span>}
+          <span class="r-strip" aria-hidden="true" style={`width:${100 * layers.length / longest}%`}>
+            {layers.map(k => <span data-k={k} style={`background:${tone[k]}`} />)}
+          </span>
+          <span class="r-kinds num">{kinds.map(k => <span class="r-kind" data-k={k} style={`--kind:${tone[k]}`}>
+            <span class="sw"></span>{name(k)} {words.count(layers.filter(l => l === k).length)}
+          </span>)}</span>
+        </span>
+      </a>
+    </li>;
+  })}
+</ul>
+<style>
+  .rows { list-style: none; margin: 0; padding: 0; container-type: inline-size; }
+  .row { display: grid; grid-template-columns: clamp(12rem, 22cqi, 15rem) minmax(0, 1fr); gap: .75rem 1.5rem; padding-block: 1.45rem; border-bottom: 1px solid var(--line); }
+  .r-name { color: var(--ink); font: 700 1.125rem/1.5 var(--font-display); overflow-wrap: anywhere; }
+  .row:is(:hover,:focus-visible) .r-name { color: var(--accent); }
+  .row:is(:hover,:focus-visible) .r-hl { text-decoration: underline; text-underline-offset: .25em; text-decoration-color: var(--accent); }
+  .r-facts, .r-date { display: block; margin-top: .35rem; font: 500 var(--t-caption)/1.65 var(--font-ui); color: var(--soft); }
+  .r-detail { display: grid; gap: .78rem; min-width: 0; }
+  .r-hl { font: 500 1rem/1.8 var(--font-serif); color: var(--text); text-wrap: pretty; }
+  .r-strip { display: flex; align-items: end; gap: 2px; height: 20px; }
+  .r-strip span { flex: 1; min-width: 0; height: 100%; border-radius: 1px; }
+  .r-strip [data-k='swa'] { height: 50%; }
+  .r-kinds { display: flex; flex-wrap: wrap; gap: .55rem .65rem; }
+  .r-kind { display: inline-flex; align-items: center; gap: .4rem; padding: .2rem .42rem; border-radius: var(--r-sm); background: color-mix(in srgb, var(--kind) 10%, var(--surface)); color: var(--text); font-size: var(--t-caption); font-weight: 550; }
+  .sw { width: .6rem; height: .6rem; border-radius: 2px; background: var(--kind); }
+  .r-kind[data-k='swa'] .sw { height: .3rem; }
+  @container (width < 44rem) {
+    .row { grid-template-columns: minmax(0, 1fr); padding-block: 1.3rem; }
+    .r-strip { height: 16px; gap: 1px; }
+    .r-detail { gap: .65rem; }
+  }
+</style>

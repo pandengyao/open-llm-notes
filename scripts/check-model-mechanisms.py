@@ -9,7 +9,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 from playwright.sync_api import expect, sync_playwright
 
-SIZES = {1440: 960, 1024: 880, 768: 900, 375: 812, 320: 720}
+SIZES = {1440: 960, 1280: 900, 1024: 880, 768: 900, 375: 844, 320: 720}
 CASES = {
     'qsa': ('kv-cache/#qsa-cache', 'Qwen4-35B-A3B', 'modeling_qwen4_moe.py#L1181'),
     'csa2': ('sparse-compressed/#csa2', 'CSA2', 'inference/model.py#L562'),

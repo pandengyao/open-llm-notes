@@ -1,4 +1,5 @@
 export interface SourceNote {
+  shortTitle?: string;
   type: '原始论文' | '官方配置' | '官方实现' | '本站复算' | '教学示意';
   claim: string;
   arxiv?: string;
@@ -21,8 +22,10 @@ const qsa = 'src/transformers/models/qwen4_moe/modeling_qwen4_moe.py';
 
 export const topicEvidence: Record<string, SourceNote[]> = {
   tokenizer: [
-    paper('Sennrich 等，2015 · Subword Units', '1508.07909', '把相邻符号合并用于子词建模。字节映射、预切分规则和对话模板要另查具体分词器。'),
-    { type: '官方配置', file: { source: 'text', path: 'tokenizer.json' }, claim: 'Qwen3-0.6B 的词表和合并顺序。词表中的 token ID 不是通用的合并优先级。' },
+    { shortTitle: 'BPE 论文', ...paper('Sennrich 等，2015 · Subword Units', '1508.07909', '把相邻符号合并用于子词建模。字节映射、预切分规则和对话模板要另查具体分词器。') },
+    { type: '官方配置', shortTitle: 'Qwen3 词表', file: { source: 'text', path: 'tokenizer.json' }, claim: 'Qwen3-0.6B 的词表和合并顺序。词表中的 token ID 不是通用的合并优先级。' },
+    { type: '官方实现', shortTitle: '分词器源码', claim: '构建 BPE 时，合并规则的优先级取自 merges，合并结果的 ID 取自 vocab。',
+      link: { title: 'Hugging Face Tokenizers · serialization.rs', url: 'https://github.com/huggingface/tokenizers/blob/c5665e3c13f381d2cf619152d984951c3b2fa86e/tokenizers/tk-encode/src/models/bpe/serialization.rs#L138-L185' } },
   ],
   embedding: [
     config('text', '词表行数和每行宽度由这个检查点给出；配置并不能证明任意两个词的向量相似。'),

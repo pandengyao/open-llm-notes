@@ -112,3 +112,10 @@ Judgments learned while reviewing and revising pages that apply beyond a single 
 
 - Carry technical paints on the data role, not a subject, SVG child index, coordinate or localized label.
 - Test light and dark heat labels against the mixed cell paint, including mid-scale values and reduced-motion state changes, not just against the page canvas.
+
+## Grouped discovery and worked traces (2026-12-17)
+
+- In an illustrated index, let the family size determine only how many shared tracks it occupies, not the scale of each illustration.
+- When a trace stores the next operation, attribute the resulting state to the previous transition and recompute the completed count from the symbols remaining.
+- An input token's function in a rendered prompt is not its tokenizer `special` flag.
+- Test native fragment jumps after history restoration and inspect the selection indicator during the first frames, including with reduced motion enabled.

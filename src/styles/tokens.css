@@ -41,13 +41,13 @@
 
   /* Faint rules are for scaffolding. Use the stronger edge for meaningful outlines. */
   --fig-edge: #60778a;
-  --tone-compress: #254f71;
-  --tone-reindex: #416a8c;
-  --tone-reuse: #5b7e9b;
-  --tone-linear: #747325;
-  --tone-window: #79838c;
-  --tone-sparse: #677581;
-  --tone-latent: #4c5e6b;
+  --tone-compress: #174993;
+  --tone-reindex: #275fb6;
+  --tone-reuse: #4a73ad;
+  --tone-linear: #797211;
+  --tone-window: #62748b;
+  --tone-sparse: #a53c72;
+  --tone-latent: #435771;
 
   /* Numeric labels on continuous ink scales. The crossover is where black
      and white offer equal contrast, not a threshold on the underlying data. */
@@ -141,10 +141,8 @@
   --space-8: 2rem;
   --space-12: 3rem;
   /* Plates keep a readable 240 × 150 drawing even on a four-column shelf. */
-  --atlas-min: 17rem;
   --atlas-gap: clamp(1rem, 1.6vw, 1.5rem);
   --atlas-row: clamp(1.5rem, 2.1vw, 2rem);
-  --atlas-tracks: repeat(auto-fill, minmax(min(100%, var(--atlas-min)), 1fr));
   --plate-ratio: 8 / 5;
   --plate-max: 23rem;
   --reading-line: 72ch;
@@ -237,13 +235,13 @@
   --fig-line: #637890;
   --fig-fill: #303e51;
   --fig-edge: #839ab2;
-  --tone-compress: #a5d7ff;
-  --tone-reindex: #80b7de;
-  --tone-reuse: #6893b4;
-  --tone-linear: #c2bf6a;
-  --tone-window: #8093a7;
-  --tone-sparse: #90a3b6;
-  --tone-latent: #b3c4d7;
+  --tone-compress: #bad7ff;
+  --tone-reindex: #90baff;
+  --tone-reuse: #719ae4;
+  --tone-linear: #dace64;
+  --tone-window: #98acc5;
+  --tone-sparse: #f28bbb;
+  --tone-latent: #aec5dc;
 
   --heat-on-low: #ffffff;
   --heat-on-high: #000000;

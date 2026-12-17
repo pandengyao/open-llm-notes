@@ -12,7 +12,7 @@ const hasPlate = Object.hasOwn(plates, id);
 if (!hasPlate && locale !== 'zh') throw new Error(`Missing localized thumbnail: ${locale}/${id}`);
 ---
 <span class="plate" data-thumbnail={id} aria-hidden="true">
-  {hasPlate ? <MechanismPlate id={id as PlateId} locale={locale} /> : <Fragment set:html={figure(id, locale, variant)} />}
+  {hasPlate ? <MechanismPlate id={id as PlateId} locale={locale} /> : <Fragment set:html={figure(id, locale, variant, 1.04)} />}
 </span>
 <style>
   .plate {
@@ -23,10 +23,11 @@ if (!hasPlate && locale !== 'zh') throw new Error(`Missing localized thumbnail: 
   .plate > :global(svg), .plate > :global(.mechanism) {
     display: block; width: 91%; height: auto; min-width: 0;
   }
-  /* Give the smallest catalog tracks a little more drawing area without
-     dropping the safety margin or scaling the text independently. */
+  /* At the smallest track width the legacy canvas already includes its
+     safety margin. Preserve aspect ratio and leave room for the mat edge. */
   @container (max-width: 17rem) {
-    .plate > :global(svg), .plate > :global(.mechanism) { width: 96%; }
+    .plate > :global(svg) { width: 98%; }
+    .plate > :global(.mechanism) { width: 96%; }
   }
   :global(a:is(:hover, :focus-visible, :target)) .plate { border-color: var(--accent-line); }
 </style>

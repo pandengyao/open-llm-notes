@@ -49,3 +49,13 @@
 **Where.** `plates.ts`, `tones.ts`, the shared model picker and legend. The Ergo positional-label question and earlier article reviews are independent.
 
 **Status: Open for discussion.** Local visual evidence only, pending human review. Prior content, approval and release statuses are unchanged.
+
+## 2026-12-17 · One selection, two directory views
+
+**Question.** Can a reader see the same picks in the body and sidebar, then compare all archived layer patterns without losing a bookmark?
+
+**Answer.** Both views use `ModelRows.astro`. The first projects `featuredModels()` in display order; the archive still follows `archGroups`. With no picks the archive is the only view. Native fragments select the archive or one of its four families. A pending smooth history restoration could override a keyboard jump, so directory navigation is instantaneous. The selected underline was initially transparent during the global reduced-motion border transition; it now changes atomically. Layer and legend colors encode context access, not vendors. Window-only layers are half-height. Inkling 2 Mini has 24 sets of layer weights and 48 layer executions; the strip does not triple-count the loop. Nemotron excludes MoE-only blocks and says so explicitly.
+
+**Evidence.** On 2026-12-17, retrieved only the official `config.json` at each [**pinned revision**](../../src/data/model-config-evidence.json). Replaying the [**per-checkpoint derivations**](../../scripts/fetch_layer_patterns.py) reproduced all 22 ordered strips, not just counts. The eight featured configuration objects also matched the [**earlier implementation review**](model-mechanisms.md). The new `distinction` fields use these pins and existing profile notes. The DeepSeek profile remains the generic repository at its recorded commit, not the 1017 variant. No benchmark, selection review or reranking was performed.
+
+**Status: Resolved** for directory access. Checked the real list and isolated empty, one-item and full-archive selections, including a formerly featured model in ordinary search. Tested profile links, archive fragments, back/forward, reload, drawer and keyboard access. Stable-frame sampling is not physical-device testing. The prior Ergo, QSA, KV, VLM and narrow-table issues remain independent.

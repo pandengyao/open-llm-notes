@@ -16,7 +16,7 @@ interface Tensor { dtype: string; shape: number[] }
 interface Manifest { sources: Record<string, Source>; screenshots: Record<string, Capture> }
 interface Observations {
   tensors: Record<string, Record<string, Tensor>>;
-  tokenizer: { ids: number[]; decoded: string[]; pieces: string[]; prompt: string };
+  tokenizer: { message: { role: string; content: string }[]; ids: number[]; decoded: string[]; pieces: string[]; prompt: string };
   examples: Record<string, { stdout: string; sha256: string }>;
   versions: Record<string, string>;
 }

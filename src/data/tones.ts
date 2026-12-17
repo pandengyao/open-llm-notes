@@ -1,10 +1,6 @@
-// Colors for each attention type on the layer strip. Types fall into three classes by how the layer handles prior context, one hue per class, with shades distinguishing types within a class:
-// - No compression of past entries (GQA, MLA, DSA): neutral ink. MLA changes how entries are stored and DSA computes over only a selected subset, so both use lighter ink.
-// - Compress distant context first, then attend (CSA, HCA): gray-blue.
-// - Linear attention, which stores no KV, only a fixed-size state (Gated DeltaNet, KDA): olive. Not the residual purple, and not warm brown (too close in hue to the K orange).
-// SWA cells are drawn half-height: it only sees a recent span, so it stands apart at a glance from layers that see all prior context.
-// K orange and V green are off-limits here: in figures they are reserved for K and V.
-// Shared by the home-page architecture diagram, the models overview and model pages.
+// One palette for the directory, profile and interactive diagram. Color encodes
+// context access, never vendor: ink for dense access, berry for selection,
+// blue for compression, olive for recurrence. Window-only layers are half-height.
 export const tone: Record<string, string> = {
   gqa: 'var(--fig-ink)',
   mla: 'var(--tone-latent)',
@@ -17,13 +13,11 @@ export const tone: Record<string, string> = {
   hca: 'var(--tone-reuse)',
   swa: 'var(--tone-window)',
   'gated-deltanet': 'var(--tone-linear)',
-  // KDA and Gated DeltaNet are the same class and share a shade; one step lighter would have almost the same lightness as DSA's gray, which color-vision-deficient readers could not tell apart
   kda: 'var(--tone-linear)',
   // Mamba-2 belongs with linear attention (“fixed-size state, no KV”): same hue, one step lighter to separate it from Gated DeltaNet
   mamba: 'color-mix(in srgb, var(--tone-linear) 89%, var(--surface))',
   // MiniMax's block-sparse attention is the same kind as QSA (selects by block), so it gets the same color
   'block-sparse': 'var(--tone-sparse)',
-  // Step-5's global layers: compressed sparse attention on top of GQA, i.e. “compress, then select”, so gray-blue
   'sparse-gqa': 'var(--tone-compress)',
 };
 

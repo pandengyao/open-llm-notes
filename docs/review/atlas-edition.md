@@ -43,3 +43,13 @@ Use the actual port of the local production preview. The last command requires P
 **Status: Resolved** for the implementation changes. Human verification of new essence sentences is not implied.
 
 **Release path.** The existing main-branch workflow builds from the lockfile, runs the required checks and deploys the static artifact. Keep the previous successful revision available. If rollback is needed, revert only the release commits in reverse order, run the same gates and publish the revert through the same workflow; do not reset or force-push a shared branch. Recheck the published paths and anchors after rollback.
+
+## 2026-12-17 · Article groups versus mechanism groups
+
+**Question.** Why did a diagram change width or switch to a side caption when a neighboring family had a different number of entries?
+
+**Answer.** The old `data-count` rules sized each segment independently. `Catalog.astro` and `ArticleAtlas.astro` now use ordinary ordered grid placement and inherited tracks: item count limits a group's span, not the size of a cell. No dense placement. The subject catalog expands the components of merged articles. `sectionCaptions` reads their actual MDX headings by stable slug; model-specific names, comparison scopes and notes are a separate `PartCard` path. `Thumb` retains the viewBox and makes better use of small mats.
+
+**Verification.** On a local production build, followed every home group, article and merged section (19 + 52 + 15) to its rendered heading, returning after each. The 62 subject entries matched the expanded home links. Checked six viewport widths (1440, 1280, 1024, 768, 375, 320), both themes and both desktop sidebar states. Across 48 subject layouts, frame width spread was at most 0.016 CSS px; no label intersections or clipped text were detected by bounding-box checks. The 1280 px subject catalog uses two side-caption columns with the rail open and four stacked-caption columns with it closed. These are observations, not breakpoints based on viewport width.
+
+**Status: Resolved** for the layout and linked headings. A live dev process temporarily retained stale MDX metadata; a fresh dev start and static build were checked separately. Browser checks must use an immutable copy of the build if another build is running: an intermediate rebuild briefly removed the profile under test. No inherited article findings or editorial flags were changed.

@@ -4,22 +4,21 @@ import PlateTitle from './PlateTitle.astro';
 import { sectionOf } from '../../data/nav';
 import { partById } from '../../data/parts';
 import { titleForPart } from '../../lib/titles';
-import { pathOf, articleOf } from '../../data/articles';
+import { pathOf } from '../../data/articles';
 import { cardScope, modelPath, variants } from '../../data/model-readings';
 import { rich, richTitle } from '../../lib/rich';
 import type { PlateId } from '../../i18n/plates';
 import type { Locale } from '../../i18n';
 
-interface Props { id: string; ready: boolean; note?: string; variant?: string; plate?: PlateId; label?: string; model: boolean; contrast?: boolean; locale: Locale }
-const { id, ready, note, variant, plate, label, model, contrast = false, locale } = Astro.props;
+interface Props { id: string; ready: boolean; caption?: string; note?: string; variant?: string; plate?: PlateId; label?: string; model: boolean; contrast?: boolean; locale: Locale }
+const { id, ready, caption, note, variant, plate, label, model, contrast = false, locale } = Astro.props;
 const target = model ? variants[id] : undefined;
 const topic = target?.topic ?? id;
 const p = partById[topic];
 if (!p) throw new Error(`Missing reading target: ${id}`);
-const title = target?.link ?? (ready ? await titleForPart(topic) : undefined);
+const title = target?.link ?? caption ?? (ready ? await titleForPart(topic) : undefined);
 const legacy = target?.legacy ?? (model && id === 'mrope' ? 'rope' : id);
-const href = contrast && id === 'mtp' ? pathOf('mtp', 'draft-contrast') : modelPath(id);
-const detail = model || articleOf[id];
+const href = !model ? pathOf(id) : contrast && id === 'mtp' ? pathOf('mtp', 'draft-contrast') : modelPath(id);
 ---
 <a class="card" data-domain={model ? sectionOf(topic) : undefined} href={import.meta.env.BASE_URL + href}
     data-mechanism={model ? id : undefined} data-reading={model ? contrast ? 'contrast' : target ? 'variant' : 'principle' : undefined}
@@ -29,14 +28,13 @@ const detail = model || articleOf[id];
     <Thumb id={plate ?? target?.plate ?? id} variant={variant} locale={locale} />
   </span> : <Thumb id={id} variant={variant} locale={locale} />}
   <span class="body">
-    {detail && <strong set:html={rich(label ?? target?.name ?? p.name)} />}
+    {model && <strong set:html={rich(label ?? target?.name ?? p.name)} />}
     {model && <span class="note" set:html={rich(note ?? `通用问题：${p.question}`)} />}
-    {detail ? <span class="go" set:html={richTitle((contrast ? '对照：' : '') + (title ?? p.name))} /> : <span><PlateTitle title={title ?? p.name} /></span>}
+    {model ? <span class="go" set:html={richTitle((contrast ? '对照：' : '') + (title ?? p.name))} /> : <span><PlateTitle title={title ?? p.name} /></span>}
   </span>
 </a>
 <style>
   .card { display: block; min-width: 0; }
-  @container (max-width: 35rem) { .card { width: min(100%, var(--plate-max)); margin-inline: auto; } }
   .body { display: grid; gap: var(--space-1); margin-top: var(--space-3); line-height: 1.6; text-wrap: pretty; overflow-wrap: anywhere; }
   strong { color: var(--ink); font: 650 var(--t-object)/1.45 var(--font-ui); }
   .note, .go { font-size: var(--t-ui); font-weight: 450; }

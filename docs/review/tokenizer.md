@@ -245,3 +245,15 @@ Question from the user (2026-12-11): does running the tokenizer require the real
 **Where.** [**字节级 BPE：合并优先级与 token ID**](../../src/content/topics/zh/tokenizer.mdx) · **重叠符号对的优先级** and `#python-example`. Trace: `tokenizer`; upstream replay: `scripts/observations/tokenize.py`.
 
 **Status: Resolved.** [Shared checks and scope](atlas-edition.md). This is not an essence verification.
+
+## 2026-12-17 · Training counts, encoding spans and prompt roles
+
+**Question.** Can a reader reconstruct the first tie, the completed merges and the twelve template positions, then try a new input without passing through a second summary?
+
+**Answer.** Figure 4 now renders the actual weighted corpus and first hit spans. Both `es` and `st` occur nine times, with the local lexicographic convention breaking ties in rounds 1, 3, 5, 6 and 8. Recomputed lengths: 79, 70, 61, 54, 47, 41, 35, 29, 26. Figure 5 attributes the *previous* transition's rule to its result. The real example begins with a space; four snapshots show 0, 4, 8 and 11 completed merges. Fixed character tracks stay aligned; a bold edge identifies spans new since the last displayed state. Figure 12 separates structural roles from vocabulary flags: four content pieces plus three boundaries, two role names, five newline pieces and two thinking markers. Only the three boundary occurrences have the special flag.
+
+**Source replay, 2026-12-17.** Downloaded five non-weight files (`config.json`, `tokenizer_config.json`, `tokenizer.json`, `merges.txt`, `vocab.json`) at [**Qwen3-0.6B c1899de**](https://huggingface.co/Qwen/Qwen3-0.6B/tree/c1899de289a04d12100db370d81485cdf75e47ca). All five SHA-256 digests matched the [**manifest**](../../public/observations/sources.json). Local Transformers 5.17.0 and Tokenizers 0.23.2 reproduced the [**recorded script**](../../scripts/observations/tokenize.py) stdout, prompt, IDs, raw symbols and decoded pieces. The [**pinned tokenizer implementation**](https://github.com/huggingface/tokenizers/blob/c5665e3c13f381d2cf619152d984951c3b2fa86e/tokenizers/tk-encode/src/models/bpe/serialization.rs#L138-L185) enumerates merges separately from vocabulary lookup. No model weights or inference were needed.
+
+**Where.** `tokenizer.mdx`, `TkFigure`, `TokenReadout`, `tokenizer-story.ts` and the tokenizer tutorial tests. The MDX owns the closing experiment and the single Embedding link. `Topic` and `TopicEvidence` retain the normal ending elsewhere. Existing claim anchors still open the exact quoted correction and the knowledge index includes the implementation link. SFT belongs next to the template, not in a second reading list.
+
+**Status: Resolved** for the illustrated trace and local navigation. Both the official tokenizer and browser worker returned 285 for `is` and 374 for ` is`. From the default workbench bottom through the public footer measured about 550 CSS px at 375 × 844. No article or essence approval is implied. The aligned ASCII examples are not a general-purpose segmentation display for arbitrary Unicode.

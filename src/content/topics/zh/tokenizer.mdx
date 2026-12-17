@@ -15,25 +15,17 @@ import TraceFigure from '../../../components/common/TraceFigure.astro';
 import TkFigure from '../../../components/common/TkFigure.astro';
 import TokenizerWorkbench from '../../../components/widgets/tokenizer/TokenizerWorkbench.svelte';
 
-把“我喜欢吃苹果。Tokenization is unbelievably useful.”交给 Qwen3，分词器返回 11 个整数，前三个是 109366、99405、104167。
-
-这些整数叫 token ID。把文本切成片段、再映射成 ID，就是分词（tokenization），做这件事的程序叫分词器（tokenizer）。
-
-图 1 里，“我喜欢”三个字合成一个 token，“吃”却独占一个 token。`Token|ization` 恰好在词根后切开，`unbelie|vably` 却没有沿着前后缀切。分词器依据什么决定这些边界？
+图 1 中，[**Qwen3-0.6B**](https://huggingface.co/Qwen/Qwen3-0.6B/tree/c1899de289a04d12100db370d81485cdf75e47ca) 把“我喜欢”三个字合成一个 token，“吃”却单独占一个。`Token|ization` 的边界恰好落在词根后，`unbelie|vably` 却不符合构词法。分词器（tokenizer）如何确定边界，再把每段映射为词表中的整数（token ID）？
 
 ## 切分粒度：字节、字符与词
 
-最直接的想法是选一种单位，给每种可能的单位分配一个 ID。单位一旦选定，麻烦就跟上来。
+把同一句话分别按字节、字符、词和子词切分，序列长度和词表大小会怎样变化？
 
 <TkFigure id="fig2" label="图 2　同一句话的四种切法" />
 
-按字节切，词表只要 256 项，任何文本都能表示，代价是这句话散成 57 个 token。token 越多，模型要处理的位置越多，算得越慢、越占显存；同样大的上下文窗口，切得越碎，能放进去的原文越少。
+按字节切只需 256 个符号，但这句话占 57 个位置。上下文窗口固定时，序列越长，能容纳的原文越少。按图 2 的词边界只需 10 个位置，但有限词表不可能收齐所有人名、拼写变体和代码标识符。如果未收录的词都映射成同一个未知词（UNK），原文就无法还原。
 
-按词切只要 10 个 token，比 BPE 还省。但词表要收下所有可能出现的词，run、runs、running 各占一项；新词、错别字、人名、代码标识符总有漏网的，漏了只能给一个“未知词”（UNK）ID，原文的区别直接丢掉。中文没有空格，按词切之前还得先做一次中文分词，多一道工序。
-
-两端都不通，就取中间：常见的串合成一个 token，少见的串拆成几个更小的 token，最细到一个字节。这句话切成 11 个 token，和按词切差不多短，又不需要“未知词”。这条路叫字节级 BPE——退到字节是它的具体做法，不是所有 BPE 都这样（表 2 里有从字符开始的）。
-
-哪些串算常见、该拆到什么程度？BPE 的做法是统计次数。数之前，先定下最小的单位。
+**字节级 BPE（byte pair encoding）** 从字节开始，把常见的相邻符号合成新符号。本例最后只需 11 个位置；即使没有匹配的合并规则，原有字节仍可表示。BPE 也可以从字符开始，区别见表 2。
 
 ## 起点：256 个字节
 
@@ -41,65 +33,51 @@ import TokenizerWorkbench from '../../../components/widgets/tokenizer/TokenizerW
 
 <TkFigure id="fig3" label="图 3　字符拆成 UTF-8 字节" />
 
-为什么不从字符开始？以字符为起点，代价比看上去大。只收训练语料里见过的字符，没见过的字就表示不了；预先收下所有字符，起点是十几万项（Unicode 已收录超过 15 万个字符），而且每年都在增加。字节只有 256 种，任何 UTF-8 文本都拆得开。
+从字符开始，训练时没见过的字符就需要额外的回退机制。从字节开始，常用汉字起初要占三个位置，但可以用同一套规则合成更长的符号。
 
-代价是一个汉字一开始要占 3 个 token，比按字符切还长。这是起点，后面再合。
-
-这 256 个字节在词表文件里按一套固定映射写成可打印字符：空格写成 `Ġ`，换行写成 `Ċ`。token ID 也不等于字节值——`vocab.json` 的第一项是 `"!": 0`，不是字节 0。
+GPT-2 的字节级 BPE（Radford 等，2019）把字节映射为可打印字符。这个检查点也用 `Ġ` 表示空格，`Ċ` 表示换行。字节值和 token ID 不同：`vocab.json` 中 ID 0 对应 `!`，而非字节 0。
 
 ## BPE 训练：贪心合并相邻符号对
 
-训练的是分词器，学的是合并规则；此时还没有语言模型，没有任何 token 有向量。BPE 做的事很朴素：数语料里哪两个相邻的片段最常挨在一起，把它们合成一个，记下来；然后再数，再合并。
+**训练时按频次选符号对，编码时按学到的顺序应用规则。** 先看训练。图 4 的教学语料从字母开始，只统计词内相邻对，学满 8 条规则就停。每个词按出现次数加权，所以初始符号数为 $3\times5+5\times2+6\times6+6\times3=79$。
 
-真实语料大得多。先用四个词的小语料手算八轮：
+`newest` 和 `widest` 的末尾都有 `est`，每次出现各贡献一对 `e, s` 和一对 `s, t`。两对的频次都是 $6+3=9$。它们共用中间的 `s`，不能同时合并。本例并列时按符号对的字典序取最小者，先合出 `es`。这是本例的约定，不是 BPE 的统一规定。
 
-<TkFigure id="fig4" label="图 4　在小语料上训练 BPE" />
+<TkFigure id="fig4" label="图 4　在小语料上训练 BPE" caption="蓝框为初始字母，绿框为已学符号，黄框为本轮产物。右侧列出剩余符号数和本轮减少量。" />
 
-为了看得清楚，这里做了三个简化：从字母而不是字节开始；只数每个词内部的相邻对，不跨词（真实分词器用后面要讲的预切分划这个边界）；学满 8 条规则就停（真实训练也是事先定好词表大小，学够就停）。
+第一轮后，`s, t` 不再相邻，新的相邻对 `es, t` 出现 9 次。第二轮由此得到 `est`。第 3、5、6、8 轮也有并列，沿用同一约定，最终剩 26 个符号。
 
-最右一列“语料剩几个符号”：每合并一处，序列就少一个符号。第 1 轮 e+s 出现 9 次，语料从 79 个符号减到 70 个；第 8 轮 dest 只出现 3 次，就只减 3 个。出现次数最多的一对，通常就是让这一步缩得最多的一对。
-
-“通常”要打折扣。重叠的情况会少掉一些：aaa 里两对 aa 是重叠的，不能同时合并。这一步合并得最多，也不代表最后符号数最少。这是贪心策略，每一步只看眼前。BPE 本来是数据压缩算法（Gage，1994），压缩允许贪心；后来才被用来切词（Sennrich 等，2016）。
+**出现次数不一定等于减少量。** `aaa` 里有两对重叠的 `a, a`，实际只能合并一次。每轮只选当前最高频的符号对，也不保证最终序列最短。这种贪心压缩方法源于 Gage（1994，<cite>A New Algorithm for Data Compression</cite>）；Sennrich、Haddow 和 Birch 将它用于子词建模（ACL 2016，[**arXiv:1508.07909**](https://arxiv.org/abs/1508.07909)）。
 
 训练留下**有先后顺序的合并规则表**。它和词表回答两个不同的问题：哪一对优先合并？合并后的符号对应哪个 token ID？在 Qwen3-0.6B 的文件里，两种顺序恰好一致：基础字节占用 ID 0–255，从 $1$ 开始数，第 $n$ 条规则的合并结果对应 ID $255+n$。这不是 BPE 对词表的要求。
 
 ## 分词器的文件组成
 
-规则表要存进模型仓库。Qwen3-0.6B 的 `c1899de` 提交把分词定义和运行选项分开保存。
+Qwen3-0.6B 的 `c1899de` 提交同时提供完整定义和分开的词表、合并规则。
 
 <p class="table-caption"><span class="cap-num">表 1</span>Qwen3-0.6B 仓库里和分词有关的文件</p>
 
-| 文件 | 里面是什么 | 谁读它 |
+| 文件 | 里面是什么 | 读取场景 |
 |---|---|---|
-| `tokenizer.json` | 完整定义：规范化（NFC）、预切分正则、BPE 的 `vocab` 和 `merges`（151,387 条）、直接加进去的 26 个 token、解码器 | fast |
-| `merges.txt` | 只有规则表：跳过版本声明，每行一对，越靠前越先合并 | slow |
-| `vocab.json` | 只有词表：token 字符串到 ID 的映射，151,643 项 | slow |
+| `tokenizer.json` | 完整定义：规范化（NFC）、预切分正则、BPE 的 `vocab` 和 `merges`（151,387 条）、直接加进去的 26 个 token、解码器 | 直接加载 |
+| `merges.txt` | 只有规则表：跳过版本声明，每行一对，越靠前越先合并 | 从两份文件构造 |
+| `vocab.json` | 只有词表：token 字符串到 ID 的映射，151,643 项 | 从两份文件构造 |
 | `tokenizer_config.json` | 运行参数：最大长度、eos 与 pad 标记、对话模板和附加 token | 加载时 |
 | `config.json` | 模型侧的 `vocab_size`（151,936）和 `eos_token_id` | 模型 |
 
-三个容易出错的地方：
+**直接加载 `tokenizer.json` 时，修改旁边的 `merges.txt` 不会改变切分结果。** 如果改用 `vocab.json` 和 `merges.txt` 构造 BPE，就要保证这两份文件与完整定义一致。图 12 后的 Python 实验逐项比较了这份提交的两套文件。
 
-- **读取入口决定哪份规则生效。** 直接从 `tokenizer.json` 构造分词器时，单独修改 `merges.txt` 不会生效。
-- **两份规则必须对得上。** 若加载器改为从 `merges.txt` 与 `vocab.json` 构造 BPE，文件不一致可能让相同输入得到不同结果。具体后端由实现和版本决定，不能只凭一个开关判断。
-- **`tokenizer_config.json` 主要是运行参数。** 它也会影响切分：`added_tokens_decoder` 记着哪些串整体匹配、哪些算 `special`。Qwen3-0.6B 里：`model_max_length` 是 131072，`add_bos_token` 是 `false`，`eos_token` 是 `<|im_end|>`，`pad_token` 是 `<|endoftext|>`，另有一份 `chat_template`。同一个分词器配不同配置，模型看到的提示词不一样。
-
-两套文件的来历：GPT-2 时代的分词器就是 `vocab.json` 加 `merges.txt`；后来 Hugging Face 的 `tokenizers` 库（Rust 实现，即 fast 分词器）把规则合成一个 `tokenizer.json`，旧文件保留给 slow 分词器。这个仓库里 `tokenizer.json` 是最全的一份。
+`tokenizer_config.json` 则决定如何组装输入。例如，`added_tokens_decoder` 指定哪些字符串整体匹配，`chat_template` 决定正文前后还会出现哪些标记。
 
 ## 编码：按合并规则重放
 
-切新文本不再数次数，只查表：**在当前所有相邻对里，找排名最靠前的那条规则，合并；再找，直到没有能用的规则。**
+对每个预切分词，找出当前相邻对中优先级最高的规则，合并后重新检查相邻关系，直到没有规则可用。这里讨论未启用 BPE-dropout 的确定性编码。相同规则有多处匹配时，本例从左向右合并不重叠的匹配。
 
-为什么不挑最长的片段，或者找 token 最少的切法？两个能合并的相邻对可能共用中间同一个 token，先合哪边会改变后面还能合什么。按训练时的先后定优先级，就是把训练时的合并顺序原样搬过来。同一规则在几处都能用时从左往右合并，重叠的两处不能同时合（Qwen3 把 aaaaa 切成 aaaa 和 a）。规则定死以后，同一段输入每次切出来都一样，推理时才能稳定对上训练时用的 ID。训练时可以反过来故意让切法随机（BPE-dropout），那是正则化手段。
+<TkFigure id="fig5" label="图 5　同一输入位置在合并前后的归属" />
 
-先切一个语料里没出现过的词 lowest，再换一个长单词：
+**教学词表。** `lowest` 不在训练语料中，但 `e, s` 和 `l, o` 都有规则。前者排第 1，后者排第 3，所以先合出 `es`，再按第 2 条合出 `est`，最后用第 3、4 条得到 `low`。没有把 `low` 和 `est` 合在一起的规则，编码在两个符号处停止。
 
-<TkFigure id="fig5" label="图 5　按规则表切新文本" />
-
-lowest 没在语料里出现过，但 low 和 est 都学过，于是切成 low + est。实在没有能用的规则，就停在单个字节。
-
-unbelievably 停在 unbelie + vably：规则表只记录训练时哪一对先合并，不懂构词法，不知道 un- 是前缀、-ably 是后缀，所以不会按 un / believ / ably 拆。
-
-对图 5 的规则表，新符号只能出现在后续学到的规则中。所以每次合并后，新出现的候选规则不会比刚用过的规则更靠前；同一条规则可以在不同位置重复使用。
+**真实词表。** 图 5 的第二组输入在 `unbelievably` 前有一个空格。Qwen3-0.6B 用 11 次合并把 13 个初始符号缩成 `␣unbelie`（38937）和 `vably`（88134）。空格归入第一个 token；去掉它就是另一段输入。
 
 <h3 id="worked-example">重叠符号对的优先级</h3>
 
@@ -107,7 +85,7 @@ unbelievably 停在 unbelie + vably：规则表只记录训练时哪一对先合
 
 <TraceFigure locale="zh" id="tokenizer" caption="图 6　两个候选都需要中间的 b。只交换规则的优先级，最终的两个 token ID 都会改变。" />
 
-甲先合并 `ab`，此时只剩 `ab` 和 `c`，不能再合并 `bc`，输出 $[8,3]$。乙先合并 `bc`，输出 $[1,6]$。如果总选 token ID 较小的合并结果，两次就都会选 `bc`，与图 6 的第一行矛盾。实际实现分别读取 `merges` 中的顺序和 `vocab` 中的 ID。这个例子只用两条规则，Qwen3-0.6B 则有 151,387 条。
+甲先合并 `ab`，此时只剩 `ab` 和 `c`，不能再合并 `bc`，输出 $[8,3]$。乙先合并 `bc`，输出 $[1,6]$。如果总选 token ID 较小的合并结果，两次就都会选 `bc`，与图 6 的第一行矛盾。[**Hugging Face Tokenizers 的 BPE 实现**](https://github.com/huggingface/tokenizers/blob/c5665e3c13f381d2cf619152d984951c3b2fa86e/tokenizers/tk-encode/src/models/bpe/serialization.rs#L138-L185) 分别读取 `merges` 中的顺序和 `vocab` 中的 ID。这个例子只用两条规则，Qwen3-0.6B 则有 151,387 条。
 
 <p class="python-note" id="python-example"><strong>教学简化版</strong>　这里只重放一个预切分词内的规则，按优先级重选相邻对，不做规范化、字节映射或跨词合并。</p>
 
@@ -141,103 +119,82 @@ assert encode(rules[::-1]) == [1, 6]
 
 随后，`tokenizer.json` 的 `pre_tokenizer` 用正则表达式划出**预切分词**（pre-token）。图 7 中，一串字母（包括汉字）前可以带一个既不是字母、也不是数字或换行的字符，例如空格；数字每次只匹配一位。正则还单独处理标点、英语缩写和空白。一个预切分词可以产生多个 token。
 
-这一步排除了不少组合。dog. 先分成 dog 和句号两个预切分词，词表里就不会出现“dog.”“dog!”“dog?”，dog 不必和每种标点各学一遍。
-
-标点也不总被隔开。这句话里的“。”满足“字母串前面带一个字符”的条件，和 Tokenization 落进了同一个预切分词。落在同一个预切分词里只是**允许**合并；规则表里没有能把“。”和后面字母合起来的规则，所以它最后还是自己一个 token。允许合并和实际合并是两件事。
-
-边界一旦划下，跨边界的组合再常见也合不起来。数字一位一个预切分词，2026 永远是 4 个 token，规则表里学不到“2026”，哪怕它在语料里出现几百万次。
-
-规则表要学多长？Qwen3 的 `tokenizer.json` 里 `merges` 有 151,387 条。少学一些会怎样？
+**允许合并不等于一定合并。** `dog.` 被分成 `dog` 和句号，不能跨边界合并。图 7 中的“。”却与 `Tokenization` 属于同一个预切分词，只是没有匹配的规则，最后仍单独成一个 token。数字每位自成一个预切分词，因此这里的 `2026` 占四个位置。
 
 ## 词表规模与序列长度
 
 <TkFigure id="fig7" label="图 8　可用规则条数与 token 数" />
 
-横轴是可用的规则条数，纵轴是这句话切出的 token 数。一条规则不用，57 个字节就是 57 个 token；全部放开，降到 11。曲线用这句话自己的 57 个字节算的：46 次合并、用到 46 条规则，不是示意。
+对图 1 的句子，禁用合并时有 57 个字节符号。逐步开放 151,387 条规则，只有能匹配当前相邻对的规则才改变序列。全部开放时，共合并 46 次，剩 11 个 token。
 
 图 8 只改变编码时可用的规则，并没有缩小现有模型。在设计新模型时，若不考虑对齐填充，词表每增加一项，宽度为 $d$ 的嵌入矩阵就多 $d$ 个参数，完整词表投影也要多算一个分数。Qwen3-0.6B 的嵌入矩阵有 151,936 行、1,024 列，约 1.56 亿个参数，占全部参数的 26%（输出层与嵌入层共享权重）。缩短输入序列的收益，要和词表投影及参数存储的成本一起衡量。
 
 ## token ID 与嵌入矩阵
 
-分词的结果是一串 token ID。ID 本身没有含义，它就是嵌入矩阵的行号：模型拿 104167 去取嵌入矩阵的第 104167 行，得到“苹果”的向量。
+“苹果”的 token ID 是 104167。模型用它作为从零开始的行索引，从嵌入矩阵取出一个 1,024 维向量。两个 ID 数值接近，不代表对应向量相似。
 
 <TkFigure id="fig8" label="图 9　token ID 就是嵌入矩阵的行索引" />
 
-0–255 是基础字节；256–151,642 是合并产生的 token，ID 越小，对应的合并规则学得越早。这些行里的数值是训练语言模型时学出来的，和分词器的训练没有关系。分词器只决定怎么切、给每个 token 分配什么 ID；向量是什么样，是模型自己的事。
+分词器决定行索引，语言模型训练决定行向量。图 9 取自 Qwen3-0.6B 的 `c1899de` 提交。换分词器后，即使 ID 不越界，同一个 ID 也可能指向含义不同的行。
 
-所以分词器和模型必须配套：同一个 ID 换一个分词器，可能指向另一个 token，模型取到的那一行就完全不对了。微调、部署时分词器文件要跟着模型走。
-
-`config.json` 的 `vocab_size` 是嵌入矩阵的行数（151,936），比分词器的 151,669 个 token 多 267 行。多出来的行没有对应的 token：正常分词不会产生这些 ID，但输出层和嵌入共用这张表，打分时仍会算到它们，生成时一般要屏蔽。真正会出错的是反过来——分词器给出的 ID 超出矩阵的行数，取那一行就越界了。
+这个检查点的 `vocab_size` 为 151,936，比分词器可生成的 151,669 个 ID 多 267 行。正常编码不会索引这些行，但共享权重的输出层仍会为它们计算分数；能否生成这些 ID 取决于解码时的屏蔽策略。反过来，若输入 ID 大于等于矩阵行数，查表才会越界。
 
 ## 特殊 token
 
-基础词表到 ID 151,642 为止。之后是 26 个额外添加的 token（added token），由 `tokenizer.json` 的 `added_tokens`、`tokenizer_config.json` 的 `added_tokens_decoder` 记录，ID 从 151,643 到 151,668。**额外添加的 token 不一定是特殊 token**（special token）。
+Qwen3-0.6B 的基础词表到 ID 151,642 为止。随后 26 个 ID 直接指定给附加 token（added token），不经过 BPE 合并。其中只有 14 个标为 `special`，例如 `<|im_start|>` 和 `<|im_end|>`。其余 12 个包括 `<think>` 和 `</think>`，解码时设置 `skip_special_tokens=True` 也不会将它们删除。
 
-26 个里只有 14 个标了 `special`（`<|endoftext|>`、`<|im_start|>`、`<|im_end|>`、`<|vision_start|>`、`<|image_pad|>` 等）；其余 12 个（`<tool_call>`、`<|fim_prefix|>`、`<think>` 等）不算特殊 token，`skip_special_tokens` 不会跳过它们。26 个的共同点是 ID 直接指定、不是 BPE 合并产生的，有两个性质：
-
-- **整体匹配。** 输入里出现 `<|im_start|>`，分词器把它当成一个 token，不会切成 `<`、`|`、`im`、`_`、`start` 这些碎片。自己拼一个相似但不完全一样的串，它会被当普通文本拆开，模型看到的就不是那个标记了。
-- **ID 是模型和分词器的约定。** 嵌入矩阵至少要有 151,669 行，否则取 151,668 号就越界。Qwen3-0.6B 的矩阵是 151,936 行，多出来的 267 行没有对应的 token。
-
-对话怎么变成提示词？靠 `tokenizer_config.json` 里的 `chat_template`，一段 Jinja 模板。它把 messages 渲染成带 `<|im_start|>user`、`<|im_end|>` 的文本，模型看到的“对话格式”就是这些标记拼出来的。Qwen3 的 `eos_token` 也设成了 `<|im_end|>`：生成到这里该停。这是分词器声明的结束标记，生成程序实际按哪个 token ID 停，还要看生成配置里的 `eos_token_id` 或停止词列表。部署时把它当成默认的 `<|endoftext|>`，模型往往不会在答完之后停下来。
-
-token 不是字，也不是字母。这个差别在空格、数字、生僻字上最明显：
+普通文本的边界则取决于预切分和合并规则。
 
 <TkFigure id="fig9" label="图 10　空格、数字、生僻字与英文单词的实际切分" />
 
 `is` 前是否有空格会改变 token ID。`strawberry` 切成 `str`、`aw`、`berry`，数其中的字母需要再拆分。生僻字“龘”的三个字节跨越两个 token：`E9 BE` 单独解码不是合法的 UTF-8，后接 `98` 才能还原原字。
 
-回头看开头那 11 个 token，每个细节都对上了：“我喜欢”的 9 个字节被一串合并规则合成一个 token；没有规则能把“吃”和相邻的 token 合起来；unbelievably 停在 unbelie + vably，因为再往下没有能用的规则。BPE 不按语法也不按词义切，它保存的只是训练时学到的合并顺序。
+对照 `added_tokens_decoder` 中的 151645 和 151667：两项都整体匹配，但只有前者的 `special` 为真。
 
-<ConfigSample model="text" file="tokenizer_config.json" fields={['tokenizer_class','add_bos_token','pad_token','eos_token','added_tokens_decoder.151645.content','added_tokens_decoder.151645.special']} />
+<ConfigSample model="text" file="tokenizer_config.json" fields={['tokenizer_class','add_bos_token','pad_token','eos_token','added_tokens_decoder.151645.content','added_tokens_decoder.151645.special','added_tokens_decoder.151667.content','added_tokens_decoder.151667.special']} />
 
-这份 Qwen3-0.6B 配置还把对话模板写在 `chat_template` 字段中。模板将角色和消息排成文本，分词器再把 `<|im_end|>` 映射为 token ID 151645。`add_bos_token` 为假只说明分词器不自动补起始标记，不代表模板没有角色边界。<PartLink id="sampling" label="生成配置" />还可以另列多个停止 ID。
+`eos_token` 是 `<|im_end|>`（151645），`pad_token` 是 `<|endoftext|>`。`add_bos_token=False` 只表示不自动补起始标记，模板仍可写入消息边界。<PartLink id="sampling" label="生成配置" />还可以另列多个停止 ID。
 
 ## 从仓库文件到一条对话
 
 <FileEvidence model="text" shot="files" files={['tokenizer.json','vocab.json','merges.txt']} alt="Qwen3-0.6B 仓库的文件列表，分词规则、对话配置和模型文件各自独立。" caption="图 11　Qwen3-0.6B 的真实仓库目录。编码只用文本配置和词表，不需要中间的模型权重。" />
 
-**从文件核对一次合并。** 图 11 中的 `merges.txt` 第一行是版本声明。跳过这行，从 1 开始计数。对 `Token`，第一步选择排名 13 的 `e n` 而非 185 的 `k e`。剩余 `T o k en` 中第 307 条 `o k` 优先于第 994 条 `T o`；随后使用第 1424 条 `ok en` 和第 3068 条 `T oken`，词表返回 3323。这四步都是读取同一份表的结果，不是根据当前单词频率重新训练。
+**从文件核对一次合并。** 打开图 11 所链接的 `merges.txt`，第一行是版本声明。跳过这行，从 1 开始计数。对 `Token`，第一步选择排名 13 的 `e n` 而非 185 的 `k e`。剩余 `T o k en` 中第 307 条 `o k` 优先于第 994 条 `T o`；随后使用第 1424 条 `ok en` 和第 3068 条 `T oken`，词表返回 3323。
 
-**再看角色与换行。** 只传一条用户消息「我喜欢吃苹果。」。使用该提交自带的 `chat_template`，设置 `add_generation_prompt=True` 和 `enable_thinking=False`。先渲染模板，再编码已经带边界标记的字符串，避免重复添加特殊 token。
+**对话模板。** 只传一条用户消息“我喜欢吃苹果。”，使用 `c1899de` 的 `chat_template`，设置 `add_generation_prompt=True`、`enable_thinking=False`。先渲染文本，再用 `add_special_tokens=False` 编码，保留模板已经写入的边界。
 
-<TokenReadout caption="图 12　上排是实际模板输出，下方按顺序列出单个 token 的解码文本与 ID。换行已转义；末尾的空思考段由模板写入，并非模型生成。" />
+<TokenReadout locale="zh" caption="图 12　正文占 4 个 token，模板另加 12 个。双线标出特殊 token。空思考段由模板写入，并非模型生成。" />
 
-图 12 的正文有四个 token，加上角色、边界和换行后输入长 $16$。单换行的 ID 是 $198$，这里连续两个换行却合为 $271$。词表原始符号与解码文字是两个表示层；本例逐个解码后能还原输入，但遇到跨 token 的 UTF-8 字节序列时，要把字节拼完整再解码。
+模板增加了 3 个消息边界、2 个角色名、5 个换行 token 和 2 个思考标记，合计 $4+3+2+5+2=16$。只有 3 个边界属于特殊 token。`user` 和 `assistant` 走普通词表；单换行的 ID 是 198，连续两个换行在这里合为 271。图中将换行转义显示，展开可对照实际换行和词表中的 `Ċ`。
+
+这些位置都参与前向计算。若只训练助手回答，哪些位置计入损失则由<PartLink id="sft" label="监督微调的目标掩码" />决定。
 
 <FileRun id="tokenize" />
 
-这一提交没有独立的 `special_tokens_map.json` 或 `added_tokens.json`。对照 <PartLink id="omni" label="Omni 的音频输入" />，同样的职责也可以拆成两个文件。不能从一个仓库的目录推断另一个仓库缺文件。
+Qwen3-0.6B 的这个提交没有独立的 `special_tokens_map.json` 或 `added_tokens.json`。对照 <PartLink id="omni" label="Omni 的音频输入" />，同样的职责也可以拆成两个文件。
 
 ## 不同模型的分词器对比
 
-前面讲的是 Qwen3 这一条路：字节级 BPE、正则预切分、`tokenizer.json`。其他模型不一定这样做，读别人的代码和论文时容易对不上。
+比较文本长度时，要同时指明分词器和输入格式。词表规模相近，也不代表预切分边界相同。
 
 <p class="table-caption"><span class="cap-num">表 2</span>几个代表模型的分词器</p>
 
-| 模型家族 | 算法 | 起点 | 预切分 | 词表 | 分词器的文件 |
+| 模型示例 | 算法 | 起点 | 预切分 | 词表 | 分词器的文件 |
 |---|---|---|---|---|---|
-| Qwen3 | 字节级 BPE | 256 字节 | 正则 | 151,669 | `tokenizer.json` |
-| Llama 1 / 2 | SentencePiece BPE | 字符，空格写成 `▁` | 按空白切 | 32,000 | `tokenizer.model` |
+| Qwen3-0.6B | 字节级 BPE | 256 字节 | 正则 | 151,669 | `tokenizer.json` |
+| Llama 1 / 2 | SentencePiece BPE | 字符，空格写成 `▁` | 空白标记 | 32,000 | `tokenizer.model` |
 | Llama 3 | 字节级 BPE（tiktoken 规则） | 256 字节 | 正则 | 128,256 | `tokenizer.json` |
 | GPT-4 / GPT-4o | 字节级 BPE（tiktoken） | 256 字节 | 正则 | 约&nbsp;10&nbsp;万 / 20&nbsp;万 | `.tiktoken` |
 | DeepSeek-V3 | 字节级 BPE | 256 字节 | 正则 | 约&nbsp;12.9&nbsp;万 | `tokenizer.json` |
 
-三处影响理解的差别：
-
-**空格怎么表示。** SentencePiece 不做正则预切分，按空白把句子分开，每段开头加一个 `▁`（U+2581）写进 token：`hello world` 变成 `▁hello` `▁world`。好处是不依赖具体语言的分词规则，坏处是“带空格的词”和“不带空格的词”天然是两个 token。效果和 Qwen 靠预切分做到的一样，机制不同。
-
-**有没有“字节”这个保险。** Llama 1/2 的 SentencePiece 有 byte fallback（`<0xNN>` 那 256 个 token），但它们排在词表开头（3–258 号，紧跟在三个控制 token 后面）；Qwen、Llama 3、GPT-4 是严格的字节级，任何 UTF-8 文本都拆得开。同一个生僻字，在有些分词器里是一个 token，在另一些里是几个。
-
-**压缩率差在中文上最明显。** 同样一段中文，Qwen3 里常见的字大多一个 token；Llama-2 的 32k 词表里中文很少，没学到的字直接退到字节，一个汉字就是 3 个 token。同样 32K 的上下文窗口，能装下的中文原文可以差几倍。词表从 3 万加到 10 万以上，原因之一就在这里。
-
-所以“多少 token”不是绝对量：同一段文字换一个模型就换一个数。看到论文里的 token 数、价格表里的单价，先确认是哪个分词器算的。
+以 Llama 1 / 2 的 SentencePiece BPE 为例，空格可写作 `▁`（U+2581），未覆盖的字符可回退到字节（byte fallback）。这与 Qwen3-0.6B 从字节开始合并的顺序不同。即使两个模型都能无损表示同一个生僻字，占用的位置数也可能不同。
 
 ## 交互：输入任意文本
 
-下面输入任意一段文字，看 Qwen3 把它切成哪些 token、每个 token 的 ID 是多少、由哪几个字节拼成。中文、英文、数字、emoji、代码，结果差别很大。
+输入文本，点选一个 token 查看对应的 UTF-8 字节。
 
 <TokenizerWorkbench client:visible={{ rootMargin: "400px" }} />
 
-**数据与实现依据：** 图 1–3、图 5 的长单词、图 7–10 和表 1 使用 [**Qwen3-0.6B 的文件与权重**](https://huggingface.co/Qwen/Qwen3-0.6B/tree/c1899de289a04d12100db370d81485cdf75e47ca)。图 4、图 5 的 `lowest` 和图 6 使用教学数据。图 11–12 只使用同一提交的目录、词表、模板和分词配置。规则顺序与 token ID 的读取方式见 [**Hugging Face Tokenizers 的 BPE 实现**](https://github.com/huggingface/tokenizers/blob/c5665e3c13f381d2cf619152d984951c3b2fa86e/tokenizers/tk-encode/src/models/bpe/serialization.rs#L138-L185)。
+<p id="takeaway">先输入 <code>is</code>，再在前面加一个空格。两次都只得到一个 token，Qwen3 给出的 ID 却从 285 变成了 374。</p>
 
-参考：Gage（1994，<cite>A New Algorithm for Data Compression</cite>）；Sennrich、Haddow、Birch（2016，[arXiv:1508.07909](https://arxiv.org/abs/1508.07909)）；Radford 等（2019，GPT-2 的字节级 BPE）。
+<PartLink id="embedding" label="Embedding：这两个 ID 怎样变成向量？ →" />

@@ -4,11 +4,12 @@ Example: python3 scripts/check-model-navigation.py http://localhost:4323/open-ll
 An optional --expect-count checks a fixture; never write fixtures into the live source tree.
 """
 import argparse
+import re
 from pathlib import Path
 from playwright.sync_api import expect, sync_playwright
 
 TABS = {'models': '热门模型', 'structure': '模型结构', 'systems': '工程实现', 'post-training': '后训练'}
-SIZES = {1440: 940, 1024: 850, 375: 812, 320: 650}
+SIZES = {1440: 940, 1280: 900, 1024: 850, 768: 900, 375: 844, 320: 650}
 FLASH = 'models/deepseek-v4.1-flash/'
 
 
@@ -82,6 +83,14 @@ def check(browser, base, width, theme, folder, expected):
     picks = shortcuts.locator('a').evaluate_all('els => els.map(e => [e.textContent, e.href])')
     names = [name for name, _ in picks]
     assert len(set(names)) == len(picks) and all(url in archive for _, url in picks)
+    assert loc('.featured .row').evaluate_all('els => els.map(e => e.href)') == [url for _, url in picks]
+    expect(loc('.views [aria-current]')).to_have_attribute('href', '#featured' if picks else '#archive')
+    expect(loc('.row:visible').first).to_have_js_property('href', picks[0][1] if picks else archive[0])
+    if picks:
+        expect(loc('#archive')).to_be_hidden()
+        expect(loc('.featured .r-hl').first).to_be_in_viewport(ratio=.99)
+    else:
+        expect(loc('#archive')).to_be_visible()
     if expected is not None:
         assert len(names) == expected, names
     assert shortcuts.count() == side.locator('.arch-jump').count() == int(bool(picks))
@@ -199,39 +208,89 @@ def check(browser, base, width, theme, folder, expected):
     else:
         expect(current).to_have_text('热门模型总览')
     close_menu()
+    # The archive is a view of the very same directory, not a separate route.
+    page.goto(base + 'models/')
+    activate(loc('.views a[href="#archive"]'))
+    expect(loc('#archive')).to_be_visible()
+    expect(loc('.views [aria-current]')).to_have_attribute('href', '#archive')
+    assert loc('.views [aria-current]').evaluate('''async link => {
+        for (let i = 0; i < 12; i++) {
+            const style = getComputedStyle(link);
+            if (style.borderBottomColor !== style.color || !parseFloat(style.borderBottomWidth)) return false;
+            await new Promise(resolve => requestAnimationFrame(resolve));
+        }
+        return true;
+    }'''), 'The selection rule must be visible throughout the switch'
+    expect(loc('.row:visible')).to_have_count(len(archive))
+    for jump in loc('#archive .group-links a').all():
+        fragment = jump.get_attribute('href')
+        activate(jump)
+        target_group = loc(fragment)
+        expect(target_group.locator('h2')).to_be_in_viewport(ratio=.99)
+        page.wait_for_function('''selector => Math.abs(document.querySelector(selector).getBoundingClientRect().top
+            - parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop)) <= 1''', arg=fragment)
+        page.reload()
+        expect(target_group.locator('h2')).to_be_in_viewport(ratio=.99)
+        page.wait_for_function('''selector => Math.abs(document.querySelector(selector).getBoundingClientRect().top
+            - parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop)) <= 1''', arg=fragment)
+        expect(loc('.views [aria-current]')).to_have_attribute('href', '#archive')
+        page.go_back()
+        expect(page).to_have_url(base + 'models/#archive')
+    if picks:
+        activate(loc('.views a[href="#featured"]'))
+        expect(loc('.row:visible')).to_have_count(len(picks))
+        page.go_back()
+        expect(loc('#archive')).to_be_visible()
+        page.go_forward()
+        expect(loc('.featured')).to_be_visible()
+        activate(loc('.featured .row').first)
+        expect(page).to_have_url(picks[0][1])
+        page.go_back()
+        expect(loc('.featured')).to_be_visible()
     page.goto(base)
     verify()
     picker = loc('astro-island:not([ssr]) .models .picker')
     expect(picker).to_be_visible()
-    radio = picker.locator('[role="radio"][title]')
-    toggle = picker.locator('.picks-toggle')
-    assert radio.evaluate_all('els => els.map(e => e.title)') == names
-    assert toggle.is_visible() == (picker.bounding_box()['width'] < 39 * 16 and len(names) > 2)
-    if toggle.is_visible():
-        activate(toggle)
-        expect(toggle).to_have_attribute('aria-expanded', 'true')
-    assert picker.locator('[role="radio"][title]:visible').count() == len(picks)
-    if picks:
-        activate(radio.last)
-        expect(loc('.diagram .detail .model-link')).to_have_js_property('href', picks[-1][1])
-        if toggle.is_visible():
-            activate(toggle)
-            expect(radio.last).to_be_visible()
-        expect(radio.last).to_have_attribute('aria-checked', 'true')
-    activate(picker.locator('.more'))
-    search = picker.locator('[role="combobox"]')
+    trigger = picker.locator('.more')
+    expect(trigger).to_contain_text('通用结构')
+    activate(trigger)
+    search = picker.get_by_role('combobox')
     expect(search).to_be_focused()
-    expect(picker.locator('[role="option"]')).to_have_count(len(archive))
+    options = picker.get_by_role('option')
+    expect(options).to_have_count(len(archive) + 1)
+    assert options.all_text_contents()[:len(names)+1] == ['通用结构', *names]
+    assert sorted(options.evaluate_all('es => es.map(e => e.dataset.model).filter(Boolean)')) == sorted(
+        u.rstrip('/').split('/')[-1] for u in archive)
+    if picks:
+        featured = picker.locator('[data-group="featured"] [role="option"]')
+        assert featured.all_text_contents() == names
+        activate(featured.last)
+        expect(trigger).to_contain_text(names[-1])
+        expect(loc('.diagram .model-link')).to_have_js_property('href', picks[-1][1])
+        activate(trigger)
+        expect(featured.last).to_have_attribute('aria-selected', 'true')
     search.fill('DeepSeek-V4.1-Flash')
+    expect(options).to_have_count(1)
     search.press('Enter')
-    expect(picker.locator('.more')).to_be_focused()
-    expect(picker.locator('[aria-checked="true"]')).to_be_visible()
+    expect(trigger).to_be_focused()
+    expect(trigger).to_contain_text('DeepSeek-V4.1-Flash')
     expect(loc('.diagram .model-link')).to_have_js_property('href', base + FLASH)
-    picker.locator('[aria-checked="true"]').press('ArrowRight')
-    expect(picker.locator('[aria-checked="true"]')).to_be_focused()
+    page.reload()
+    expect(trigger).to_contain_text('DeepSeek-V4.1-Flash')
+    trigger.press('ArrowDown')
+    expect(search).to_be_focused()
+    expect(picker.locator('[aria-selected="true"]')).to_have_text('DeepSeek-V4.1-Flash')
+    search.press('ArrowRight')
+    expect(options.nth(1)).to_have_class(re.compile(r'\bact\b'))
+    search.press('Escape')
+    expect(trigger).to_be_focused()
+    activate(trigger)
+    activate(options.first)
+    expect(trigger).to_contain_text('通用结构')
+    expect(page).to_have_url(base)
     verify()
     if expected is None:
-        activate(loc('.masthead a[href$="paths/"]'))
+        activate(loc('.tools a[href$="paths/"]'))
         expect(page).to_have_url(base + 'paths/')
         verify()
         for section in TABS:

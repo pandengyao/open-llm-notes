@@ -16,7 +16,7 @@
 
 ## 已有内容
 
-52 篇中文文章、62 个技术组件、[8 条学习路径](https://pandengyao.github.io/open-llm-notes/paths/)。首页按专题展示结构图与文章缩略图；每篇文章均可从页首跳至手算示例和 Python 复算代码。
+52 篇中文文章、62 个技术组件、[8 条学习路径](https://pandengyao.github.io/open-llm-notes/paths/)。首页可切换模型，沿结构图进入原理，也可按专题分组浏览文章缩略图；每篇文章均可从页首跳至手算示例和 Python 复算代码。
 
 **[从原理到实证](https://pandengyao.github.io/open-llm-notes/paths/#investigations)** 将经典基础、前沿解析和技术演进放在同一问题下。试试对照 [四份视觉配置](https://pandengyao.github.io/open-llm-notes/vlm/#vision-grid)、[跨过 QSA 的索引块边界](https://pandengyao.github.io/open-llm-notes/kv-cache/#qsa-cache)，或把 [GRPO 的零分改成缺失](https://pandengyao.github.io/open-llm-notes/grpo/#experiment-grpo-missing)。每篇文章的“查证依据”可定位原始出处、适用条件和纠错入口。
 
@@ -36,7 +36,7 @@
   - KV cache 管理：KV cache、PagedAttention、RadixAttention、HiCache
   - 算子与解码：FlashAttention、投机解码
   - 量化：量化基础、GPTQ、AWQ、SmoothQuant、QAT
-- **[热门模型](https://pandengyao.github.io/open-llm-notes/models/)**：22 份档案，按四类注意力架构归档。可从知识目录的「精选模型」按名称进入，沿组件回到原理，或[并排比较](https://pandengyao.github.io/open-llm-notes/compare/)。精选与首页、KV cache 计算器共用一份名单，不是排行榜。[**选取依据与版本核对**](docs/review/model-selection.md) · [**组件卡片与机制核对**](docs/review/model-mechanisms.md)。
+- **[热门模型](https://pandengyao.github.io/open-llm-notes/models/)**：22 份档案，按四类注意力架构归档。正文与侧栏优先显示同一批精选模型，可切换到[按架构浏览](https://pandengyao.github.io/open-llm-notes/models/#archive)，沿组件回到原理，或[并排比较](https://pandengyao.github.io/open-llm-notes/compare/)。精选与首页、KV cache 计算器共用一份名单，不是排行榜。[**选取依据与版本核对**](docs/review/model-selection.md) · [**组件卡片与机制核对**](docs/review/model-mechanisms.md)。
 - **后训练 10 页**：SFT 与 LoRA、奖励建模、DPO、PPO 与 GAE、RLOO、GRPO、RLVR 与 PRM、Agentic RL、知识蒸馏、在策略与推理蒸馏。
 
 从[分词与对话模板](https://pandengyao.github.io/open-llm-notes/tokenizer/)到[视觉投影的分片索引](https://pandengyao.github.io/open-llm-notes/vlm/)和[音视频预处理](https://pandengyao.github.io/open-llm-notes/omni/)，可核对真实仓库截图、配置节选、张量元数据和 Python 输出。**[来源清单](public/observations/sources.json)** 固定仓库与提交；本组案例不下载模型权重，不将容量推算当作性能实测。

@@ -10,13 +10,18 @@ import type { Locale } from '../../i18n';
 import { pipelineText } from '../../i18n/pipeline';
 import { pageOf } from '../../data/articles';
 import SectionPlate from '../home/SectionPlate.astro';
-import { articleTitles } from '../../lib/titles';
+import { articleTitles, sectionCaptions } from '../../lib/titles';
 
 interface Props { section: SectionId; locale?: Locale }
 const { section, locale = 'zh' } = Astro.props;
 const base = import.meta.env.BASE_URL;
 const sec = sections.find((s) => s.id === section)!;
-const titles = await articleTitles();
+const titles = await articleTitles(locale);
+const captions = await sectionCaptions(sec.groups.flatMap(g => g.items.map(item => item.id)), locale);
+const catalog = sec.groups.map(group => ({
+  ...group,
+  items: (group.parts ?? group.items.map(item => item.id)).map(id => ({ id, caption: captions.get(id) })),
+}));
 const ready = [...writtenParts(titles.keys())];
 const pipeline = section === 'systems' && pipelineText(locale);
 const stages = ['continuous-batching', 'radix-attention', 'chunked-prefill', 'sampling', 'kv-cache'] as const;
@@ -64,7 +69,7 @@ const stages = ['continuous-batching', 'radix-attention', 'chunked-prefill', 'sa
     {section === 'structure' ? <StructureMap /> : <nav class="overview-jumps" aria-label={sec.label + '分组'}>
       {sec.groups.map((group) => <a href={'#' + group.id}>{group.title}</a>)}
     </nav>}
-    <Catalog groups={sec.groups.map((g) => ({ ...g, items: (g.parts ?? g.items.map((i) => i.id)).map((id) => ({ id })) }))} ready={ready} locale={locale} headingLevel="h2" />
+    <Catalog groups={catalog} ready={ready} locale={locale} headingLevel="h2" />
   </main>
 </Base>
 <style>

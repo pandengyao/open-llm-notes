@@ -35,6 +35,8 @@ const covers = partsOf(partId);
 // A merged article has no component of its own; its first component stands in where only the map type matters (“接着看” directions)
 const part = partById[partId] ?? partById[covers[0]];
 const d = entry?.data;
+// The tokenizer closes with a live example and one contextual onward link in MDX.
+const inlineEnding = partId === 'tokenizer' && !!entry;
 const title = d?.title ?? part.name;
 const pageUrl = new URL(`${base}${partId}/`, Astro.site ?? 'https://pandengyao.github.io').href;
 const correctionHref = correctionUrl({ title, url: pageUrl });
@@ -88,7 +90,7 @@ const wrapClass = (text: string) => (/[\s：、，；（）—]/.test(text) ? 'p
           <ol>
             <li><a href="#main-content" data-outline-top>{shell.outlineTop}</a></li>
             {toc.map((h: any) => <li><a class={wrapClass(h.text)} href={`#${h.slug}`} set:html={rich(h.text)} /></li>)}
-            <li><a href="#takeaway">核心结论</a></li>
+            {!inlineEnding && <li><a href="#takeaway">核心结论</a></li>}
           </ol>
         </nav>
       </div>
@@ -100,7 +102,7 @@ const wrapClass = (text: string) => (/[\s：、，；（）—]/.test(text) ? 'p
       <ol>
         <li class="toc-bar" aria-hidden="true"></li>
         {toc.map((h: any) => <li><a class={wrapClass(h.text)} href={`#${h.slug}`} set:html={rich(h.text)} /></li>)}
-        <li><a href="#takeaway">核心结论</a></li>
+        {!inlineEnding && <li><a href="#takeaway">核心结论</a></li>}
       </ol>
     </nav>
   )}
@@ -115,8 +117,10 @@ const wrapClass = (text: string) => (/[\s：、，；（）—]/.test(text) ? 'p
         <a href="#worked-example">手算示例</a>
         <a href="#python-example">Python 实现</a>
         {firstExperiment && <a href={`#${experimentAnchor(firstExperiment)}`}>交互实验</a>}
-        <a href="#takeaway">核心结论</a>
-        <a href="#evidence">查证依据</a>
+        {inlineEnding ? <a href="#tokenizer-workbench">输入实验</a> : <>
+          <a href="#takeaway">核心结论</a>
+          <a href="#evidence">查证依据</a>
+        </>}
       </nav>}
       {pre.length > 0 && (
         <p class="pre">前置知识：{pre.map((p: any, i: number) => (<>{i > 0 && '、'}<a href={`${base}${p.id.replace(/^zh\//, '')}/`} title={p.data.title}>{p.data.navTitle}</a></>))}</p>
@@ -129,7 +133,7 @@ const wrapClass = (text: string) => (/[\s：、，；（）—]/.test(text) ? 'p
         <nav data-article-outline aria-label="本页内容">
           <ol>
             {toc.map((h: any) => <li><a href={`#${h.slug}`} set:html={rich(h.text)} /></li>)}
-            <li><a href="#takeaway">核心结论</a></li>
+            {!inlineEnding && <li><a href="#takeaway">核心结论</a></li>}
           </ol>
         </nav>
       </details>
@@ -165,7 +169,7 @@ const wrapClass = (text: string) => (/[\s：、，；（）—]/.test(text) ? 'p
       </section>
     )}
 
-    {d && (
+    {d && !inlineEnding && (
       <section class="takeaway" id="takeaway">
         <p class="label">核心结论</p>
         <p class="t-text" set:html={rich(d.takeaway)} />
@@ -185,34 +189,44 @@ const wrapClass = (text: string) => (/[\s：、，；（）—]/.test(text) ? 'p
         </ul>
       </section>
     ))}
-    {connection && <Connection id={connection} />}
-    <RelatedTopics part={part} ready={readyIds} covers={covers} />
-    {d && <TopicEvidence article={partId} title={title} />}
-    {d && checks.map(item => <nav class="path-links" aria-label="对照验证">
-      <span>对照验证</span><a href={`${base}paths/#${item.id}`}>{item.question}</a>
-    </nav>)}
-    {d && paths.length > 0 && <nav class="path-links" aria-label="相关学习路径">
-      <span>所属学习路径</span>
-      {paths.map((path) => <a href={`${base}paths/${path.id}/`}>{path.title}</a>)}
-    </nav>}
-    {entry && editUrl && (
-      <section class="article-contribute" aria-labelledby="contribute-title">
-        <h2 id="contribute-title">参与改进 Open LLM Notes</h2>
-        <p class="contribute-lead">发现错误、想补充内容，或者希望一起完善这篇文章？欢迎参与贡献。</p>
-        <div class="contribute-actions">
-          <a class="contribute-card" href={editUrl} target="_blank" rel="noopener">
-            <strong>修改这篇文章</strong>
-            <span>直接在 GitHub 网页上修改，不需要安装开发工具。</span>
-          </a>
-          <a class="contribute-card" href={correctionHref} target="_blank" rel="noopener">
-            <strong>报告问题或提出建议</strong>
-            <span>不需要修改文件，描述问题即可。</span>
-          </a>
+    {inlineEnding && editUrl ? (
+      <TopicEvidence article={partId} title={title} compact>
+        <div class="edit-links">
+          <a href={editUrl}>编辑本文</a>
+          <a href={correctionHref}>全文纠错</a>
+          <a href={`${base}knowledge.json`} download>知识索引</a>
         </div>
-        <p class="contribute-first">第一次参与？<a href={`${base}contribute/`}>两分钟了解如何帮助改进这份开源笔记</a>。</p>
-      </section>
-    )}
-    <PrevNext section={section} id={partId} />
+      </TopicEvidence>
+    ) : <>
+      {connection && <Connection id={connection} />}
+      <RelatedTopics part={part} ready={readyIds} covers={covers} />
+      {d && <TopicEvidence article={partId} title={title} />}
+      {d && checks.map(item => <nav class="path-links" aria-label="对照验证">
+        <span>对照验证</span><a href={`${base}paths/#${item.id}`}>{item.question}</a>
+      </nav>)}
+      {d && paths.length > 0 && <nav class="path-links" aria-label="相关学习路径">
+        <span>所属学习路径</span>
+        {paths.map((path) => <a href={`${base}paths/${path.id}/`}>{path.title}</a>)}
+      </nav>}
+      {entry && editUrl && (
+        <section class="article-contribute" aria-labelledby="contribute-title">
+          <h2 id="contribute-title">参与改进 Open LLM Notes</h2>
+          <p class="contribute-lead">发现错误、想补充内容，或者希望一起完善这篇文章？欢迎参与贡献。</p>
+          <div class="contribute-actions">
+            <a class="contribute-card" href={editUrl} target="_blank" rel="noopener">
+              <strong>修改这篇文章</strong>
+              <span>直接在 GitHub 网页上修改，不需要安装开发工具。</span>
+            </a>
+            <a class="contribute-card" href={correctionHref} target="_blank" rel="noopener">
+              <strong>报告问题或提出建议</strong>
+              <span>不需要修改文件，描述问题即可。</span>
+            </a>
+          </div>
+          <p class="contribute-first">第一次参与？<a href={`${base}contribute/`}>两分钟了解如何帮助改进这份开源笔记</a>。</p>
+        </section>
+      )}
+      <PrevNext section={section} id={partId} />
+    </>}
   </main>
 </Base>
 <script>
@@ -354,6 +368,10 @@ const wrapClass = (text: string) => (/[\s：、，；（）—]/.test(text) ? 'p
   .e-src { margin: 0.4rem 0 0; font-size: .84rem; color: var(--soft); }
   .e-view summary { margin-top: .65rem; font-size: var(--t-ui); cursor: pointer; color: var(--accent); }
   .e-view[open] summary { margin-bottom: .5rem; }
+  .edit-links { display: flex; flex-wrap: wrap; gap: 0 1.25rem; }
+  .edit-links a { color: var(--soft); font-size: var(--t-ui); padding-block: .75rem; }
+  .edit-links a:hover { text-decoration: underline; }
+  .prose :global(#takeaway + a) { font: 600 var(--t-ui)/1.7 var(--font-ui); }
   /* One-sentence summary: no divider; whitespace and the size contrast with the surrounding text set it apart */
   .takeaway { max-width: var(--measure); margin-top: calc(var(--space-12) + var(--space-4)); }
   .takeaway .label { color: var(--accent); font-size: 0.86rem; }

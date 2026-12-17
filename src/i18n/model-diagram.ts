@@ -4,9 +4,7 @@
 import type { Locale } from './index';
 
 const zh = {
-  title: '一个 token 的生成路径',
-  lede: '选择模型，对照注意力、前馈网络与层数。悬停查看原理，点击组件阅读全文。',
-  ledeTouch: '切换模型，比较每一层的结构。点按组件阅读全文。',
+  title: '模型怎样预测下一个 token？',
   exampleTokens: ['我', '昨天', '买', '了一', '本'],
   exampleCandidates: ['小说', '杂志', '漫画', '笔记本'],
   stages: ['输入', 'Transformer 层', '输出'],
@@ -79,7 +77,7 @@ const zh = {
   vsSame: (prev: string) => `和${/^[A-Za-z0-9]/.test(prev) ? ` ${prev} ` : prev}比，图上的标签没有变。`,
   modelShown: '图中显示该模型的注意力、FFN 和位置编码配置。',
   backToGeneral: (prev: string) => `已从 ${prev} 切回通用结构。`,
-  generalShown: '输入经过多层残差更新，输出层给出下一 token 的分数。概率为教学示意。',
+  generalShown: '点击组件查看原理。图中概率为示例。',
   stripTitle: (name: string) => `${name} 每一层的注意力`,
   stripSource: '数据来自 config.json',
   stripAria: (n: number, list: string) => `${n} 层：${list}`,
@@ -101,8 +99,6 @@ const en: ModelDiagramText = {
   title: 'How a token is generated',
   exampleTokens: zh.exampleTokens,
   exampleCandidates: zh.exampleCandidates,
-  lede: 'From GPT-2 to DeepSeek, Qwen and Kimi, the skeleton of a large language model has barely changed; the components inside it have. Positions moved to RoPE, attention gained GQA, MLA and linear attention to save memory, and the FFN became a MoE that runs only a few experts per token. Below is every block a token passes through: hover to see the question it answers, click to open its page, or switch to a real model to see what it chose for each block.',
-  ledeTouch: 'From GPT-2 to DeepSeek, Qwen and Kimi, the skeleton of a large language model has barely changed; the components inside it have. Positions moved to RoPE, attention gained GQA, MLA and linear attention to save memory, and the FFN became a MoE that runs only a few experts per token. Below, top to bottom, is every block a token passes through; tap a block to open its page, or first switch to a real model to see what it chose.',
   stages: ['Input', 'Transformer layers', 'Output'],
   stagesLabel: 'Jump to a stage of the diagram',
   panHint: 'The diagram is wider than the screen: drag sideways, or pick a stage above',
@@ -173,7 +169,7 @@ const en: ModelDiagramText = {
   vsSame: (prev) => `Compared with ${prev}, no label on the diagram changed.`,
   modelShown: 'The diagram shows this model’s attention, FFN and positional encoding.',
   backToGeneral: (prev) => `Switched back from ${prev} to the generic architecture.`,
-  generalShown: 'This is the structure most models share.',
+  generalShown: 'Select a component to see how it works. Probabilities are illustrative.',
   stripTitle: (name) => `Attention in each layer of ${name}`,
   stripSource: 'Data from config.json',
   stripAria: (n, list) => `${n} layers: ${list}`,

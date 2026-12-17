@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { gunzipSync } from 'node:zlib';
 import { createQwen, createWordPiece } from '../../src/components/widgets/tokenizer/encode.ts';
 import { buildTrace, hexBytes, label } from '../../src/components/widgets/tokenizer/trace.ts';
+import { mergeTrace, chatTokens } from '../../src/lib/tokenizer-story.ts';
 import { traces } from '../../src/figures/traces.ts';
 
 const read = path => readFileSync(new URL(path, import.meta.url));
@@ -80,4 +81,79 @@ test('Aligned character and token lanes fit common presets without losing split-
     }
     if (input==='龘') assert.equal(map.links.length, 2);
   }
+});
+
+const story = JSON.parse(read('../../src/data/tokenizer-figures.json'));
+
+test('recount weighted within-word pairs, break ties locally and replay all eight rules', () => {
+  const { train } = story;
+  assert.deepEqual(train.corpus, [['low', 5], ['lower', 2], ['newest', 6], ['widest', 3]]);
+  const corpus = train.corpus.map(([word, count]) => [[...word], count]);
+  const length = () => corpus.reduce((n, [word, count]) => n + word.length * count, 0);
+  const lengths = [length()], ties = [];
+  for (const [i, round] of train.rounds.entries()) {
+    assert.deepEqual(round.before, corpus);
+    const counts = new Map();
+    for (const [symbols, count] of corpus) {
+      for (let j = 1; j < symbols.length; j++) {
+        const key = `${symbols[j-1]} ${symbols[j]}`;
+        counts.set(key, (counts.get(key) ?? 0) + count);
+      }
+    }
+    const max = Math.max(...counts.values());
+    const best = [...counts.keys()].filter(k => counts.get(k) === max).sort();
+    if (!i) assert.deepEqual([best, max], [['e s', 's t'], 9]);
+    if (best.length > 1) ties.push(i + 1);
+    assert.equal(round.count, max);
+    assert.equal(round.pick.join(' '), best[0]);
+    assert.deepEqual(round.ties, best.map(k => k.split(' ')));
+    for (const [symbols] of corpus) {
+      for (let j = 0; j + 1 < symbols.length; j++) {
+        if (symbols.slice(j, j + 2).join(' ') === best[0]) symbols.splice(j, 2, round.pick.join(''));
+      }
+    }
+    assert.equal(lengths.at(-1) - length(), train.saved[i]);
+    lengths.push(length());
+  }
+  assert.deepEqual(ties, [1, 3, 5, 6, 8]);
+  assert.deepEqual(lengths, [79, 70, 61, 54, 47, 41, 35, 29, 26]);
+  assert.deepEqual(lengths, train.lens);
+  assert.deepEqual(corpus, train.after);
+});
+
+test('completed merges and displayed final spans agree with the pinned byte-level replay', () => {
+  const { steps } = story.toyEncode[0];
+  const toy = mergeTrace(steps, steps.map((_, i) => i), ['word', 'suffix']);
+  assert.deepEqual(toy.map(row => row.rank), [undefined, 1, 2, 3, 4]);
+  for (const row of toy.slice(1)) assert.deepEqual(story.train.rounds[row.rank - 1].pick, row.pair);
+  const text = ' unbelievably';
+  const trace = story.encode.find(e => e.text === '␣unbelievably');
+  const rows = mergeTrace(trace.steps, [0, 4, 8, 11], trace.ids);
+  assert.deepEqual(rows.map(r => r.completed), [0, 4, 8, 11]);
+  assert.deepEqual(rows.map(r => r.items.filter(t => t.isNew).map(t => t.t)), [
+    [], ['un', 'el', 'ab', 'ly'], ['␣un', 'bel', 'ie', 'ably'], ['␣unbelie', 'vably'],
+  ]);
+  const { sample, ids, rules } = qwen(text);
+  const { frames } = buildTrace(sample, rules, ids);
+  assert.deepEqual(sample.expected, [38937, 88134]);
+  for (const row of rows) {
+    assert.deepEqual(row.items.flatMap(item => Array(item.width).fill(item.owner)),
+      [...Array(8).fill(38937), ...Array(5).fill(88134)]);
+    assert.deepEqual(row.items.map(item => item.t.replace('␣', ' ')),
+      frames[row.completed].pieces.map(piece => Buffer.from(piece.hex, 'hex').toString()));
+  }
+  assert.notDeepEqual(qwen(text.trim()).sample.expected, sample.expected);
+  assert.deepEqual(['is', ' is'].map(input => qwen(input).sample.expected), [[285], [374]]);
+});
+
+test('template fields, special flags and content IDs are different properties', () => {
+  const { tokenizer } = JSON.parse(read('../../public/observations/records.json'));
+  const { added_tokens_decoder } = JSON.parse(read('../../public/snapshots/text/tokenizer_config.json'));
+  const tokens = chatTokens(tokenizer, added_tokens_decoder);
+  assert.deepEqual(tokens.map(t => t.id), qwen(tokenizer.prompt).sample.expected);
+  assert.equal(tokens.map(t => t.text).join(''), tokenizer.prompt);
+  assert.deepEqual(tokens.filter(t => t.role === 'content').map(t => t.id), qwen(tokenizer.message[0].content).sample.expected);
+  assert.deepEqual(tokens.filter(t => t.special).map(t => t.id), [151644, 151645, 151644]);
+  assert.deepEqual(tokens.filter(t => t.role === 'thinking').map(t => t.id), [151667, 151668]);
+  assert.deepEqual(['content', 'boundary', 'role', 'newline', 'thinking'].map(role => tokens.filter(t => t.role === role).length), [4, 3, 2, 5, 2]);
 });

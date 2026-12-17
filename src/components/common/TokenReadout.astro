@@ -1,26 +1,70 @@
 ---
+import { readFileSync } from 'node:fs';
 import { observations } from '../../lib/observations';
-const { ids, decoded, pieces, prompt } = observations().tokenizer;
-interface Props { caption: string }
-const { caption } = Astro.props;
+import { chatTokens, type TokenRole } from '../../lib/tokenizer-story';
+import type { Locale } from '../../i18n';
+import { tokenizerText } from '../../i18n/tokenizer';
+
+interface Props { caption: string; locale: Locale }
+const { caption, locale } = Astro.props;
+const words = tokenizerText(locale).figures.chat;
+const run = observations().tokenizer;
+const config = JSON.parse(readFileSync('public/snapshots/text/tokenizer_config.json', 'utf8'));
+const tokens = chatTokens(run, config.added_tokens_decoder);
+// A template field may wrap on very narrow screens, but keep a role and its
+// newline together and never leave a single trailing newline on a new row.
+const fields: (typeof tokens)[] = [];
+for (const token of tokens) {
+  const previous = fields.at(-1);
+  if (!previous || token.role === 'boundary' ||
+      (token.role === 'content' && previous[0].role !== 'content') ||
+      (token.role === 'thinking' && previous[0].role !== 'thinking')) fields.push([token]);
+  else previous.push(token);
+}
+const roles = Object.keys(words.roles) as TokenRole[];
 const escaped = (s: string) => s.replaceAll('\n', '\\n');
 ---
 <figure data-token-run>
-  <p>{prompt.split(/(?=<)|(?<=>)|(?<=\n)(?!\n)/).map(part => <span>{escaped(part)}</span>)}</p>
-  <ol>{ids.map((id, i) => <li data-token-id={id}>
-    <span>{escaped(decoded[i])}</span>
-    <span>{id}</span>
-  </li>)}</ol>
-  <details><summary>查看词表中的原始符号</summary><p>{pieces.join(' · ')}</p></details>
+  <div class="paper">
+    <ul class="key">{roles.map(role => <li data-role={role}><i aria-hidden="true"></i>{words.roles[role]}</li>)}</ul>
+    <ol>{fields.map(field => <li class="field">{field.map(token => <span class="piece" data-token-id={token.id} data-role={token.role} data-special={String(token.special)}>
+      <span class="sr-only">{words.roles[token.role]}{token.special && ` · ${words.special}`}</span>
+      <b>{escaped(token.text)}</b><span>{token.id}</span>
+    </span>)}</li>)}</ol>
+  </div>
+  <div class="raw">
+    <details class="template"><summary>{words.template}</summary><p>{run.prompt}</p></details>
+    <details class="pieces"><summary>{words.pieces}</summary><p>{run.pieces.join(' · ')}</p></details>
+  </div>
   <figcaption>{caption}</figcaption>
 </figure>
 <style>
-  figure { margin: 1.4rem 0; }
-  figure p { font: 500 .9rem/1.8 var(--font-code); overflow-wrap: anywhere; margin: 0 0 1rem; }
-  figure p span { display: inline-block; max-width: 100%; }
-  figure ol { display: flex; flex-wrap: wrap; gap: .7rem .45rem; padding: 0; margin: 0; list-style: none; }
-  figure li { display: grid; align-items: baseline; margin: 0; padding: .25rem .5rem; color: var(--ink); border-top: 1px solid var(--accent); text-align: center; font: 500 .87rem/1.75 var(--font-code); background: var(--accent-wash); }
-  figure li span:last-child { color: var(--accent); }
-  summary { cursor: pointer; color: var(--accent); font-size: var(--t-ui); padding: .8rem 0; }
-  figcaption { width: fit-content; margin: .45rem auto; font-size: var(--t-small); text-align: justify; color: var(--soft); }
+  figure { margin: 1.6rem 0; }
+  .paper { padding: var(--figure-pad); border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--surface); }
+  [data-role='boundary'] { --role: var(--c-block-edge); }
+  [data-role='role'] { --role: var(--c-residual-ink); }
+  [data-role='content'] { --role: var(--c-value-ink); }
+  [data-role='newline'] { --role: var(--fig-edge); }
+  [data-role='thinking'] { --role: var(--c-tail-edge); }
+  [data-role] { --paper: color-mix(in srgb, var(--role) 13%, var(--surface)); }
+  ul, ol { display: flex; flex-wrap: wrap; padding: 0; margin: 0; list-style: none; }
+  .key { gap: .45rem 1.2rem; margin-bottom: 1rem; }
+  .key li { display: flex; align-items: center; gap: .4rem; font: 600 var(--t-caption)/1.55 var(--font-ui); }
+  i { width: .7rem; height: .7rem; border: 1px solid var(--role); border-radius: 2px; background: var(--paper); }
+  ol, .field { display: flex; flex-wrap: wrap; gap: .55rem .4rem; }
+  .piece { display: grid; padding: .28rem .43rem; color: var(--ink); border-top: 2px solid var(--role); text-align: center;
+    font: 500 var(--t-micro)/1.75 var(--font-code); background: var(--paper); }
+  ol b { font-size: var(--t-small); }
+  @media (max-width: 23rem) {
+    .piece { padding-inline: .28rem; }
+    ol, .field { column-gap: .25rem; }
+  }
+  /* Boundaries alone are special in this trace. Use a double rule as well as color. */
+  .piece[data-special='true'] { border-top: 4px double var(--role); padding-top: calc(.28rem - 2px); }
+  .raw { display: flex; gap: 0 1.4rem; flex-wrap: wrap; }
+  details { min-width: 0; }
+  details[open] { flex-basis: 100%; }
+  summary { cursor: pointer; color: var(--accent); font-size: var(--t-ui); padding: .75rem 0; }
+  .raw p { font: 500 var(--t-ui)/1.75 var(--font-code); overflow-wrap: anywhere; margin: 0 0 .75rem; white-space: pre-wrap; background: var(--side-bg); padding: .75rem; }
+  figcaption { width: fit-content; margin: .45rem auto; font: 400 var(--t-small)/1.7 var(--font-ui); text-align: justify; color: var(--soft); }
 </style>
