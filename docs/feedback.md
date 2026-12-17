@@ -143,3 +143,7 @@ Division of labor: settled rules go into [AGENTS.md](../AGENTS.md); judgments th
 ## One shared frame in the home directory (2026-12-17)
 
 **Request and resolution.** Group the existing diagram and caption visually, without a second surface, shadow or new controls. Keep the whole entry navigable without losing individual mechanisms. The [**home review**](review/home.md) describes the localized `ArticleAtlas` styles and browser checks; this is not a new treatment for subject or profile cards.
+
+## Home lettering and desktop whitespace (2026-12-17)
+
+**Request and resolution.** Keep the handwritten strokes, level the title and reduce the wide gaps without stretching the cards. The [**home review**](review/home.md) records how the Chinese index scopes its measure and preserves space for the interactive diagram and search.

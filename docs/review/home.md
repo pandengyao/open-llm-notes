@@ -135,3 +135,11 @@ Status: Approved for release by the user on 2026-12-12 (“提交发布吧”). 
 **Resolved in the home directory.** `ArticleAtlas.astro` keeps the existing article and section anchors as siblings. A stretched pseudo-element on the article supplies the outer rim and covers unused space; only the individual section anchors intercept that area. The plate's former border becomes equivalent transparent space. Shared thumbnail and title components, the top diagram, subject catalogs and model pages are unchanged. Local line breaking favors punctuation over splitting a term, and the inset contracts slightly when a new column first fits.
 
 **Verification.** The existing `check-reading.py` caption assertion now checks the inset against the full-width plate, both caption lines, aligned row edges, section bounds and the rendered hit stack. Compared both themes at 1440, 1280, 1024, 768, 375 and 320 px. The 52 article routes, 15 section fragments and 19 group links retained their order and destinations. The first draft split two technical terms; a browser range check confirmed the second lines start with “频率扩展” and “生成间隔” on desktop. Other open review items remain independent.
+
+## 2026-12-17 · A calmer wordmark and a narrower desktop frame
+
+**Question.** Can the lettering sit on a common baseline and the desktop grid feel closer without enlarging or cropping an illustration?
+
+**Resolved locally.** `wordmark.svg`, used only by the Chinese home, keeps every stroke and its viewBox. The seven groups have smaller independent rotations; the last two no longer rise as a pair. In `index.astro` the heading is level and the underline begins at 96% of its height. A home-only measure leaves 71.5rem inside the gutters, so the existing grid fits four 16rem cards with up to 2.5rem between them. Cap the space before the tabs on very wide screens to preserve the search field. Neither the shared frame nor the card and diagram components need an override.
+
+**Verification.** At 1200 px the full diagram fits with about 31 px between cards. At 1280, 1344 and 1440 px the margins measure 68, 100 and 148 px respectively. `check-reading.py` checks the desktop content edges, track size, spacing and rendered label floor. Narrow widths retain their previous responsive header insets, stage controls, card sizes and link destinations. No article, selection or sign-off changes.

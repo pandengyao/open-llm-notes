@@ -54,13 +54,20 @@ const volumes = sections.filter(s => s.id !== 'models');
   </main>
 </Base>
 <style>
+  /* The header, atlas and footer share a border-box measure. Leave room
+     for four 16rem illustrations and three 2.5rem gaps inside the gutters. */
+  :global(body:has(main.home)) { --max-home: calc(71.5rem + 2 * var(--gutter)); }
+  /* Once the frame stops growing, space before the tabs must not eat into search. */
+  @media (width >= 72rem) {
+    :global(body:has(main.home) .tabbar) { margin-left: min(1.5vw, var(--space-6)); }
+  }
   .home { max-width: var(--max-home); margin: auto; padding: 0 var(--gutter) 5rem; }
   .masthead, .volume header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: var(--space-3); }
   .masthead { align-items: center; justify-content: start; flex-wrap: nowrap; gap: 1%; min-height: clamp(5.5rem, 11vw, 9rem); }
   h1, h2 { font-family: var(--font-round); margin: 0; font-weight: 700; line-height: 1.35; letter-spacing: 0; }
-  h1 { position: relative; width: min(55vw, 26rem); transform: rotate(-1deg); }
+  h1 { position: relative; width: min(55vw, 26rem); }
   .lettering { display: block; width: 100%; height: auto; }
-  .underline { position: absolute; width: 30.5%; left: 71%; top: 90%; height: 19%; color: var(--sun); overflow: visible; }
+  .underline { position: absolute; width: 30.5%; left: 71%; top: 96%; height: 19%; color: var(--sun); overflow: visible; }
   .hello { width: min(14vw, 6.25rem); height: auto; }
   .masthead a { margin-left: auto; font-size: 1rem; }
   h2 { --mark-size: 1.18em; display: flex; gap: .55rem; align-items: center; font-size: clamp(1.45rem, 2vw, 1.875rem); }

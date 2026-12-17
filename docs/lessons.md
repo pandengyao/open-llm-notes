@@ -131,3 +131,7 @@ Judgments learned while reviewing and revising pages that apply beyond a single 
 
 - Test the space between adjacent deep links as well as the links themselves when extending an article link across its container.
 - Inspect actual line breaks at the width where a new grid column fits, not only at common screen sizes.
+
+## Shared frame, local measure (2026-12-17)
+
+- When capping a page's inner width, measure the actual drawing after padding and check that viewport-dependent navigation gaps stop growing before they squeeze search.

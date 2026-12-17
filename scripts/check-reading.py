@@ -290,6 +290,28 @@ def check_reader(browser, base, width, mode, folder):
     if width >= 1200:
         expect(page.locator('.pan-nav')).to_be_hidden()
         assert page.locator('#transformer-canvas').evaluate('e => e.scrollWidth <= e.clientWidth + 1')
+        # The desktop measure includes the header and footer content, not
+        # their padding. A narrower page must shrink the gutters between cards.
+        assert page.evaluate('''() => {
+            const box = e => e.getBoundingClientRect();
+            const paper = box(document.querySelector('.map-paper'));
+            const home = getComputedStyle(document.querySelector('main.home'));
+            const width = document.documentElement.clientWidth;
+            const measure = Math.min(1144, width - 2 * parseFloat(home.paddingLeft));
+            if (Math.abs(paper.width - measure) > 1 || Math.abs(paper.left + paper.right - width) > 1)
+                return false;
+            for (const el of document.querySelectorAll('.topbar, .masthead, #contents .atlas, #question-atlas, .footer')) {
+                const b = box(el), style = getComputedStyle(el);
+                if (Math.abs(b.left + parseFloat(style.paddingLeft) - paper.left) > 1 ||
+                    Math.abs(b.right - parseFloat(style.paddingRight) - paper.right) > 1) return false;
+            }
+            const groups = getComputedStyle(document.querySelector('.atlas .groups'));
+            const gap = parseFloat(groups.columnGap);
+            if (gap > 40.1 || Math.abs(gap * 3 + 4 * 256 - measure) > 1) return false;
+            return [...document.querySelectorAll('.atlas [data-entry]')].every(e => Math.abs(box(e).width - 256) <= 1)
+                && [...document.querySelectorAll('#transformer-canvas text')].every(e =>
+                    parseFloat(getComputedStyle(e).fontSize) * e.getScreenCTM().a >= 12);
+        }'''), 'Keep the centered home measure, four illustrated tracks and legible Transformer labels'
     if width == 768:
         page.locator('.pan-nav button').last.click()
         expect(page.locator('.fig .pbar.top').first).to_be_in_viewport(ratio=.99)
