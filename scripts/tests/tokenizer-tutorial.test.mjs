@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { gunzipSync } from 'node:zlib';
-import { createQwen, createWordPiece } from '../../src/components/widgets/tokenizer/encode.ts';
+import { createQwen, createWordPiece, replayQwen } from '../../src/components/widgets/tokenizer/encode.ts';
 import { buildTrace, hexBytes, label } from '../../src/components/widgets/tokenizer/trace.ts';
 import { mergeTrace, chatTokens } from '../../src/lib/tokenizer-story.ts';
 import { traces } from '../../src/figures/traces.ts';
@@ -156,4 +156,21 @@ test('template fields, special flags and content IDs are different properties', 
   assert.deepEqual(tokens.filter(t => t.special).map(t => t.id), [151644, 151645, 151644]);
   assert.deepEqual(tokens.filter(t => t.role === 'thinking').map(t => t.id), [151667, 151668]);
   assert.deepEqual(['content', 'boundary', 'role', 'newline', 'thinking'].map(role => tokens.filter(t => t.role === role).length), [4, 3, 2, 5, 2]);
+});
+
+test('Home completion re-encodes both rows: a merged final token versus one new ID', async () => {
+  const { modelDiagramText } = await import('../../src/i18n/model-diagram.ts');
+  const { exampleTokens, completions } = modelDiagramText('zh');
+  const prefix = exampleTokens.join('');
+  const encode = input => replayQwen(qwen, input).tokens.map(({ text, id }) => [text, id]);
+  const original = encode(prefix);
+  assert.deepEqual(original.map(([piece]) => piece), exampleTokens);
+  assert.deepEqual(original.map(([, id]) => id), [35946, 104373, 99565, 99593, 21894]);
+  const endings = {
+    书: [...original.slice(0, -1), ['本书', 101602]],
+    小说: [...original, ['小说', 104032]],
+    漫画: [...original, ['漫画', 107006]],
+  };
+  assert.deepEqual(completions, Object.keys(endings));
+  for (const ending of completions) assert.deepEqual(encode(prefix + ending), endings[ending]);
 });

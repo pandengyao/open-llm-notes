@@ -1,4 +1,6 @@
 <script lang="ts">
+  import lens from '../../assets/notes/search.svg?raw';
+  import zh from '../../i18n/zh';
   // Top-bar search: finds components, models, experiments and paths by name, full name and question. Opens with ⌘K or /.
   // The index is small (a few dozen entries), so it is filtered right in the browser; no search service needed.
   // State changes: the backdrop fades in and the panel drops 6px from above (dur-2); on close it fades out faster (dur-1).
@@ -119,16 +121,16 @@
 <svelte:window onkeydown={onKey} />
 
 <button type="button" class="trigger" onclick={show} aria-label="搜索组件、模型、实验和路径" aria-haspopup="dialog">
-  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
-  <span>搜索文章、实验与模型</span>
-  <kbd><span class="mac-key">⌘</span><span class="ctrl-key">Ctrl </span>K</kbd>
+  <span class="lens" aria-hidden="true">{@html lens}</span>
+  <span class="label">{zh.shell.searchNotes}</span>
+  <kbd aria-hidden="true">/</kbd>
 </button>
 
 {#if open}
   <div class="search-layer" use:portal>
     <div class="overlay" role="presentation" onclick={hide} transition:fade={t(2)}></div>
     <div class="dialog-pos">
-      <div class="dialog" role="dialog" aria-modal="true" aria-label="搜索" onkeydown={cycleFocus} transition:appear={{ d: 2, y: -6 }} onoutroend={cleared}>
+      <div class="dialog" role="dialog" tabindex="-1" aria-modal="true" aria-label="搜索" onkeydown={cycleFocus} transition:appear={{ d: 2, y: -6 }} onoutroend={cleared}>
         <div class="field">
           <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
           <input bind:this={input} bind:value={query} placeholder="例如：MLA、KV cache、DeepSeek" aria-label="搜索关键词"
@@ -162,14 +164,14 @@
 
 <style>
   .trigger {
-    width: 100%; height: 38px; display: flex; align-items: center; gap: 0.55rem;
-    padding: 0 0.6rem 0 0.8rem; border: 1px solid var(--line); border-radius: var(--r-sm);
-    background: var(--surface); color: var(--soft); font: inherit; font-size: 0.86rem; cursor: pointer;
+    width: 100%; height: 40px; display: flex; align-items: center; gap: 0.55rem;
+    padding: 0 0.6rem 0 0.8rem; border: 1px solid var(--line); border-radius: var(--r-pill);
+    background: var(--control-bg); color: var(--soft); font: 550 var(--t-ui)/1.5 var(--font-ui); cursor: pointer;
     transition: border-color var(--dur-1) var(--ease-out), transform var(--dur-1) var(--ease-out);
   }
   .trigger:hover { border-color: var(--soft); }
-  .trigger:active { transform: scale(0.99); }
-  .trigger > span { flex: 1; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .lens { display: block; flex: none; width: 19px; line-height: 0; }
+  .label { flex: 1; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   kbd { font-family: var(--font-ui); font-size: 0.72rem; color: var(--soft); padding: 0.1rem 0.4rem; border: 1px solid var(--line); border-radius: 5px; background: var(--bg); }
 
   .overlay { position: fixed; inset: 0; z-index: 40; background: rgba(9, 9, 11, 0.35); }
@@ -203,12 +205,10 @@
   .filters button[aria-pressed='true'] { color: var(--accent); background: var(--accent-wash); border-color: var(--accent-line); }
   .close { display: grid; place-items: center; width: 2rem; height: 2rem; padding: 0; border: 0; border-radius: var(--r-sm); color: var(--soft); background: transparent; cursor: pointer; }
   .close:hover { background: var(--wash); color: var(--ink); }
-  .ctrl-key { display: none; }
-  :global(html[data-keyboard='ctrl']) .mac-key { display: none; }
-  :global(html[data-keyboard='ctrl']) .ctrl-key { display: inline; }
-  @media (max-width: 50rem) {
-    .trigger { width: 2.25rem; padding: 0; justify-content: center; border-color: transparent; background: transparent; }
-    .trigger > span, .trigger kbd { display: none; }
+  @media (max-width: 64rem) {
+    .trigger { width: 2.25rem; height: 44px; padding: 0; justify-content: center; border-radius: var(--r-sm); border-color: transparent; background: transparent; }
+    .lens { width: 22px; }
+    .label, .trigger kbd { display: none; }
   }
   @media (max-width: 35rem) {
     .dialog-pos { top: max(0.9rem, env(safe-area-inset-top)); }

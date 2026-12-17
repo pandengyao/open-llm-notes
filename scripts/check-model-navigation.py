@@ -222,6 +222,26 @@ def check(browser, base, width, theme, folder, expected):
         return true;
     }'''), 'The selection rule must be visible throughout the switch'
     expect(loc('.row:visible')).to_have_count(len(archive))
+    # First-to-last storage positions, not loop executions. A legend must
+    # toggle in place without activating the separate model profile link.
+    for row in loc('.family .rows > li').all():
+        buttons = row.locator('button.r-kind')
+        cells = row.locator('.r-strip span').evaluate_all('els => els.map(e => e.dataset.k)')
+        assert buttons.count() == len(set(cells))
+        for button in buttons.all():
+            kind = button.get_attribute('data-k')
+            indices = [i for i, value in enumerate(cells, 1) if value == kind]
+            assert indices
+            activate(button)
+            expect(button).to_have_attribute('aria-pressed', 'true')
+            expect(row.locator('[aria-pressed="true"]')).to_have_count(1)
+            assert row.locator('.r-strip span').evaluate_all(
+                "els => els.flatMap((e, i) => e.hasAttribute('data-match') ? [i + 1] : [])") == indices
+            expect(row.locator('[role="status"] .sr-only')).to_contain_text('、'.join(map(str, indices)))
+            expect(page).to_have_url(base + 'models/#archive')
+        activate(buttons.last)
+        expect(row.locator('[data-match],[aria-pressed="true"]')).to_have_count(0)
+        expect(row.locator('[role="status"]')).to_have_text('')
     for jump in loc('#archive .group-links a').all():
         fragment = jump.get_attribute('href')
         activate(jump)

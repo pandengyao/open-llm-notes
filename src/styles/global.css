@@ -18,7 +18,7 @@
   font-weight: 551 900;
 }
 :root:lang(zh) {
-  --font-ui: 'Han Punct', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei UI', 'Microsoft YaHei', 'Noto Sans SC', 'Noto Sans CJK SC', 'Source Han Sans SC', sans-serif;
+  --font-ui: 'Han Punct', var(--font-sans);
   --font-display: 'Han Punct', 'Avenir Next', 'Segoe UI', var(--font-ui);
 }
 
@@ -31,10 +31,10 @@ html { caret-color: var(--accent); scrollbar-color: color-mix(in srgb, var(--ink
 ::-webkit-scrollbar-track { background: transparent; }
 input::placeholder, textarea::placeholder { color: var(--soft); opacity: 1; }
 
-html { -webkit-text-size-adjust: 100%; scroll-padding-top: calc(var(--header) + 1.5rem); }
+html { -webkit-text-size-adjust: 100%; scroll-padding-top: calc(var(--header) + 1.125rem); }
 @media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
 @media (max-width: 82.5rem) { :root { --toc: 11.25rem; } }
-@media (max-width: 46rem) { :root { --topbar: 3.5rem; --header: calc(var(--topbar) + 2.5rem); } :root:has(.topbar.no-tabs) { --header: var(--topbar); } }
+@media (max-width: 58rem) { :root { --topbar: 3.25rem; --header: calc(var(--topbar) + 2.875rem); } :root:has(.topbar.no-tabs) { --header: var(--topbar); } }
 *, *::before, *::after { box-sizing: border-box; }
 
 body {
@@ -49,8 +49,9 @@ body {
 }
 
 a { color: inherit; text-decoration: none; }
-:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
-h1, h2, h3, h4 { color: var(--ink); font-weight: 600; letter-spacing: -0.01em; }
+button, summary, select { touch-action: manipulation; }
+:focus-visible { outline: 2px solid var(--brand); outline-offset: 3px; }
+h1, h2, h3, h4 { font-synthesis: weight; color: var(--ink); font-weight: 600; letter-spacing: -0.01em; }
 
 /* Inline code: a tight chip. The horizontal padding is small because a full-width bracket or comma next to it
    already carries half an em of space; wider padding left visible holes in “（ use_fast=False ）”. */
@@ -77,7 +78,7 @@ body.has-sidebar .page { padding-inline: var(--knowledge-gutter); margin-inline:
 }
 /* Center the text column when the sidebar is collapsed */
 html[data-side='closed'] .page { margin-inline: auto; }
-/* Top-level page headers: the same visual language as article pages. Small monospace breadcrumb, large title, Songti lead.
+/* Top-level page headers: the same visual language as article pages. Quiet breadcrumb and a rounded display face.
    Chinese headings get no tightened letter-spacing (-0.034em is tuned for Latin fonts and would crowd Chinese characters). */
 .page-head { margin-bottom: var(--space-8); }
 .page-head .eyebrow { display: flex; align-items: center; gap: 0.6rem; margin: 0 0 0.85rem; font-size: var(--t-caption); font-weight: 550; letter-spacing: 0.02em; color: var(--soft); }
@@ -85,8 +86,8 @@ html[data-side='closed'] .page { margin-inline: auto; }
 .shell[data-domain] .page-head .eyebrow > :first-child { color: var(--accent); font-weight: 650; }
 .page-head .eyebrow a:hover { color: var(--accent); }
 .page-head .title-phrase { display: inline-block; max-width: 100%; vertical-align: top; }
-.page-head h1 { font-family: var(--font-serif); font-size: clamp(1.9rem, 3.1vw, 2.7rem); line-height: 1.4; text-wrap: balance; margin: 0 0 0.85rem; letter-spacing: 0; font-weight: 700; color: var(--ink); overflow-wrap: anywhere; }
-.page-head .lead { font-family: var(--font-serif); font-size: var(--t-lead); line-height: 1.85; color: var(--text); margin: 0; max-width: 34rem; text-wrap: pretty; }
+.page-head h1 { font-family: var(--font-round); font-size: clamp(1.9rem, 3.1vw, 2.7rem); line-height: 1.4; text-wrap: balance; margin: 0 0 0.85rem; letter-spacing: 0; font-weight: 700; color: var(--ink); overflow-wrap: anywhere; }
+.page-head .lead { font-family: var(--font-ui); font-size: var(--t-lead); line-height: 1.85; color: var(--text); margin: 0; max-width: 34rem; text-wrap: pretty; }
 
 .group-links { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); }
 .group-links a { display: inline-flex; align-items: center; min-height: var(--control-min); padding: 0 0.55rem; border: 1px solid transparent; border-radius: var(--r-sm); font-size: var(--control-text); color: var(--accent); transition: background-color var(--dur-1) var(--ease-out), border-color var(--dur-1) var(--ease-out); }
@@ -108,13 +109,13 @@ html[data-side='closed'] .page { margin-inline: auto; }
 .prose .python-note + :is(pre,.code-frame) { margin-top: 0; }
 .prose > p, .prose li { color: var(--text); }
 .prose p { margin: 0 0 1.15em; }
-.prose a { color: var(--accent); text-decoration: underline; text-decoration-color: var(--accent-line); text-decoration-thickness: 2px; text-underline-offset: 0.22em; }
-.prose a:hover { text-decoration-color: var(--accent); }
+.prose a { color: var(--brand); text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--brand) 64%, var(--surface)); text-decoration-thickness: 1px; text-underline-offset: 0.22em; }
+.prose a:hover { text-decoration-color: var(--brand); text-decoration-thickness: 2px; }
 /* Level-2 headings: hairline + monospace number (like section marks on engineering drawings). The number comes from a span prepended during MDX rendering. */
 /* Headings break only between phrases (at spaces and punctuation), never inside a word such as 字节;
    overflow-wrap is the emergency exit for a run that cannot fit. */
 .prose :is(h2, h3) { word-break: normal; overflow-wrap: anywhere; text-wrap: balance; }
-.prose h2 { font-family: var(--font-serif); font-size: clamp(1.32rem,2vw,1.65rem); line-height: 1.5; font-weight: 700; margin: 3rem 0 1.15rem; padding-top: 1.4rem; border-top: 1px solid var(--rule); }
+.prose h2 { font-family: var(--font-round); font-size: clamp(1.32rem,2vw,1.65rem); line-height: 1.5; font-weight: 700; margin: 3rem 0 1.15rem; padding-top: 1.4rem; border-top: 1px solid var(--rule); }
 .prose h3 { font-size: 1.15rem; line-height: 1.45; font-weight: 650; margin: 2.25rem 0 0.75rem; }
 .prose strong { color: var(--ink); font-weight: 650; }
 /* Chinese has no italic glyphs, so the browser synthesizes a slant for <em>, and slanted Chinese characters look bad. Chinese emphasis uses emphasis dots instead. */
@@ -321,26 +322,20 @@ details[open]:not([data-want='closed']):not([data-fold]):not(.seg) > summary::be
   line-height: 1.7;
 }
 
-/* Shared parameter buttons, including models, experiment options and diagram stages. */
+/* Quiet controls; a selected value has a persistent lower edge, not just a hue.
+   Text and selection paint switch together, including under reduced motion. */
 .chip-btn {
-  font: inherit;
-  -webkit-tap-highlight-color: transparent;
-  font-size: 0.84rem;
-  min-height: 32px;
-  padding: 0 0.85rem;
-  border: 1px solid var(--line);
-  border-radius: var(--r-sm);
-  background: var(--control-bg);
-  color: var(--text);
-  cursor: pointer;
-  transition: border-color var(--dur-1) var(--ease-out), background-color var(--dur-2) var(--ease-out), color var(--dur-2) var(--ease-out), transform var(--dur-1) var(--ease-out);
+  font: 550 var(--control-text)/1.4 var(--font-ui); min-height: var(--control-min);
+  padding: .3rem .85rem; border: 1px solid var(--control-edge); border-radius: var(--r-md);
+  background: var(--surface); color: var(--ink); cursor: pointer;
 }
-/* Shrink slightly on press and spring back on release, confirming the click registered */
-.chip-btn:active { transform: scale(0.97); }
 @media (hover: none) { .chip-btn { min-height: 44px; } }
-.chip-btn:hover { border-color: var(--soft); color: var(--ink); }
-.chip-btn:is([aria-pressed='true'], [aria-checked='true']) { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
-.chip-btn:disabled { cursor: default; opacity: 0.6; transform: none; }
+.chip-btn:hover { border-color: var(--brand); background: var(--control-hover); }
+.chip-btn:is([aria-pressed='true'], [aria-checked='true']) {
+  background: var(--control-picked); color: var(--ink); border-color: var(--brand);
+  box-shadow: inset 0 -2px var(--brand);
+}
+.chip-btn:disabled { cursor: default; color: var(--soft); background: var(--wash); border-color: var(--line); }
 
 input[type='range'] { -webkit-appearance: none; appearance: none; height: 36px; background: transparent; cursor: pointer; }
 input[type='range']::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: var(--line); }
@@ -375,6 +370,7 @@ input[type='range']::-moz-range-thumb { width: 14px; height: 14px; border-radius
   button:active, a:active, [role='radio']:active, [role='tab']:active { transform: none !important; }
   /* Don't reintroduce a gray-on-gray frame between a heat value and its ink. */
   .heat-cell, .heat-cell * { transition-property: opacity !important; }
+  .chip-btn, [aria-pressed], [role='radio'] { transition-property: none !important; }
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
 }
 

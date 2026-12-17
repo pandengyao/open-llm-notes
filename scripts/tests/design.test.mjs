@@ -36,6 +36,18 @@ for (const mode of ['light', 'dark']) {
     }
     for (const role of ['text', 'muted', 'keyword', 'function', 'number', 'string']) contrast(`code-${role}`, 'code-bg');
   });
+  test(`${mode}: sky controls and re-tokenized output have readable states`, () => {
+    for (const bg of ['surface', 'control-bg', 'diagram-bg', 'control-hover']) {
+      for (const fg of ['control-ink', 'ink', 'brand']) contrast(fg, bg);
+      contrast('control-edge', bg, 3);
+    }
+    contrast('sky', 'bg');
+    contrast('ink', 'control-picked');
+    contrast('brand', 'control-picked', 3);
+    contrast('ink', 'change-fill');
+    contrast('change-edge', 'change-fill', 3);
+    contrast('change-edge', 'diagram-bg', 3);
+  });
   test(`${mode}: diagram labels and data marks have separate contrast budgets`, () => {
     for (const bg of ['surface', 'fig-fill']) {
       for (const fg of ['fig-ink', 'fig-text', 'c-query', 'c-key-ink', 'c-value-ink', 'c-residual-ink',

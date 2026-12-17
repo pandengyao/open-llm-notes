@@ -4,26 +4,37 @@
   color-scheme: light;
   --bg: #ffffff;
   --surface: #ffffff;
-  --ink: #16232c;
-  --text: #273640;
-  --soft: #506071;
+  /* Sky is for the lettering and navigation marks. Use the darker brand ink
+     for links and the full-contrast control edge for operable elements. */
+  --sky: #2768e6;
+  --sun: #ffba12;
+  --sketch-ink: #192e4c;
+  --control-edge: #657b98;
+  --control-ink: #153c8a;
+  --control-hover: #dceeff;
+  --control-picked: #99ceff;
+  --change-fill: #fff09b;
+  --change-edge: #91510a;
+  --ink: #192e4c;
+  --text: #233a53;
+  --soft: #496079;
   --faint: #596a77;
-  --line: #d7e0e7;
-  --hair: #e8edf1;
-  --rule: #b7c4cd;
-  --side-bg: #f6f8fa;
-  --wash: #f0f3f6;
-  --diagram-bg: #fafbfd;
-  --control-bg: #f7f9fc;
+  --line: #d9e7fc;
+  --hair: #e8f1fc;
+  --rule: #c5d7ee;
+  --side-bg: #f5f9ff;
+  --wash: #edf6ff;
+  --diagram-bg: #f7fbff;
+  --control-bg: #edf6ff;
   --grid-line: #e6ecf1;
 
-  --brand: #006850;
+  --brand: #1651bc;
   --architecture: #00705b;
   --systems: #2656bd;
   --training: #a74019;
   --on-accent: #ffffff;
 
-  /* Only the three subject frontispieces use colored paper. Catalog mats stay neutral. */
+  /* The illustrated index uses a soft tint of each subject paper. */
   --architecture-paper: #e5f8ef;
   --systems-paper: #e7f0ff;
   --training-paper: #fff0df;
@@ -109,10 +120,12 @@
   --c-obj-3-ink: #9c2f65;
   --c-obj-4-ink: #47691a;
 
-  /* Latin system face first (SF on Apple, Segoe UI on Windows), then a Chinese face for every platform;
-     Chinese pages prepend 'Han Punct' (below) so quotation marks, ellipses and dashes take the Chinese glyphs. */
-  --font-ui: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei UI', 'Microsoft YaHei', 'Noto Sans SC', 'Noto Sans CJK SC', 'Source Han Sans SC', sans-serif;
+  /* Local families only. Keep punctuation and CJK fallbacks explicit; diagrams
+     and math have their own metrics rather than inheriting the round headings. */
+  --font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei UI', 'Microsoft YaHei', 'Noto Sans SC', 'Noto Sans CJK SC', 'Source Han Sans SC', sans-serif;
+  --font-ui: var(--font-sans);
   --font-display: 'Avenir Next', 'Segoe UI', var(--font-ui);
+  --font-round: 'Yuanti SC', 'PingFang SC', 'Microsoft YaHei', var(--font-display);
   --font-serif: 'Noto Serif SC Variable', 'Noto Serif SC', 'Songti SC', serif;
   --font-code: ui-monospace, 'SF Mono', 'JetBrains Mono', 'Cascadia Mono', Menlo, Consolas, monospace;
 
@@ -148,7 +161,7 @@
   --reading-line: 72ch;
   --max-home: 84rem;
   --gutter: clamp(1.1rem, 3.5vw, 3.25rem);
-  --topbar: 3.9rem;
+  --topbar: 4.6875rem;
   --header: var(--topbar);
   --sidebar: 17.25rem;
   --side-padding: 1.1rem;
@@ -163,11 +176,12 @@
   --figure-pad: clamp(0.85rem, 4cqi, 1.75rem);
   --shadow-sm: 0 1px 2px rgba(24, 24, 27, 0.05);
   /* Three corner radii: buttons and inputs / cards / interactive figures and large containers */
-  --r-sm: 4px;
-  --r-md: 6px;
-  --r-lg: 8px;
-  --shadow: 0 1px 2px rgba(24, 24, 27, 0.04), 0 6px 20px rgba(24, 24, 27, 0.06);
-  --code-bg: #f6f8fa;
+  --r-sm: 8px;
+  --r-md: 12px;
+  --r-lg: 17px;
+  --r-pill: 999px;
+  --shadow: 0 6px 21px rgb(20 45 85 / 12%);
+  --code-bg: #f4f8fe;
   --code-text: #24292f;
   --code-muted: #52606e;
   --code-line: #d6dfe6;
@@ -193,20 +207,29 @@
   color-scheme: dark;
   --bg: #151a21;
   --surface: #1d2530;
-  --ink: #f1f5fa;
-  --text: #dee6ef;
-  --soft: #b9c6d5;
+  --sky: #84beff;
+  --sun: #ffd34c;
+  --sketch-ink: #172536;
+  --control-edge: #92a8c3;
+  --control-ink: #c3deff;
+  --control-hover: #183d69;
+  --control-picked: #234f81;
+  --change-fill: #574a22;
+  --change-edge: #ffd47a;
+  --ink: #eff7ff;
+  --text: #dce8f6;
+  --soft: #b7c9dc;
   --faint: #a3b3c1;
-  --line: #374351;
+  --line: #323f57;
   --hair: #2c3845;
-  --rule: #475868;
-  --side-bg: #182029;
-  --wash: #283342;
-  --diagram-bg: #1d2530;
-  --control-bg: var(--surface);
+  --rule: #40536c;
+  --side-bg: #182230;
+  --wash: #23344b;
+  --diagram-bg: #171f2c;
+  --control-bg: #202e43;
   --grid-line: #2f3d4b;
 
-  --code-bg: #161d25;
+  --code-bg: #141e2c;
   --code-text: #e6ebf0;
   --code-muted: #aabac9;
   --code-line: #374551;
@@ -215,7 +238,7 @@
   --code-number: #95c5ff;
   --code-string: #85d9c2;
 
-  --brand: #78e6bd;
+  --brand: #a6caff;
   --architecture: #73e3bc;
   --systems: #9ebfff;
   --training: #ffab7d;
@@ -302,6 +325,8 @@
   --accent-line: color-mix(in srgb, var(--accent) 78%, var(--surface));
   --plate-paper: var(--diagram-bg);
   --plate-edge: var(--line);
+  --mat: color-mix(in srgb, var(--plate-paper) 38%, var(--surface));
+  --mat-line: color-mix(in srgb, var(--plate-edge) 60%, var(--line));
 }
 [data-domain='structure'] {
   --accent: var(--architecture);

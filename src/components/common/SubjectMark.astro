@@ -1,0 +1,18 @@
+---
+import Models from '../../assets/notes/models-icon.svg';
+import Structure from '../../assets/notes/structure-icon.svg';
+import Systems from '../../assets/notes/systems-icon.svg';
+import Training from '../../assets/notes/post-training-icon.svg';
+import type { SectionId } from '../../data/nav';
+
+interface Props { section: SectionId }
+const { section } = Astro.props;
+const Mark = { models: Models, structure: Structure, systems: Systems, 'post-training': Training }[section];
+---
+<Mark class="subject-mark" aria-hidden="true" />
+<style>
+  .subject-mark {
+    flex: none; width: var(--mark-size, 1.45rem); height: var(--mark-size, 1.45rem);
+    color: var(--sketch-ink); transform: rotate(-5deg);
+  }
+</style>

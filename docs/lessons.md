@@ -119,3 +119,9 @@ Judgments learned while reviewing and revising pages that apply beyond a single 
 - When a trace stores the next operation, attribute the resulting state to the previous transition and recompute the completed count from the symbols remaining.
 - An input token's function in a rendered prompt is not its tokenizer `special` flag.
 - Test native fragment jumps after history restoration and inspect the selection indicator during the first frames, including with reduced motion enabled.
+
+## Compact controls and real examples (2026-12-17)
+
+- Measure header hit rectangles on both sides of each breakpoint with reserved actions hidden and visible, not just the icons at a typical phone width.
+- Switch a diagram and its pan controls using the same available-width condition, and verify the smallest labels with actual font metrics.
+- Render the first worked input through the same encoding path as the editor, and never reset an edited draft on visibility or hash changes.

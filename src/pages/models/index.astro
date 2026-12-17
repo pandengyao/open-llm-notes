@@ -1,4 +1,5 @@
 ---
+import Glass from '../../assets/notes/glass.svg';
 import Base from '../../layouts/Base.astro';
 import Sidebar from '../../components/common/Sidebar.astro';
 import ModelRows from '../../components/models/ModelRows.astro';
@@ -13,12 +14,17 @@ const words = zh.modelDirectory;
 <Base title={sec.label} description={sec.tagline} section="models" sidebarLabel="热门模型总览">
   <Sidebar slot="sidebar" section="models" current="models" />
   <main class="page directory">
-    <header class="page-head"><h1>{sec.label}</h1></header>
+    <header class="page-head">
+      <h1>热门<span>模型</span></h1>
+      <Glass class="glass" aria-hidden="true" />
+      <p class="lead">{words.question}</p>
+    </header>
     <nav class="views" aria-label={words.views}>
       {picks.length > 0 && <a href="#featured">{words.featured}</a>}
       <a href="#archive">{words.archive} <span class="num">{models.length}</span></a>
-      <a class="compare" href={`${import.meta.env.BASE_URL}compare/`}>{words.compare} →</a>
+      <a class="compare" href={`${import.meta.env.BASE_URL}compare/`}>{words.compare} ↗</a>
     </nav>
+    <p class="guide">{words.key} <span hidden data-inspect>{words.inspect}</span></p>
     {picks.length > 0 && <section class="featured" id="featured" aria-label={words.featured}>
       <ModelRows items={picks} />
     </section>}
@@ -53,13 +59,20 @@ const words = zh.modelDirectory;
   /* Do not let a pending smooth history restoration override a keyboard jump
      when a different set of rows is revealed in the same document. */
   :global(html):has(.directory) { scroll-behavior: auto; }
-  .page-head { margin-bottom: 1rem; }
-  .views { display: flex; flex-wrap: wrap; gap: 0 clamp(.6rem, 2.2vw, 2rem); border-bottom: 1px solid var(--rule); }
+  .directory { padding-top: clamp(1.25rem, 3vw, 2.5rem); }
+  .page-head { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1.25rem; margin-bottom: 1rem; }
+  .page-head h1 { margin: 0; }
+  .page-head h1 span { color: var(--sky); }
+  .glass { width: clamp(4rem, 8vw, 5.5rem); height: auto; order: 1; margin-left: auto; }
+  .page-head .lead { font-weight: 500; }
+  .views { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem clamp(.65rem, 2.7vw, 2rem); border-bottom: 1px solid var(--line); }
   /* The shared reduced-motion rule fades borders from transparent. A change
      of directory must instead have a fully painted indicator from frame one. */
   .views a { transition-property: none !important; padding-block: .8rem; color: var(--soft); font-size: clamp(.875rem, 1.2vw, 1rem); font-weight: 600; border-bottom: 2px solid transparent; margin-bottom: -1px; }
   .views a:is(:hover, :focus-visible, [aria-current]) { color: var(--accent); border-color: currentColor; }
-  .views .compare { margin-inline-start: auto; color: var(--accent); }
+  .views .compare { margin-inline-start: auto; margin-bottom: .35rem; padding: .45rem .75rem; min-height: 2.5rem;
+    color: var(--control-ink); background: var(--control-bg); border: 1px solid var(--control-edge); border-radius: var(--r-md); box-shadow: 0 1px var(--control-edge); }
+  .compare:is(:hover, :focus-visible) { background: var(--control-hover); }
   /* A legacy family hash must reveal its parent before the browser scrolls,
      even without hydration. With no selection the archive is always visible. */
   .directory:has(#archive:target, .family:target) .featured,
@@ -67,8 +80,13 @@ const words = zh.modelDirectory;
   #archive, #featured { scroll-margin-top: 4rem; }
   .group-links { margin: 1rem 0 0 -.55rem; }
   .family { margin-top: 2rem; }
-  h2 { display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: baseline; padding-bottom: .8rem; margin: 0; font: 700 1.28rem/1.6 var(--font-serif); border-bottom: 1px solid var(--rule); }
+  h2 { display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: baseline; padding-bottom: .8rem; margin: 0; font: 700 1.28rem/1.6 var(--font-round); border-bottom: 1px solid var(--rule); }
   h2 span, .guide { font: 400 var(--t-ui)/1.7 var(--font-ui); color: var(--soft); }
-  .guide { margin: 1.5rem 0 0; }
-  @media (width < 30rem) { .views .num { display: none; } }
+  .guide { margin: .9rem 0 .15rem; text-wrap: pretty; }
+  @media (width < 48rem) {
+    .glass { order: 0; }
+    .page-head .lead { flex-basis: 100%; }
+    .views .compare { padding-inline: .5rem; font-size: var(--t-caption); }
+  }
+  @media (width < 22rem) { .views .num { display: none; } }
 </style>

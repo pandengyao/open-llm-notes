@@ -1,4 +1,9 @@
 ---
+import Wordmark from '../assets/notes/wordmark.svg';
+import Dash from '../assets/notes/dash.svg';
+import Hello from '../assets/notes/hello.svg';
+import SubjectMark from '../components/common/SubjectMark.astro';
+import { modelDiagramText } from '../i18n/model-diagram';
 import Base from '../layouts/Base.astro';
 import ModelDiagram from '../components/home/ModelDiagram.svelte';
 import ArticleAtlas from '../components/home/ArticleAtlas.astro';
@@ -11,21 +16,28 @@ import { articleIndex } from '../lib/titles';
 const base = import.meta.env.BASE_URL;
 const index = await articleIndex();
 const ready = [...writtenParts(index.keys())];
+const diagram = modelDiagramText('zh');
 const volumes = sections.filter(s => s.id !== 'models');
 ---
 <Base title="开源大模型笔记">
   <main class="home">
     <header class="masthead">
-      <h1>开源大模型笔记</h1>
-      <a href="#contents" aria-label="跳到图解目录">目录 ↓</a>
+      <h1>
+        <span class="sr-only">开源大模型笔记</span>
+        <Wordmark class="lettering" aria-hidden="true" />
+        <Dash class="underline" aria-hidden="true" />
+      </h1>
+      <Hello class="hello" aria-hidden="true" />
+      <a href="#contents" aria-label="跳到图解目录"><span>图解</span>目录 ↓</a>
     </header>
     <section id="transformer" aria-labelledby="site-title">
       <ModelDiagram client:load locale="zh" parts={parts} models={models} base={base} ready={ready} />
+      <p class="bridge"><a href={`${base}tokenizer/#tokenizer-workbench`}>{diagram.tryCompletion(diagram.exampleTokens.join(''), diagram.completions[0])} →</a></p>
     </section>
     <div id="contents">
       {volumes.map(sec => <section class="volume" data-domain={sec.id} id={`wall-${sec.id}`} aria-labelledby={`wall-${sec.id}-title`}>
         <header>
-          <h2 id={`wall-${sec.id}-title`}>{sec.label}</h2>
+          <h2 id={`wall-${sec.id}-title`}><SubjectMark section={sec.id} />{sec.label}</h2>
           <a href={base + sec.href}>{sec.label}总览 →</a>
         </header>
         <ArticleAtlas groups={sec.groups} href={sec.href} locale="zh" />
@@ -44,21 +56,28 @@ const volumes = sections.filter(s => s.id !== 'models');
 <style>
   .home { max-width: var(--max-home); margin: auto; padding: 0 var(--gutter) 5rem; }
   .masthead, .volume header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: var(--space-3); }
-  .masthead { padding: clamp(1.25rem, 3vw, 2.75rem) 0 clamp(1rem, 2vw, 1.8rem); }
-  h1, h2 { font-family: var(--font-serif); margin: 0; font-weight: 700; line-height: 1.35; letter-spacing: 0; }
-  h1 { font-size: clamp(2rem, 3.5vw, 3rem); }
-  h2 { font-size: clamp(1.45rem, 2vw, var(--t-section)); }
-  header a { color: var(--accent); font-weight: 600; font-size: var(--t-ui); padding-block: var(--space-2); }
+  .masthead { align-items: center; justify-content: start; flex-wrap: nowrap; gap: 1%; min-height: clamp(5.5rem, 11vw, 9rem); }
+  h1, h2 { font-family: var(--font-round); margin: 0; font-weight: 700; line-height: 1.35; letter-spacing: 0; }
+  h1 { position: relative; width: min(55vw, 26rem); transform: rotate(-1deg); }
+  .lettering { display: block; width: 100%; height: auto; }
+  .underline { position: absolute; width: 30.5%; left: 71%; top: 90%; height: 19%; color: var(--sun); overflow: visible; }
+  .hello { width: min(14vw, 6.25rem); height: auto; }
+  .masthead a { margin-left: auto; font-size: 1rem; }
+  h2 { --mark-size: 1.18em; display: flex; gap: .55rem; align-items: center; font-size: clamp(1.45rem, 2vw, 1.875rem); }
+  header a { color: var(--brand); font-weight: 650; font-size: var(--t-ui); padding-block: var(--space-2); }
+  .bridge { margin: 1rem 0 0; text-align: center; text-wrap: balance; }
+  .bridge a { display: inline-block; padding-block: .65rem; color: var(--brand); font-weight: 600; }
+  .bridge a:is(:hover,:focus-visible) { text-decoration: underline; text-underline-offset: .25em; }
   header a:hover, .questions a:hover { color: var(--accent); text-decoration: underline; text-underline-offset: .3em; }
   .tools { display: flex; gap: var(--space-6); margin-top: var(--space-4); }
   .tools a { padding-block: .75rem; color: var(--accent); font-size: var(--t-ui); }
   .tools a:hover { text-decoration: underline; }
-  .volume { margin-top: clamp(2rem,4vw,4rem); padding-top: var(--space-4); border-top: 1px solid var(--rule); }
+  .volume { margin-top: clamp(1.5rem,3vw,3rem); padding-top: var(--space-8); border-top: 1px solid var(--line); }
   .questions { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); column-gap: var(--atlas-gap); margin-top: var(--space-5); }
-  .questions a { font: 500 var(--t-body)/1.8 var(--font-serif); border-top: 1px solid var(--line); padding-block: var(--space-4); }
+  .questions a { font: 500 var(--t-body)/1.8 var(--font-ui); border-top: 1px solid var(--line); padding-block: var(--space-4); }
   @media (max-width: 46rem) {
-    .masthead { gap: var(--space-2); padding-bottom: var(--space-3); }
-    h1 { font-size: clamp(1.6rem, 8vw, 2rem); }
+    .masthead a, .bridge a { font-size: var(--t-ui); }
+    .masthead a span { display: none; }
     .questions { grid-template-columns: minmax(0,1fr); }
   }
 </style>

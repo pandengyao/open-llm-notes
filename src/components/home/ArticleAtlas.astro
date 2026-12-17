@@ -47,7 +47,7 @@ const base = import.meta.env.BASE_URL;
   .group { grid-column: span min(var(--size), var(--columns)); }
   h3, ul { grid-column: 1 / -1; margin: 0; }
   h3 { display: flex; align-items: center; gap: var(--space-4); margin-bottom: .75rem; font: 650 1rem/1.6 var(--font-ui); color: var(--accent); }
-  h3::after { content: ''; height: 1px; flex: 1; background: var(--accent-line); }
+  h3::after { content: ''; height: 1px; flex: 1; background: var(--mat-line); }
   h3 a, .sections a { padding-block: .4rem; }
   h3 a:is(:hover,:focus-visible), .sections a:is(:hover,:focus-visible) { text-decoration: underline; text-underline-offset: .25em; }
   ul { list-style: none; padding: 0; row-gap: 2.75rem; }

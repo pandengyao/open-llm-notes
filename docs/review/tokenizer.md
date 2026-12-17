@@ -257,3 +257,11 @@ Question from the user (2026-12-11): does running the tokenizer require the real
 **Where.** `tokenizer.mdx`, `TkFigure`, `TokenReadout`, `tokenizer-story.ts` and the tokenizer tutorial tests. The MDX owns the closing experiment and the single Embedding link. `Topic` and `TopicEvidence` retain the normal ending elsewhere. Existing claim anchors still open the exact quoted correction and the knowledge index includes the implementation link. SFT belongs next to the template, not in a second reading list.
 
 **Status: Resolved** for the illustrated trace and local navigation. Both the official tokenizer and browser worker returned 285 for `is` and 374 for ` is`. From the default workbench bottom through the public footer measured about 550 CSS px at 375 × 844. No article or essence approval is implied. The aligned ASCII examples are not a general-purpose segmentation display for arbitrary Unicode.
+
+## 2026-12-17 · Complete the input, then re-tokenize it
+
+**Question.** When the reader arrives from the diagram, is the first result for that exact phrase? Does typing a character necessarily append a token?
+
+**Answer and evidence.** No such append rule holds for editing text. On 2026-12-17 the local [**Qwen3-0.6B tokenizer**](https://huggingface.co/Qwen/Qwen3-0.6B/blob/c1899de289a04d12100db370d81485cdf75e47ca/tokenizer.json) replay without added special tokens gave `35946, 104373, 99565, 99593, 21894` for `我昨天买了一本`. Adding `书` replaces the last piece with `本书` (`101602`). Adding `小说` or `漫画` instead preserves all five IDs and adds `104032` or `107006`. These are encodings of four whole strings, not a model generation trace.
+
+**Resolved locally.** `tokenizer-lab.ts` renders the opening row and examples with `replayQwen`, the same pinned encoder and merge replay used by the free-input worker. Comparing the common ID prefix identifies the changed suffix. The first version incorrectly opened on an unrelated preset. The opening state now matches reset without a scroll handler. The separate widget gallery retains a valid free-input default with no article props. Tests cover the actual home link, editing across anchors, the three endings, reset, live encoding and byte selection. This is an interaction revision, not human approval of the article.

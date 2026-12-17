@@ -155,7 +155,7 @@ const overLen = kvm ? kvm.maxLen < 131072 : false;
 </Base>
 <style>
 
-  .spec { margin-top: var(--space-8); padding: clamp(1rem, 2.8vw, 1.65rem); border-top: 1px solid var(--rule); container-type: inline-size; }
+  .spec { margin-top: var(--space-8); padding: clamp(1rem, 2.8vw, 1.65rem); background: var(--diagram-bg); border-radius: var(--r-lg); container-type: inline-size; }
   .spec h2 { margin: 0 0 var(--space-4); font-size: 1.18rem; }
   .kvline { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.3rem 1.1rem; margin: 0; font-size: 0.88rem; color: var(--soft); }
   .kvline strong { font-size: 1.23rem; font-weight: 700; color: var(--ink); }
@@ -173,7 +173,7 @@ const overLen = kvm ? kvm.maxLen < 131072 : false;
   .fnote { display: block; margin-top: 0.22rem; font-size: 0.78rem; color: var(--soft); text-wrap: pretty; }
   .facts .go { display: inline-block; margin-top: 0.3rem; font-size: 0.78rem; color: var(--brand); }
   .facts .go::after { content: ''; position: absolute; inset: 0; }
-  .fact.linked { cursor: pointer; transition: background-color var(--dur-1) var(--ease-out); border-radius: 0 8px 8px 0; }
+  .fact.linked { cursor: pointer; transition: background-color var(--dur-1) var(--ease-out); border-radius: 0 var(--r-sm) var(--r-sm) 0; }
   .fact.linked:hover, .fact.linked:focus-within { background: var(--wash); }
   .fact.linked:hover .go { text-decoration: underline; text-underline-offset: 0.2em; }
   .label { font-size: 0.8rem; color: var(--soft); margin: 0 0 0.5rem; }
@@ -192,7 +192,7 @@ const overLen = kvm ? kvm.maxLen < 131072 : false;
   .strip-foot { display: flex; justify-content: space-between; gap: 1rem; margin-top: 0.55rem; font-size: 0.8rem; color: var(--soft); }
   .legend { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.3rem 1.2rem; color: var(--soft); }
   .legend li { display: inline-flex; align-items: center; gap: 0.4rem; }
-  .legend a { color: var(--ink); font-weight: 550; }
+  .legend a { color: var(--brand); font-weight: 600; }
   .dir { white-space: nowrap; }
   .sw { width: 10px; height: 10px; border-radius: 3px; }
   .sw[data-k='swa'] { height: 5px; border-radius: 2px; align-self: flex-end; margin-bottom: 0.25em; }

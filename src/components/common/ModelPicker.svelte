@@ -157,7 +157,7 @@
     <div class="more-wrap">
       <button type="button" class="m-btn chip-btn more" bind:this={btn} aria-haspopup="dialog" aria-expanded={open}
         onkeydown={(e) => { if (e.key === 'ArrowDown' && !open) { e.preventDefault(); show(); } }} onclick={() => (open ? hide() : show())}>
-        {#if dropdown}<span class="current">{current?.name ?? words.general}</span><span class="action">{words.choose}</span>
+        {#if dropdown}<span class="current">{current?.name ?? words.general}</span><span class="sr-only">{words.choose}</span>
         {:else}{words.all}<span class="n">{pool.length}</span>{/if}<span class="chev" class:up={open} aria-hidden="true"></span>
       </button>
       {#if open}
@@ -193,18 +193,19 @@
 <style>
   .picker { container: picker / inline-size; display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem 0.9rem; }
   .picker.dropdown { container: none; }
-  .dropdown .m-btn.more { min-height: 2.75rem; background: var(--control-bg); border-color: var(--fig-edge); gap: .8rem; padding-inline: .9rem; }
+  .dropdown .m-btn.more { min-height: 2.75rem; background: var(--control-bg); color: var(--control-ink); border-color: var(--control-edge); border-radius: var(--r-md); gap: .85rem; padding-inline: 1rem; font-weight: 650; box-shadow: 0 1px var(--control-edge); }
   .dropdown .more:is(:hover, :focus-visible, [aria-expanded='true']) { background: var(--accent-wash); border-color: var(--accent); }
-  .dropdown .action { font-size: var(--t-caption); font-weight: 500; color: var(--accent); }
   .current { text-align: left; overflow-wrap: anywhere; white-space: normal; }
   .dropdown .opt { transition-property: none !important; min-height: 2.5rem; white-space: normal; overflow-wrap: anywhere; }
   .dropdown .opt.on { border-color: var(--accent); font-weight: 650; }
   .dropdown .opt.on.act { box-shadow: inset 0 0 0 1px var(--accent); }
   @media (max-width: 40rem) {
-    .dropdown .row, .dropdown .more-wrap, .dropdown .more { width: 100%; }
-    .dropdown .more { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; }
+    .dropdown .m-btn.more { gap: .6rem; padding-inline: .6rem; }
     .dropdown .opt { min-height: 2.75rem; }
     .dropdown .search input { font-size: 1rem; }
+  }
+  @media (max-width: 21rem) {
+    .dropdown .m-btn.more { gap: .4rem; padding-inline: .45rem; }
   }
   .p-heading { display: flex; align-items: center; justify-content: space-between; }
   .picks-toggle { display: none; align-items: center; gap: .55rem; min-height: 2.75rem; padding: 0 .4rem; color: var(--accent); background: none; border: none; border-radius: var(--r-sm); font: 600 var(--t-caption) var(--font-ui); cursor: pointer; }

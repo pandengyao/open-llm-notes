@@ -133,3 +133,9 @@ Division of labor: settled rules go into [AGENTS.md](../AGENTS.md); judgments th
 - **Separate a reading route from its mechanisms.** One article may teach several mechanisms. Keep its home plate unique, its section shortcuts direct and its subject captions identical to the linked headings (`Catalog`, `PartCard`, `sectionCaptions`). Preserve complete adjacent families without packing items into earlier gaps.
 - **Lead with the same models in both panes.** Reuse editorial order and real layer data; keep every archived family reachable with existing hashes. Let the reader compare sequence, type and counts without using color alone (`models/index.astro`, `ModelRows`, `tones.ts`).
 - **Finish with a result the reader can reproduce.** Replace the tokenizer's repeated summaries and contribution cards with a short input experiment, one onward link and compact references. Keep scoped claims, individual corrections and pinned sources available (`tokenizer.mdx`, `TopicEvidence`).
+
+## Light notebook interface (2026-12-17)
+
+**Request.** Make the site lighter and more approachable without obscuring technical distinctions or changing discovery order.
+
+**Response.** Use one handwritten frontispiece, small subject marks and role-based controls in the shared shell. Keep the diagrams and second-level groups prominent. Use the two other illustrations only in the directory and tokenizer experiment. Layer inspection and input completion explain observable changes rather than decorating the page. See the [**home**](review/home.md), [**model**](review/models.md) and [**tokenizer**](review/tokenizer.md) reviews for implementation and limits.

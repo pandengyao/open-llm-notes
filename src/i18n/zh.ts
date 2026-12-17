@@ -15,8 +15,19 @@ export default {
     archive: '按架构浏览',
     compare: '并排比较',
     views: '模型浏览方式',
+    question: '不同模型把哪些层用来读取前文？',
+    inspect: '点图例，查看对应的层。',
+    positions: (ids: number[], blocks: boolean) => {
+      const unit = blocks ? '个上下文块' : '层';
+      const all = ids.join('、');
+      const range = ids.at(-1)! - ids[0] === ids.length - 1;
+      const short = ids.length <= 5 ? all : range ? `${ids[0]}–${ids.at(-1)}` : `${ids.slice(0, 3).join('、')} … ${ids.at(-1)}`;
+      const line = (list: string) => `第 ${list} ${unit}，共 ${ids.length} ${unit}。`;
+      return { short: line(short), full: line(all) };
+    },
     groups: '按注意力类型浏览',
-    guide: '从左到右每格一层，半高表示纯窗口层。各行共用同一尺度，循环层按存储的权重计数。',
+    key: '每格一层，半高表示纯窗口层。',
+    guide: '各行从左到右共用同一尺度，循环层按存储的权重计数。',
     created: 'Hugging Face 仓库创建月份，并非发布日期',
     loop: (stored: number, runs: number) => `${stored} 层权重 · 执行 ${runs} 层`,
     count: (n: number) => `${n} 层`,
@@ -26,6 +37,7 @@ export default {
     jumpLabel: '按架构查找，跳到第一个注意力分组',
   },
   shell: {
+    searchNotes: '搜笔记和模型',
     skip: '跳到正文',
     homeLabel: 'Open LLM Notes 首页',
     navLabel: '入口',

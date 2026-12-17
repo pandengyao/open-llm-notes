@@ -21,7 +21,7 @@ const longest = Math.max(...models.map(m => m.layers));
     const count = loop ? words.loop(m.layers, m.layers + (loop.to - loop.from) * (loop.passes - 1)) : words.count(m.layers);
     return <li>
       <a href={`${import.meta.env.BASE_URL}models/${m.id}/`} class="row" data-model={m.id}>
-        <span class="r-name">{m.name}
+        <span class="r-name">{m.name} <span class="open" aria-hidden="true">↗</span>
           <span class="r-facts num">{count} · {m.ffn.experts ? words.experts(m.ffn.experts, m.ffn.activeExperts!) : words.dense}</span>
           {archive && <span class="r-date">{familyName[m.family]} · <span title={words.created}>{m.released}</span></span>}
         </span>
@@ -31,33 +31,76 @@ const longest = Math.max(...models.map(m => m.layers));
           <span class="r-strip" aria-hidden="true" style={`width:${100 * layers.length / longest}%`}>
             {layers.map(k => <span data-k={k} style={`background:${tone[k]}`} />)}
           </span>
-          <span class="r-kinds num">{kinds.map(k => <span class="r-kind" data-k={k} style={`--kind:${tone[k]}`}>
-            <span class="sw"></span>{name(k)} {words.count(layers.filter(l => l === k).length)}
-          </span>)}</span>
         </span>
       </a>
+      <div class="r-kinds num">
+        {kinds.map(k => {
+          // Positions refer to stored weights, not repeated passes or omitted MoE-only blocks.
+          const positions = layers.flatMap((type, i) => type === k ? [i + 1] : []);
+          const label = words.positions(positions, !!m.blocksNote);
+          return <button type="button" disabled class="r-kind" data-k={k} style={`--kind:${tone[k]}`}
+            aria-pressed="false" data-short={label.short} data-full={label.full}>
+            <span class="sw"></span>{name(k)} {words.count(positions.length)}
+          </button>;
+        })}
+      </div>
+      <div class="positions num" role="status" aria-atomic="true">
+        <span aria-hidden="true"></span><span class="sr-only"></span>
+      </div>
     </li>;
   })}
 </ul>
+<script>
+  // Keep the row link and its independent inspection controls as siblings.
+  document.querySelector<HTMLElement>('[data-inspect]')?.removeAttribute('hidden');
+  for (const row of document.querySelectorAll('.rows > li')) {
+    const buttons = row.querySelectorAll<HTMLButtonElement>('.r-kind');
+    for (const button of buttons) {
+      button.disabled = false;
+      button.addEventListener('click', () => {
+        const active = button.getAttribute('aria-pressed') !== 'true';
+        for (const item of buttons) item.setAttribute('aria-pressed', String(active && item === button));
+        for (const cell of row.querySelectorAll<HTMLElement>('.r-strip span')) {
+          cell.toggleAttribute('data-match', active && cell.dataset.k === button.dataset.k);
+        }
+        const output = row.querySelector('.positions')!;
+        output.firstElementChild!.textContent = active ? button.dataset.short! : '';
+        output.lastElementChild!.textContent = active ? button.dataset.full! : '';
+      });
+    }
+  }
+</script>
 <style>
   .rows { list-style: none; margin: 0; padding: 0; container-type: inline-size; }
-  .row { display: grid; grid-template-columns: clamp(12rem, 22cqi, 15rem) minmax(0, 1fr); gap: .75rem 1.5rem; padding-block: 1.45rem; border-bottom: 1px solid var(--line); }
-  .r-name { color: var(--ink); font: 700 1.125rem/1.5 var(--font-display); overflow-wrap: anywhere; }
-  .row:is(:hover,:focus-visible) .r-name { color: var(--accent); }
-  .row:is(:hover,:focus-visible) .r-hl { text-decoration: underline; text-underline-offset: .25em; text-decoration-color: var(--accent); }
+  li { display: grid; grid-template-columns: clamp(12rem, 23cqi, 16rem) minmax(0, 1fr); column-gap: 1.5rem; padding-block: 1.45rem; border-bottom: 1px dashed var(--rule); }
+  .row { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; row-gap: .7rem; }
+  .r-name { color: var(--ink); font: 700 1.2rem/1.5 var(--font-display); overflow-wrap: anywhere; }
+  .open { color: var(--brand); font: 600 .875rem var(--font-ui); vertical-align: .2em; }
+  .row:is(:hover,:focus-visible) .r-name { color: var(--brand); }
+  .row:is(:hover,:focus-visible) .r-hl { text-decoration: underline; text-underline-offset: .25em; text-decoration-color: var(--brand); }
   .r-facts, .r-date { display: block; margin-top: .35rem; font: 500 var(--t-caption)/1.65 var(--font-ui); color: var(--soft); }
-  .r-detail { display: grid; gap: .78rem; min-width: 0; }
-  .r-hl { font: 500 1rem/1.8 var(--font-serif); color: var(--text); text-wrap: pretty; }
+  .r-detail { display: grid; gap: 1rem; align-content: start; min-width: 0; }
+  .r-hl { font: 500 1rem/1.8 var(--font-display); color: var(--text); text-wrap: pretty; }
   .r-strip { display: flex; align-items: end; gap: 2px; height: 20px; }
-  .r-strip span { flex: 1; min-width: 0; height: 100%; border-radius: 1px; }
+  .r-strip span { flex: 1; min-width: 0; height: 100%; border-radius: 2px; position: relative; }
   .r-strip [data-k='swa'] { height: 50%; }
-  .r-kinds { display: flex; flex-wrap: wrap; gap: .55rem .65rem; }
-  .r-kind { display: inline-flex; align-items: center; gap: .4rem; padding: .2rem .42rem; border-radius: var(--r-sm); background: color-mix(in srgb, var(--kind) 10%, var(--surface)); color: var(--text); font-size: var(--t-caption); font-weight: 550; }
-  .sw { width: .6rem; height: .6rem; border-radius: 2px; background: var(--kind); }
-  .r-kind[data-k='swa'] .sw { height: .3rem; }
+  .r-strip [data-match] { outline: 1px solid var(--ink); }
+  .r-strip [data-match]::before { content: ''; position: absolute; bottom: calc(100% + 4px); inset-inline: 0; height: 3px; background: var(--ink); border-radius: 2px; }
+  .r-kinds, .positions { grid-column: -2 / -1; }
+  .r-kinds { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .75rem; }
+  .r-kind { display: inline-flex; align-items: center; gap: .45rem; padding: .35rem .6rem; border: 1px solid transparent; border-radius: var(--r-md); min-height: 2.45rem;
+    background: color-mix(in srgb, var(--kind) 10%, var(--surface)); color: var(--ink); font: 600 var(--t-caption)/1.5 var(--font-ui); }
+  .r-kind:enabled { cursor: pointer; }
+  .r-kind:is(:enabled:hover, :focus-visible, [aria-pressed='true']) { border-color: var(--kind); }
+  .r-kind[aria-pressed='true'] { text-decoration: underline; text-underline-offset: .25em; }
+  .positions { color: var(--brand); font: 600 var(--t-ui)/1.65 var(--font-ui); }
+  .positions span:first-child:not(:empty) { display: block; margin-top: .65rem; }
+  .sw { width: .7rem; height: .7rem; border-radius: 3px; background: var(--kind); }
+  .r-kind[data-k='swa'] .sw { height: .35rem; }
   @container (width < 44rem) {
-    .row { grid-template-columns: minmax(0, 1fr); padding-block: 1.3rem; }
-    .r-strip { height: 16px; gap: 1px; }
-    .r-detail { gap: .65rem; }
+    li { grid-template-columns: minmax(0, 1fr); padding-block: 1.3rem; }
+    .r-strip { height: 19px; gap: 1px; }
+    .r-detail { gap: .85rem; }
+    .r-kind { min-height: 2.75rem; }
   }
 </style>

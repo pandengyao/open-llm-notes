@@ -1,4 +1,3 @@
-import { writable } from 'svelte/store';
 import fixtures from './tutorial-fixtures.json';
 import { buildTrace, hexBytes, label, type Rule, type Sample } from './trace';
 import type { Span } from './encode';
@@ -36,8 +35,7 @@ export function presetResult(input: string): Result | undefined {
   };
 }
 
-export const defaultResult = presetResult(presets[0].input)!;
-export const lesson = writable({ result: defaultResult, selected: -1, revision: 0 });
+export type Preview = Pick<Result, 'input' | 'sample' | 'tokens'>;
 export const bytes = (text: string) => hexBytes(text).length / 2;
 export const formatBytes = (hex: string) => (hex.match(/../g) ?? []).join(' ').toUpperCase();
 
@@ -45,8 +43,4 @@ export const formatBytes = (hex: string) => (hex.match(/../g) ?? []).join(' ').t
 export function pieceTone(tokens: { id: number }[], index: number) {
   const ids = [...new Set(tokens.map(token => token.id))];
   return 'var(--c-obj-' + (ids.indexOf(tokens[index].id) % 4 + 1) + ')';
-}
-
-export function showResult(result: Result, selected = -1) {
-  lesson.update(previous => ({ result, selected, revision: previous.revision + 1 }));
 }

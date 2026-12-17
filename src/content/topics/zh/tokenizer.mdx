@@ -14,6 +14,7 @@ import TokenReadout from '../../../components/common/TokenReadout.astro';
 import TraceFigure from '../../../components/common/TraceFigure.astro';
 import TkFigure from '../../../components/common/TkFigure.astro';
 import TokenizerWorkbench from '../../../components/widgets/tokenizer/TokenizerWorkbench.svelte';
+import { completionExample } from '../../../lib/tokenizer-lab';
 
 图 1 中，[**Qwen3-0.6B**](https://huggingface.co/Qwen/Qwen3-0.6B/tree/c1899de289a04d12100db370d81485cdf75e47ca) 把“我喜欢”三个字合成一个 token，“吃”却单独占一个。`Token|ization` 的边界恰好落在词根后，`unbelie|vably` 却不符合构词法。分词器（tokenizer）如何确定边界，再把每段映射为词表中的整数（token ID）？
 
@@ -193,7 +194,7 @@ Qwen3-0.6B 的这个提交没有独立的 `special_tokens_map.json` 或 `added_t
 
 输入文本，点选一个 token 查看对应的 UTF-8 字节。
 
-<TokenizerWorkbench client:visible={{ rootMargin: "400px" }} />
+<TokenizerWorkbench locale="zh" example={completionExample('zh')} client:visible={{ rootMargin: "400px" }} />
 
 <p id="takeaway">先输入 <code>is</code>，再在前面加一个空格。两次都只得到一个 token，Qwen3 给出的 ID 却从 285 变成了 374。</p>
 

@@ -36,8 +36,10 @@
   - KV cache 管理：KV cache、PagedAttention、RadixAttention、HiCache
   - 算子与解码：FlashAttention、投机解码
   - 量化：量化基础、GPTQ、AWQ、SmoothQuant、QAT
-- **[热门模型](https://pandengyao.github.io/open-llm-notes/models/)**：22 份档案，按四类注意力架构归档。正文与侧栏优先显示同一批精选模型，可切换到[按架构浏览](https://pandengyao.github.io/open-llm-notes/models/#archive)，沿组件回到原理，或[并排比较](https://pandengyao.github.io/open-llm-notes/compare/)。精选与首页、KV cache 计算器共用一份名单，不是排行榜。[**选取依据与版本核对**](docs/review/model-selection.md) · [**组件卡片与机制核对**](docs/review/model-mechanisms.md)。
+- **[热门模型](https://pandengyao.github.io/open-llm-notes/models/)**：22 份档案，按四类注意力架构归档。点图例可在层条上定位该机制出现的位置。正文与侧栏优先显示同一批精选模型，可切换到[按架构浏览](https://pandengyao.github.io/open-llm-notes/models/#archive)，沿组件回到原理，或[并排比较](https://pandengyao.github.io/open-llm-notes/compare/)。精选与首页、KV cache 计算器共用一份名单，不是排行榜。[**选取依据与版本核对**](docs/review/model-selection.md) · [**组件卡片与机制核对**](docs/review/model-mechanisms.md)。
 - **后训练 10 页**：SFT 与 LoRA、奖励建模、DPO、PPO 与 GAE、RLOO、GRPO、RLVR 与 PRM、Agentic RL、知识蒸馏、在策略与推理蒸馏。
+
+在[**分词实验**](https://pandengyao.github.io/open-llm-notes/tokenizer/#tokenizer-workbench)里给「我昨天买了一本」补字，对比重新切分前后的 token ID，再输入自己的句子。
 
 从[分词与对话模板](https://pandengyao.github.io/open-llm-notes/tokenizer/)到[视觉投影的分片索引](https://pandengyao.github.io/open-llm-notes/vlm/)和[音视频预处理](https://pandengyao.github.io/open-llm-notes/omni/)，可核对真实仓库截图、配置节选、张量元数据和 Python 输出。**[来源清单](public/observations/sources.json)** 固定仓库与提交；本组案例不下载模型权重，不将容量推算当作性能实测。
 

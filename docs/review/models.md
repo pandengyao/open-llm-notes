@@ -59,3 +59,11 @@
 **Evidence.** On 2026-12-17, retrieved only the official `config.json` at each [**pinned revision**](../../src/data/model-config-evidence.json). Replaying the [**per-checkpoint derivations**](../../scripts/fetch_layer_patterns.py) reproduced all 22 ordered strips, not just counts. The eight featured configuration objects also matched the [**earlier implementation review**](model-mechanisms.md). The new `distinction` fields use these pins and existing profile notes. The DeepSeek profile remains the generic repository at its recorded commit, not the 1017 variant. No benchmark, selection review or reranking was performed.
 
 **Status: Resolved** for directory access. Checked the real list and isolated empty, one-item and full-archive selections, including a formerly featured model in ordinary search. Tested profile links, archive fragments, back/forward, reload, drawer and keyboard access. Stable-frame sampling is not physical-device testing. The prior Ergo, QSA, KV, VLM and narrow-table issues remain independent.
+
+## 2026-12-17 · Inspect the layer strip without leaving the directory
+
+**Question.** Where does one mechanism occur in the selected checkpoint?
+
+**Answer and location.** `ModelRows.astro` derives buttons, positions and counts from the same [**stored layer patterns**](../../src/data/layer-patterns.json) as the strip. Buttons are siblings of the profile link. A second activation clears the marks. A short visible summary accompanies the marks, with all positions in the live region. Window-only layers retain half height. Positions are one-based storage positions, not loop executions; a filtered context-block strip is explicitly labeled as such. No new ranking, model facts or selection review.
+
+**Resolved locally.** `check-model-navigation.py` compares each archive legend to its actual strip, checks single selection, deselection and the unchanged URL. In the featured view the QSA example marked positions 4 through 40 in steps of four. Tested the profile link, the corresponding principle and the archive separately. The pre-existing technical review items remain open.

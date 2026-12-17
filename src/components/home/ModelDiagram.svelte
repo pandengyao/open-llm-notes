@@ -13,6 +13,7 @@
   import layerPatterns from '../../data/layer-patterns.json';
   import { archGroups, partNote } from '../../data/models';
   import { t } from '../../lib/motion';
+  import { overflow } from '../../lib/scroll-state';
   import ModelPicker from '../common/ModelPicker.svelte';
   import { fade } from 'svelte/transition';
   import { layerKey, modelPath, variants } from '../../data/model-readings';
@@ -25,14 +26,14 @@
 
   interface Props { parts: Part[]; models: Model[]; base: string; ready: string[]; locale?: Locale }
   let { parts, models, base, ready, locale = 'zh' }: Props = $props();
-  const s = modelDiagramText(locale);
+  const s = untrack(() => modelDiagramText(locale));
 
   let byId = $derived(Object.fromEntries(parts.map((p) => [p.id, p])));
   // Dev-time self-check: after each model switch, check whether any text overlaps other text or overflows its box. Runs only under npm run dev
   let svgEl: SVGSVGElement | undefined = $state();
   let canvas: HTMLDivElement | undefined = $state();
   const diagramWidth = 1226;  // viewBox width
-  const POS_FONT = 13;         // font size of the position capsule label (keep in step with .pos-t)
+  const POS_FONT = 13.25;         // font size of the position capsule label (keep in step with .pos-t)
   // Layout coordinates (viewBox x 28–1254, height 296)
   const Y = 150;            // residual stream height
   const L0 = 336, L1 = 918; // layer box left and right edges
@@ -249,14 +250,15 @@
       <ModelPicker {locale} value={modelId} onpick={pick} general dropdown label={s.pickLabel} />
     </div>
   </figcaption>
+  <div class="map-paper">
   <p class="hint" aria-live="polite">
       {#if hover && (byId[hover] || variants[hover] || hover === 'residual-stream')}
         {@const own = hover === 'residual-stream' ? undefined : model ? partNote(model, hover, layers) : undefined}
-        <span class="hint-name" class:solo={!isReady(hover)}>{hoverName(hover)}</span>
+        <span class="hint-name">{hoverName(hover)}</span>
         {#if own}<span class="hint-q"><span class="hint-in">{s.inModel(model?.name ?? '')}</span>{own}</span>{:else if hover === 'residual-stream'}<span class="hint-q">{STREAM_TEXT}</span>{:else}<span class="hint-q">{firstSentence(essence[hover]?.text) ?? byId[variants[hover]?.topic ?? hover].question}</span>{/if}
         {#if isReady(hover)}<span class="hint-tag ok">{s.read}</span>{/if}
       {:else if model}
-        <span class="hint-name solo">{s.showing(model.name)}</span>
+        <span class="hint-name">{s.showing(model.name)}</span>
         {#if changed.length && prevName === s.general}
           {@const g = s.vsGeneral(attnLines.join(' / '), ffnLabel, s.blocksUnit(model.layers, !!model.blocksNote))}
           <span class="hint-q">{g.before}<span class="hint-in">{g.attn}</span>{g.mid1}<span class="hint-in">{g.ffn}</span>{g.mid2}<span class="hint-in">{g.n}</span>{g.after}</span>
@@ -387,7 +389,7 @@
     <span class="pan-hint">{s.panHint}</span>
   </nav>
   <div class="canvas-wrap">
-  <div class="canvas" id="transformer-canvas" bind:this={canvas} tabindex="0" onscroll={trackStage} onmouseleave={() => (hover = null)} onfocusout={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) hover = null; }} role="group" aria-label={s.canvasLabel}>
+  <div class="canvas" id="transformer-canvas" bind:this={canvas} use:overflow={{ focusable: true }} onscroll={trackStage} onmouseleave={() => (hover = null)} onfocusout={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) hover = null; }} role="group" aria-label={s.canvasLabel}>
     <svg viewBox="28 0 1226 296" class="fig" class:has-model={!!model} bind:this={svgEl}>
       <defs>
         <marker id="md-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
@@ -402,8 +404,8 @@
       <a id="stage-input" href={href('tokenizer')} onmouseenter={on('tokenizer')} onfocus={on('tokenizer')} class="hit" class:dim={isDim(['tokenizer'])} aria-label={s.aria.tokenizer}>
         <rect x="18" y="52" width="112" height="210" rx="10" class="hit-bg" />
         <text x="74" y="76" class="cap">{s.tokenize}</text>
-        <text x="74" y="260" class="note">{s.qwenSplit}</text>
-        {#if model}<text x="74" y="277" class="note">{s.notPerModel}</text>{/if}
+        <text x="77" y="261" class="note">{s.qwenSplit}</text>
+        {#if model}<text x="77" y="281" class="note">{s.notPerModel}</text>{/if}
         {#each tokens as t, i}
           <rect x="46" y={TY + i * TS - 11} width="56" height="22" rx="4" class="tok" />
           <text x="74" y={TY + i * TS + 5} class="tok-t">{t}</text>
@@ -452,7 +454,7 @@
         <a href={href(attnIds[0])} onmouseenter={on(attnIds[0])} onfocus={on(attnIds[0])} class="hit" class:dim={isDim(attnIds)} aria-label={attnLines[0]}>
           <line x1="446" y1="98" x2="464" y2="98" class="branch" marker-end="url(#md-arrow)" />
           <rect x="466" y="62" width="200" height="72" rx="9" class="op attn" />
-          {#if attnLines.length > 1}<rect x="467" y="63" width="198" height="35" rx="8" class="half" class:on={hover === attnIds[0]} />{/if}
+          {#if attnLines.length > 1}<rect x="467" y="63" width="198" height="27" rx="8" class="half" class:on={hover === attnIds[0]} />{/if}
           {#each Array(model ? 0 : 5) as _, r}
             {#each Array(5) as _, c}
               {#if c <= r}<rect x={480 + c * 8} y={78 + r * 8} width="6.4" height="6.4" rx="1.2" class="a-cell" style="fill-opacity: {0.25 + shade(r, c + 3) * 0.75}" />{/if}
@@ -460,7 +462,7 @@
           {/each}
           {#key bump.attn}
             {#if attnLines.length > 1}
-              <text x="566" y="87" class="op-t sm" class:fresh={bump.attn > 0}>{attnLines[0]}</text>
+              <text x="566" y="81" class="op-t sm" class:fresh={bump.attn > 0}>{attnLines[0]}</text>
             {:else}
               <text x={model ? 566 : 588} y="95" class="op-t" class:fresh={bump.attn > 0}>{attnLines[0]}</text>
             {/if}
@@ -479,10 +481,10 @@
         </a>
         {#if attnLines.length > 1}
           <a href={href(attnIds[1])} onmouseenter={on(attnIds[1])} onfocus={on(attnIds[1])} class="hit" class:dim={isDim(attnIds)} aria-label={attnLines[1]}>
-            <rect x="467" y="98" width="198" height="35" rx="8" class="half" class:on={hover === attnIds[1]} />
-            <line x1="478" y1="98" x2="654" y2="98" class="divider" />
-            {#key bump.attn}<text x="566" y="113" class="op-t sm" class:fresh={bump.attn > 0}>{attnLines[1]}</text>{/key}
-            {#key bump.attnSub}<text x="566" y="128" class="op-s xs" class:fresh={bump.attnSub > 0}>{attnSub}</text>{/key}
+            <rect x="467" y="90" width="198" height="43" rx="8" class="half" class:on={hover === attnIds[1]} />
+            <line x1="478" y1="90" x2="654" y2="90" class="divider" />
+            {#key bump.attn}<text x="566" y="107" class="op-t sm" class:fresh={bump.attn > 0}>{attnLines[1]}</text>{/key}
+            {#key bump.attnSub}<text x="566" y="127" class="op-s xs" class:fresh={bump.attnSub > 0}>{attnSub}</text>{/key}
           </a>
         {/if}
         <a href={href(posId)} onmouseenter={on(posId)} onfocus={on(posId)} class="hit" class:dim={isDim([posId])} aria-label={s.aria.position}>
@@ -502,8 +504,8 @@
         <a href={href(ffnId)} onmouseenter={on(ffnId)} onfocus={on(ffnId)} class="hit" class:dim={isDim([ffnId])} aria-label={ffnLabel}>
           <line x1="772" y1="206" x2="788" y2="206" class="branch" marker-end="url(#md-arrow)" />
           <rect x="790" y="172" width="86" height="70" rx="9" class="op ffn" />
-          {#key bump.ffn}<text x="833" y={ffnSub ? 198 : 211} class="op-t" class:fresh={bump.ffn > 0}>{ffnLabel}</text>{/key}
-          {#key bump.ffnSub}{#if ffnSub}<text x="833" y="217" class="op-s small" class:fresh={bump.ffnSub > 0}>{ffnSub}</text>{/if}{/key}{#key bump.ffnSub2}{#if ffnSub2}<text x="833" y="232" class="op-s small" class:fresh={bump.ffnSub2 > 0}>{ffnSub2}</text>{/if}{/key}
+          {#key bump.ffn}<text x="833" y={ffnSub2 ? 193 : ffnSub ? 195 : 211} class="op-t" class:fresh={bump.ffn > 0}>{ffnLabel}</text>{/key}
+          {#key bump.ffnSub}{#if ffnSub}<text x="833" y="215" class="op-s small" class:fresh={bump.ffnSub > 0}>{ffnSub}</text>{/if}{/key}{#key bump.ffnSub2}{#if ffnSub2}<text x="833" y="234" class="op-s small" class:fresh={bump.ffnSub2 > 0}>{ffnSub2}</text>{/if}{/key}
           {#key bump.ffnNote}{#if ffnNote}<text x={L1 - 14} y="258" class="op-s small end" class:fresh={bump.ffnNote > 0}>{ffnNote}</text>{/if}{/key}
           <path d="M 876 206 H 890 V {Y + 14}" class="branch" marker-end="url(#md-arrow)" />
         </a>
@@ -542,6 +544,7 @@
     </svg>
   </div>
   </div>
+  </div>
 
   {#if model}
     <div class="detail">
@@ -577,14 +580,14 @@
 </figure>
 
 <style>
-  .diagram { margin: 0; display: flex; flex-direction: column; padding: var(--space-6) 0 0; border-top: 1px solid var(--line); }
-  .head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .65rem 1.5rem; }
-  .head h2 { font-family: var(--font-serif); font-size: 1.45rem; margin: 0; letter-spacing: 0; }
+  .diagram { margin: 0; }
+  .head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .65rem .4rem; margin-bottom: 1.1rem; }
+  .head h2 { font: 700 clamp(1.25rem,1.85vw,1.75rem)/1.4 var(--font-round); margin: 0; letter-spacing: -.025em; }
   .models { max-width: 100%; }
+  .map-paper { container: transformer / inline-size; display: flex; flex-direction: column; padding-inline: clamp(0px, 15vw - 11.25rem, .75rem); background: var(--diagram-bg); border-radius: var(--r-lg); }
   .pan-nav { display: none; }
-  .canvas { margin: 0 -1rem; }
   .canvas:focus-visible { outline-offset: -3px; }
-  .fig { display: block; width: 100%; height: auto; overflow: visible; font-family: var(--font-ui); }
+  .fig { display: block; width: 100%; height: auto; overflow: visible; font-family: var(--font-display); }
   a { cursor: pointer; }
   .hit, .dim, g { transition: opacity var(--dur-2) var(--ease-out); }
   /* Block titles are underlined on hover and keyboard focus: even in a static diagram it must be clear what is clickable */
@@ -597,14 +600,14 @@
   .hit:focus-visible { outline: none; }
 
   .cap { font-size: 14.5px; fill: var(--ink); font-weight: 600; text-anchor: middle; }
-  .note { font-size: 13px; fill: var(--fig-text); text-anchor: middle; }
+  .note { font-size: 13.25px; fill: var(--fig-text); text-anchor: middle; }
   .stream-note { fill: var(--c-residual-ink); text-anchor: start; font-weight: 600; font-size: 13.5px; }
-  .stream-sub { fill: var(--fig-text); text-anchor: start; font-size: 13px; }
+  .stream-sub { fill: var(--fig-text); text-anchor: start; font-size: 13.25px; }
   .stream-hit:hover .stream-band, .stream-hit:focus-visible .stream-band { fill: color-mix(in srgb, var(--c-residual) 18%, var(--surface)); }
   .shape { font-size: 13.5px; font-variant-numeric: tabular-nums; fill: var(--fig-ink); }
 
   .tok { fill: var(--c-token-fill); stroke: var(--c-token-edge); stroke-width: 1; }
-  .tok-t { font-family: var(--font-serif); font-size: 15.5px; fill: var(--ink); text-anchor: middle; }
+  .tok-t { font-family: var(--font-ui); font-size: 15.5px; fill: var(--ink); text-anchor: middle; }
   .cell { fill: var(--c-embedding); }
 
   .flow { stroke: var(--c-flow); stroke-width: 1.5; }
@@ -620,11 +623,11 @@
   .branch.thin { stroke-dasharray: 3 3; }
 
   .layer-box { fill: var(--c-layer-fill); stroke: var(--fig-edge); stroke-dasharray: 4 3; }
-  .times-sub { font-size: 12.5px; font-weight: 500; fill: var(--fig-text); }
+  .times-sub { font-size: 13.25px; font-weight: 500; fill: var(--fig-text); }
   .times { font-size: 13.5px; font-weight: 600; fill: var(--fig-ink); text-anchor: end; font-variant-numeric: tabular-nums; }
 
   .norm { fill: var(--c-norm-fill); stroke: var(--c-norm-edge); stroke-width: 1.25; }
-  .norm-t { font-size: 13px; fill: var(--ink); text-anchor: middle; }
+  .norm-t { font-size: 13.25px; fill: var(--ink); text-anchor: middle; }
   .op { stroke-width: 1.5; transition: stroke var(--dur-1) var(--ease-out); }
   .attn { --module: var(--c-attention); --module-fill: var(--c-attention-fill); }
   .ffn { --module: var(--c-ffn); --module-fill: var(--c-ffn-fill); }
@@ -636,43 +639,47 @@
   .cell { fill-opacity: 0.75; }
   .op-t { font-size: 15.5px; font-weight: 650; fill: var(--ink); text-anchor: middle; }
   .op-t.sm { font-size: 14px; }
-  .op-s { font-size: 13px; fill: var(--fig-text); text-anchor: middle; }
-  .op-s.small { font-size: 13px; }
+  .op-s { font-size: 13.25px; fill: var(--fig-text); text-anchor: middle; }
+  .op-s.small { font-size: 13.25px; }
   .op-s.end { text-anchor: end; }
-  .op-s.xs { font-size: 12.5px; }
+  .op-s.xs { font-size: 13.25px; }
   .half { fill: transparent; }
   .half.on { fill: color-mix(in srgb, var(--c-attention) 8%, transparent); }
   .divider { stroke: var(--fig-edge); stroke-width: 1; stroke-dasharray: 2 2.5; }
   .pos { fill: var(--surface); stroke: var(--fig-soft); stroke-width: 1.1; }
-  .pos-t { font-size: 13px; fill: var(--ink); text-anchor: middle; }
+  .pos-t { font-size: 13.25px; fill: var(--ink); text-anchor: middle; }
   .ready-tag { fill: var(--surface); stroke: var(--fig-soft); stroke-width: 1; }
-  .ready-t { font-size: 13px; fill: var(--ink); text-anchor: middle; font-weight: 600; font-family: var(--font-ui); }
+  .ready-t { font-size: 13.25px; fill: var(--ink); text-anchor: middle; font-weight: 600; font-family: var(--font-ui); }
   .hit:hover .ready-tag, .hit:focus-visible .ready-tag { stroke: var(--accent); stroke-width: 1.5; }
   .hit:hover .pos, .hit:focus-visible .pos { stroke: var(--accent); stroke-width: 1.5; }
   .plus { fill: var(--surface); stroke: var(--c-residual); stroke-width: 1.5; }
   .plus-t { font-size: 16px; fill: var(--c-residual-ink); text-anchor: middle; font-weight: 600; }
 
-  .w { font-family: var(--font-serif); font-size: 15px; fill: var(--ink); text-anchor: end; }
+  .w { font-family: var(--font-ui); font-size: 15px; fill: var(--ink); text-anchor: end; }
   .pbar { fill: var(--c-probability); fill-opacity: .56; stroke: var(--c-probability); stroke-width: 1; }
   .pbar.top { fill: var(--architecture); fill-opacity: 1; }
   .pbar.other { fill-opacity: .28; }
-  .w.other { font-family: var(--font-ui); font-size: 13px; fill: var(--fig-text); }
-  .pv { font-size: 13px; fill: var(--fig-text); font-variant-numeric: tabular-nums; }
+  .w.other { font-family: var(--font-ui); font-size: 13.25px; fill: var(--fig-text); }
+  .pv { font-size: 13.25px; fill: var(--fig-text); font-variant-numeric: tabular-nums; }
 
-  /* Labels that change on a model switch: the new text fades in (dur-2) over a light-gray background that lingers and then fades out, so readers can see which spots changed.
-     Font weight is left alone (bold would widen the label into its neighbors) */
-  .fresh { animation: fresh-in var(--dur-2) var(--ease-out), fresh-mark 1s var(--ease-out); paint-order: stroke; stroke-linejoin: round; }
-  @keyframes fresh-in { from { opacity: 0; } }
+  /* Change the backing, never the label opacity or its metrics. */
+  .fresh { animation: fresh-mark 1s var(--ease-out); paint-order: stroke; stroke-linejoin: round; }
   @keyframes fresh-mark { 0%, 60% { stroke: var(--fig-fill); stroke-width: 7px; } 100% { stroke: transparent; stroke-width: 7px; } }
 
-  /* The hint text is centered with a fixed three-line height, so it keeps its height as different blocks are hovered and the picker below doesn't jump */
-  .hint { order: 1; display: grid; grid-template-columns: auto auto; justify-content: center; align-content: start; column-gap: 0.6rem; row-gap: 0.2rem; min-height: 3.2em; margin: 0.25rem auto 0; max-width: 62rem; font-size: 0.94rem; line-height: 1.6; text-align: center; }
-  .hint-name { grid-row: 1; grid-column: 1; color: var(--ink); font-weight: 650; }
-  .hint-tag { grid-row: 1; grid-column: 2; align-self: center; font-size: 0.74rem; padding: 0.1rem 0.55rem; border-radius: 999px; background: var(--wash); color: var(--soft); }
+  /* Reserve room for the heading and caption, including keyboard focus. */
+  .hint { padding-inline: .5rem; order: 1; display: grid; grid-template-columns: auto auto; justify-content: center; align-content: start; column-gap: 0.6rem; row-gap: 0.2rem; min-height: 3.55em; margin: 0 auto; max-width: 62rem; font-size: var(--t-ui); line-height: 1.6; text-align: center; }
+  .hint:not(:has(.hint-name)) { font-weight: 550; padding-top: .35rem; }
+  @media (min-width: 40.01rem) {
+    .hint:has(.hint-name) { display: flex; align-items: center; justify-content: center; }
+    .hint-name { flex: none; max-width: 35%; }
+    .hint-tag { flex: none; }
+    .hint:has(.hint-name) .hint-q { text-align: start; }
+  }
+  .hint-name { color: var(--ink); font-weight: 650; }
+  .hint-tag { align-self: center; font-size: var(--t-caption); padding: 0.1rem 0.55rem; border-radius: 999px; background: var(--wash); color: var(--soft); }
   .hint-q { grid-row: 2; grid-column: 1 / -1; color: var(--soft); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-  .hint-name.solo { grid-column: 1 / -1; }
   .hint-in { color: var(--ink); }
-  .detail { order: 2; margin: 0 clamp(1rem, 2vw, 1.6rem); border-top: 1px solid var(--line); padding-block: var(--space-4); }
+  .detail { margin: 0 clamp(1rem, 2vw, 1.6rem); padding-block: var(--space-4); }
 
   .model-link { white-space: nowrap; text-decoration: underline; text-underline-offset: 0.2em; }
   .strip-head { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 0.2rem 0.8rem; margin-bottom: 0.5rem; }
@@ -695,43 +702,51 @@
   .sw { width: 10px; height: 10px; border-radius: 2px; }
   .sw[data-k='swa'] { height: 5px; align-self: flex-end; margin-bottom: 0.2em; }
   .dir { color: var(--soft); white-space: nowrap; }
-  .hl { margin: 1rem 0 0; font-family: var(--font-serif); font-size: 1rem; line-height: 1.85; color: var(--text); }
+  .hl { margin: 1rem 0 0; font-family: var(--font-ui); font-size: 1rem; line-height: 1.85; color: var(--text); }
 
 
   /* Phone-only pieces are hidden by default; the media query at the end swaps the layouts */
   .vflow { display: none; }
   .pan-hint { flex-basis: 100%; color: var(--soft); font-size: 0.8125rem; }
 
-  @media (max-width: 67rem) {
+  /* Below 69.5rem of paper a 13.25-unit caption would drop below 12px.
+     The stage controls and the horizontal canvas must change together. */
+  @container transformer (width < 69.5rem) {
     /* Stage controls signal overflow without veiling the last column. */
     .canvas { overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: thin; }
     .canvas::-webkit-scrollbar { height: 6px; }
     .canvas::-webkit-scrollbar-thumb { background: var(--line); border-radius: 3px; }
     .fig { min-width: 76.625rem; }
-    .pan-nav { display: flex; flex-wrap: wrap; align-items: center; gap: 0.45rem; margin: 0; padding-block: var(--space-3); }
+    .pan-nav { display: flex; padding-inline: .75rem; flex-wrap: wrap; align-items: center; gap: 0.45rem; margin: 0; padding-block: var(--space-3); }
     .pan-nav button { padding-inline: 0.65rem; }
   }
   /* Phones: the vertical flow replaces the scrolling SVG; the state caption returns to its DOM place, between picker and flow */
   @media (max-width: 40rem) {
-    .diagram { padding: 1.25rem 0 0; }
-    .head h2 { font-size: 1.3rem; line-height: 1.4; word-break: keep-all; overflow-wrap: anywhere; }
-    .canvas-wrap, .pan-nav { display: none; }
-    .models { flex-basis: 100%; }
-    .hint { order: 0; display: block; height: auto; min-height: 0; max-width: none; margin: 0.6rem 0 0; font-size: 0.875rem; line-height: 1.65; text-align: start; }
+    .head { margin-bottom: .85rem; }
+    .head h2 { font-size: clamp(1.0625rem,5vw,1.25rem); }
+    .map-paper { padding: .6rem .7rem 1rem; }
+    .models { margin-inline-start: auto; }
+    .canvas-wrap, .map-paper .pan-nav { display: none; }
+    .hint { padding-inline: 0; order: 0; display: block; height: auto; min-height: 0; max-width: none; margin: 0; font-size: 0.875rem; line-height: 1.65; text-align: start; }
     .hint .hint-name { display: inline; margin-inline-end: 0.5em; }
     .hint .hint-tag { display: inline-block; margin-inline-start: 0.4em; vertical-align: 0.05em; }
     .hint .hint-q { display: block; -webkit-line-clamp: 3; }
-    .vflow { display: block; list-style: none; margin: 1rem 0 0; padding: 0; }
+    .vflow { display: block; list-style: none; margin: .55rem 0 0; padding: 0; }
     .detail { margin-inline: 0; }
     .strip { gap: 1px; }
     .strip-foot { flex-direction: column; gap: var(--space-2); }
+  }
+
+  @media (max-width: 21rem) {
+    .head { column-gap: .25rem; }
+    .head h2 { letter-spacing: -.04em; }
   }
 
   /* ——— Vertical flow (phones) ———
      Every block is a link drawn as a card with a chevron, so it is clear what can be tapped (44px minimum height).
      --rail is the x of the residual stream, measured from each step's left edge; the connectors between steps sit on it,
      so the stream visibly runs from Embedding through every layer down to the output. */
-  .vflow { --rail: 1.15rem; --v-gap: 1.1rem; font-family: var(--font-ui); }
+  .vflow { --rail: 1.15rem; --v-gap: 1.1rem; font-family: var(--font-display); }
   .v-step { position: relative; }
   .v-step + .v-step { margin-top: var(--v-gap); }
   /* Connector from the previous step: gray before and after the stream, purple where it is the residual stream */
@@ -747,7 +762,7 @@
   .v-node, .v-op, .v-op.split, .v-norm, .v-tag { border: 1px solid var(--fig-edge); background: var(--surface); color: var(--ink); }
   .v-node { display: flex; flex-direction: column; gap: 0.5rem; padding: 0.7rem 0.8rem 0.75rem; border-radius: 10px; }
   .v-top { display: flex; align-items: center; gap: 0.6rem; min-height: 1.6rem; }
-  .v-title { font-size: 0.95rem; font-weight: 650; color: var(--ink); }
+  .v-title { font-size: 1rem; font-weight: 650; color: var(--ink); }
   .v-meta { color: var(--fig-ink); font-size: 0.875rem; font-variant-numeric: tabular-nums; }
   .v-note { color: var(--fig-text); font-size: 0.8125rem; line-height: 1.5; }
   /* Chevron: the link affordance, pushed to the right edge of each card */
@@ -755,7 +770,7 @@
   .v-go::before { content: ''; width: 6px; height: 6px; border-right: 1.5px solid currentColor; border-top: 1.5px solid currentColor; transform: translateX(-2px) rotate(45deg); }
 
   .v-toks { display: flex; flex-wrap: wrap; gap: 0.3rem; }
-  .v-tok { padding: 0.18rem 0.55rem; border: 1px solid var(--c-token-edge); border-radius: 4px; font-family: var(--font-serif); font-size: 0.95rem; line-height: 1.4; color: var(--ink); background: var(--c-token-fill); }
+  .v-tok { padding: 0.18rem 0.55rem; border: 1px solid var(--c-token-edge); border-radius: 4px; font-family: var(--font-ui); font-size: 0.95rem; line-height: 1.4; color: var(--ink); background: var(--c-token-fill); }
   .v-vecs { display: grid; gap: 4px; }
   .v-vec { display: flex; gap: 3px; }
   .v-vec i { width: 0.7rem; height: 0.7rem; border-radius: 2px; background: var(--c-embedding); }
@@ -801,7 +816,7 @@
 
   .v-probs { display: grid; gap: 0.35rem; }
   .v-p { display: grid; grid-template-columns: 3.5rem minmax(0, 1fr) 2.6rem; align-items: center; gap: 0.6rem; }
-  .v-w { font-family: var(--font-serif); font-size: 0.9375rem; color: var(--ink); text-align: end; }
+  .v-w { font-family: var(--font-ui); font-size: 0.9375rem; color: var(--ink); text-align: end; }
   .v-p.other .v-w { font-family: var(--font-ui); font-size: 0.8125rem; color: var(--fig-text); }
   .v-bar { height: 0.8rem; }
   .v-bar i { display: block; height: 100%; border-radius: 2.5px; background: color-mix(in srgb, var(--c-probability) 56%, var(--surface)); box-shadow: inset 0 0 0 1px var(--c-probability); }
@@ -818,6 +833,6 @@
     .vflow a:hover .v-go { color: var(--accent); }
   }
   /* Changed labels on a model switch: the same light-gray flash as the SVG labels, as a background */
-  .fresh-h { animation: fresh-in var(--dur-2) var(--ease-out), fresh-bg 1s var(--ease-out); border-radius: 3px; }
+  .fresh-h { animation: fresh-bg 1s var(--ease-out); border-radius: 3px; }
   @keyframes fresh-bg { 0%, 60% { background: var(--fig-fill); box-shadow: 0 0 0 3px var(--fig-fill); } 100% { background: transparent; box-shadow: 0 0 0 3px transparent; } }
 </style>

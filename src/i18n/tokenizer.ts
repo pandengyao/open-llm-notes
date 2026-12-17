@@ -62,11 +62,21 @@ const zh = {
   },
   workbench: {
     region: '交互分词实验',
-    input: '输入文本',
+    question: ['多一个字，会多', '一个 token', ' 吗？'],
+    prefix: (value: string) => `「${value}」后面，接什么好？`,
+    restart: '重来',
+    baseline: '原句',
+    extended: (value: string) => `加上「${value}」`,
+    mapping: '看字符映射',
+    retokenized: '这里重新切分补全后的整句。模型逐个生成 token 时，已经生成的 ID 不会被改写。',
+    change: (n: number, before: string, after: string) => before
+      ? `重新分词后共 ${n} 个 token，「${before}」变成了「${after}」。`
+      : `原句的切分不变，末尾多了「${after}」，共 ${n} 个 token。`,
+    input: '自由输入',
     tokens: (n: number) => `${n} 个 token`,
-    editing: '编辑中 · 下方为上次结果',
-    tooLong: '请输入 128 个 UTF-8 字节以内的文本。下方为上次结果。',
-    running: '正在分词 · 下方为上次结果',
+    editing: '编辑中 · 保留上次结果',
+    tooLong: '请输入 128 个 UTF-8 字节以内的文本。已保留上次结果。',
+    running: '正在分词 · 保留上次结果',
     failed: '加载失败。可重试分词，或直接点选预设。',
     submit: '分词',
     presets: '试用预设',
@@ -157,6 +167,16 @@ const en: TokenizerText = {
   },
   workbench: {
     region: 'Interactive tokenizer',
+    question: ['Does one more character mean ', 'one more token', '?'],
+    prefix: value => `What comes after “${value}”?`,
+    restart: 'Reset',
+    baseline: 'Original',
+    extended: value => `With “${value}”`,
+    mapping: 'Character map',
+    retokenized: 'This re-encodes the entire edited text. During autoregressive generation the model appends tokens without rewriting earlier IDs.',
+    change: (n, before, after) => before
+      ? `The new text has ${n} tokens: “${before}” became “${after}”.`
+      : `The original tokens stay intact. With “${after}” there are now ${n} tokens.`,
     input: 'Text',
     tokens: (n: number) => (n === 1 ? '1 token' : `${n} tokens`),
     editing: 'Editing · showing the previous result',

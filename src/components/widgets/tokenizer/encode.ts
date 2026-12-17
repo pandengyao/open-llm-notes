@@ -1,6 +1,7 @@
-import { hexBytes, type Rule, type Sample } from './trace.ts';
+import { buildTrace, label, hexBytes, type Rule, type Sample } from './trace.ts';
 
 export interface Span { id: number; text: string; start: number; end: number }
+export const qwenAsset = 'qwen3-c1899de.json.gz';
 export interface QwenData {
   byteIds: number[];
   merges: [number, number, number][];
@@ -74,6 +75,16 @@ export function createQwen(data: QwenData) {
     sample.expected = tokens.map(t => t.id);
     return { sample, tokens, ids, rules: [...seen.values()].sort((a, b) => a[2] - b[2]) };
   };
+}
+
+// The static opening and the live worker must replay the exact same byte merges.
+export function replayQwen(encode: ReturnType<typeof createQwen>, input: string) {
+  const { sample, ids, rules } = encode(input);
+  const pieces = buildTrace(sample, rules, ids).frames.at(-1)!.pieces;
+  if (pieces.map(p => p.id).join() !== sample.expected.join()) throw new Error('Inconsistent BPE replay');
+  const tokens = pieces.map(({ id, start, end, hex, segment }) =>
+    ({ id, start, end, hex, segment, text: label(hex) }));
+  return { input, sample, ids, rules, tokens };
 }
 
 export function createWordPiece(data: BertData) {

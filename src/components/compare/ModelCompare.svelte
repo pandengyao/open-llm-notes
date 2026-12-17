@@ -187,7 +187,8 @@
   .selectors { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .knobs { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-block: var(--space-4) var(--space-3); }
   label { color: var(--text); display: grid; gap: var(--space-1); font-size: 0.88rem; }
-  select { min-height: 2.65rem; width: 100%; font: inherit; padding: var(--space-2); border: 1px solid var(--line); border-radius: var(--r-sm); color: var(--ink); background: var(--surface); }
+  select { min-height: 2.75rem; width: 100%; font: inherit; padding: var(--space-2); border: 1px solid var(--control-edge); border-radius: var(--r-md); color: var(--control-ink); background: var(--control-bg); }
+  select:is(:hover,:focus-visible) { border-color: var(--brand); background: var(--control-hover); }
   header { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: var(--space-2) var(--space-4); }
   header a, .sources a, th a { color: var(--brand); }
   header a, .toggle, .scope, .sources { font-size: 0.88rem; }

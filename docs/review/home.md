@@ -117,3 +117,13 @@ Status: Approved for release by the user on 2026-12-12 (“提交发布吧”). 
 **Where.** `index.astro`, `ArticleAtlas.astro`, `ModelDiagram.svelte`, `ModelPicker.svelte` and the [**subject review**](atlas-edition.md). A focused option used to bubble Enter to the combobox and could select Generic; only the input now commits its active descendant. An explicit click or key activation on an option selects that option. The KV calculator retains its quick choices.
 
 **Status: Resolved** for the local reading path. The desktop grid measured 256 × 160 CSS pixels with 73.1 / 55.5 px gaps at 1440 / 1280. At 1024, 768, 375 and 320 it had three, two, one and one tracks respectively. The first diagram component starts at about 330 px at 375 × 844. The article count and model order are not layout parameters. Pending verification on physical phones, including the software keyboard.
+
+## 2026-12-17 · Sky lettering and the interactive canvas
+
+**Question.** Can a reader recognize the notebook without obscuring the diagram, the picker or the grouped index?
+
+**Answer and location.** The accessible heading in `index.astro` carries the original inline lettering, pencil token and a single underline. `Base`, `SubjectMark`, `Search`, the picker and shared style tokens separate sky lettering, action ink, subject paper and technical paints. The subject grid and the generic model remain the defaults. The compact drawing links to the existing workbench, not a new route. System fonts only; technical plates keep their measured type metrics.
+
+**Resolved in local checks.** A viewport-only rule had clipped the probability column at 1280 px. `ModelDiagram` now switches the scroll control and canvas together on available paper width. At 1200 and 1280 px the full diagram fits with a smallest label above 12 CSS px. Adjusted the split attention and expert labels after switching through all models. Reserved the return button before search; checked the logo, tabs and tools on either side of the mobile breakpoints, before and after scrolling. Removed whitespace inside decorative navigation SVGs that changed the tab text. Restoring the technical font stack fixed collisions in two plates and clipping in the batching timeline. The B1 index still has 19 groups, 52 entries and 15 section shortcuts in this snapshot.
+
+**Pending verification.** Mobile viewports were emulated in a desktop browser, not measured on physical phones. A previously observed scroll offset on dismissal of mobile search remains distinct from target overlap. This pass does not close the existing CSA2 and AWQ table stability reports, Ergo labeling, DeltaWrite contrast, or outstanding article audits.

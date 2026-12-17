@@ -180,6 +180,47 @@ def check_widget_labels(page):
     assert not issues, (page.url, page.viewport_size, issues)
 
 
+def check_completion(page, base, width):
+    # Start at the real question. The server-rendered row, reset and the
+    # independent, live free-input encoder must agree before and after hydration.
+    lab = page.locator('#tokenizer-workbench')
+    page.locator('.bridge a').click()
+    expect(page).to_have_url(base + 'tokenizer/#tokenizer-workbench')
+    expect(lab).to_be_in_viewport()
+    field = lab.locator('input')
+    expect(field).to_be_enabled()
+    stem = '我昨天买了一本'
+    original = ['35946', '104373', '99565', '99593', '21894']
+    ids = lab.locator('.token-result code')
+    expect(field).to_have_value(stem)
+    expect(ids).to_have_text(original)
+    for ending, expected in [('书', original[:-1] + ['101602']),
+                             ('小说', original + ['104032']), ('漫画', original + ['107006'])]:
+        button = lab.locator(f'[data-completion="{ending}"]')
+        if width < 500:
+            button.tap()
+        else:
+            button.focus()
+            button.press('Space')
+        expect(button).to_have_attribute('aria-pressed', 'true')
+        expect(field).to_have_value(stem + ending)
+        expect(lab.locator('.before-tokens code')).to_have_text(original)
+        expect(ids).to_have_text(expected)
+        expect(lab.locator('.changed code')).to_have_text(expected[-1])
+        assert lab.locator('.map-scroll').evaluate('e => e.scrollWidth <= e.clientWidth + 1')
+    lab.locator('.restart').click()
+    expect(field).to_have_value(stem)
+    expect(ids).to_have_text(original)
+    expect(lab.locator('.before-tokens')).to_have_count(0)
+    field.fill(stem + '书')
+    page.evaluate("location.hash = 'takeaway'")
+    page.evaluate("location.hash = 'tokenizer-workbench'")
+    expect(field).to_have_value(stem + '书')
+    field.press('Enter')
+    expect(ids).to_have_text(original[:-1] + ['101602'], timeout=30000)
+    expect(lab.locator('.map .original')).to_be_visible()
+
+
 def check_reader(browser, base, width, mode, folder):
     ctx = browser.new_context(viewport={'width': width, 'height': 890}, color_scheme=mode,
                               has_touch=width < 500, reduced_motion='reduce')
@@ -208,6 +249,14 @@ def check_reader(browser, base, width, mode, folder):
     visit('')
     check_atlas(page)
     shot('home')
+    if width >= 1200:
+        expect(page.locator('.pan-nav')).to_be_hidden()
+        assert page.locator('#transformer-canvas').evaluate('e => e.scrollWidth <= e.clientWidth + 1')
+    if width == 768:
+        page.locator('.pan-nav button').last.click()
+        expect(page.locator('.fig .pbar.top').first).to_be_in_viewport(ratio=.99)
+    check_completion(page, base, width)
+    visit('')
     check_catalogs(page, visit)
     visit('')
     # Immediately follow a directory link after removing the selected strip.
