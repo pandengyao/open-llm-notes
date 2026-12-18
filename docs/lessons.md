@@ -140,3 +140,8 @@ Judgments learned while reviewing and revising pages that apply beyond a single 
 
 - Label layer strips along the axis that actually changes between layers; a mask and a head-sharing scheme can apply simultaneously.
 - Keep cache accounting independent of how an explanation is worded, and test the boundary where another index group becomes complete.
+
+## Article reading position (2026-12-18)
+
+- Test the first cold landing, reload and Back after a deliberate scroll as distinct behaviors; an unchanged URL does not imply an unchanged reading position.
+- Keep scroll alignment space out of intrinsic table measurements, then check the following paragraph and the last column across consecutive frames.

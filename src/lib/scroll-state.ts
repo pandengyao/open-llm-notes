@@ -8,9 +8,9 @@
 export const HINT_ICON =
   '<svg viewBox="0 0 20 10" width="20" height="10" aria-hidden="true"><path d="M1 5h18M5 1.5 1.5 5 5 8.5M15 1.5 18.5 5 15 8.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
-interface Options { focusable?: boolean; onResize?: () => void }
+interface Options { focusable?: boolean; onResize?: () => void; overflows?: () => boolean }
 
-export function trackOverflow(element: HTMLElement, { focusable = false, onResize }: Options = {}) {
+export function trackOverflow(element: HTMLElement, { focusable = false, onResize, overflows }: Options = {}) {
   const edges = () => {
     const max = element.scrollWidth - element.clientWidth;
     const x = Math.abs(element.scrollLeft);
@@ -18,7 +18,7 @@ export function trackOverflow(element: HTMLElement, { focusable = false, onResiz
     element.toggleAttribute('data-at-end', x >= max - 1);
   };
   const sync = () => {
-    const overflow = element.scrollWidth > element.clientWidth + 1;
+    const overflow = overflows ? overflows() : element.scrollWidth > element.clientWidth + 1;
     if (focusable) {
       if (overflow) element.tabIndex = 0;
       else element.removeAttribute('tabindex');
@@ -29,12 +29,22 @@ export function trackOverflow(element: HTMLElement, { focusable = false, onResiz
   };
   sync();
   element.addEventListener('scroll', edges, { passive: true });
-  const observer = new ResizeObserver(sync);
+  // A hint or pinned column can itself change a box's size. Do not mutate
+  // observed geometry during resize delivery; coalesce child notifications.
+  let pending = 0;
+  const observer = new ResizeObserver(onResize ? () => {
+    if (pending) return;
+    pending = requestAnimationFrame(() => {
+      pending = 0;
+      sync();
+    });
+  } : sync);
   observer.observe(element);
   // The content can change size without the box changing (a table re-measured, a figure redrawn)
   for (const child of element.children) observer.observe(child);
   return () => {
     observer.disconnect();
+    cancelAnimationFrame(pending);
     element.removeEventListener('scroll', edges);
   };
 }

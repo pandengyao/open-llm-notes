@@ -15,6 +15,7 @@ export function enhanceArticle(article: HTMLElement, text: ArticleText = t('zh')
   });
 
   const tables = [...article.querySelectorAll<HTMLTableElement>('table:not(astro-island table, figure table)')];
+  let measured = false;
   tables.forEach((table, index) => {
     const scroll = document.createElement('div');
     scroll.className = 'table-scroll scroll-fade';
@@ -30,13 +31,22 @@ export function enhanceArticle(article: HTMLElement, text: ArticleText = t('zh')
     table.before(scroll);
     scroll.append(table);
     prepareTable(table, scroll, text);
-    trackOverflow(scroll, { focusable: true, onResize: () => alignTableEnd(table, scroll) });
+    trackOverflow(scroll, {
+      focusable: true,
+      // The extra space for the final snap is not part of the table itself.
+      overflows: () => table.offsetWidth > scroll.clientWidth + 1,
+      // Snapping to provisional widths can pan a newly loaded table sideways.
+      onResize: () => { if (measured) alignTableEnd(table, scroll); },
+    });
   });
   // Column widths depend on the web fonts, so they are measured once the fonts are in
-  document.fonts.ready.then(() => tables.forEach((table) => {
-    measureColumns(table);
-    if (table.parentElement) alignTableEnd(table, table.parentElement);
-  }));
+  document.fonts.ready.then(() => {
+    measured = true;
+    tables.forEach((table) => {
+      measureColumns(table);
+      if (table.parentElement) alignTableEnd(table, table.parentElement);
+    });
+  });
 
   article.querySelectorAll<HTMLElement>('[data-capture] .scan').forEach((element) => {
     trackOverflow(element, { focusable: true });
@@ -172,22 +182,25 @@ function measureColumns(table: HTMLTableElement) {
   });
 }
 
-// A scrolling table snaps column by column to the edge of the pinned first column (--pin), so at rest no column is
-// half hidden under it. The last snap is the scroll end, so the columns that fit at the end must fill the view exactly:
-// the remainder becomes padding after the last column (--tail-pad), blank space instead of a column cut in two.
+// Align the last complete set of columns with the pinned label. The remaining
+// space belongs outside the table: padding a cell changes its intrinsic width,
+// rewraps rows and feeds a different width back to the next ResizeObserver.
 function alignTableEnd(table: HTMLTableElement, scroll: HTMLElement) {
   const headers = [...table.querySelectorAll<HTMLTableCellElement>('thead th')];
-  const current = parseFloat(table.style.getPropertyValue('--tail-pad')) || 0;
-  if (!scroll.hasAttribute('data-overflow') || headers.length < 2) {
-    if (current) table.style.removeProperty('--tail-pad');
+  const widths = headers.map((th) => th.getBoundingClientRect().width);
+  const view = scroll.clientWidth - widths[0];
+  // Mandatory snapping can make the end of a column wider than this space
+  // unreachable. Keep the row label pinned but allow free panning in that case.
+  const snap = scroll.hasAttribute('data-overflow') && widths.length > 1 && widths.slice(1).every(w => w <= view + 0.5);
+  scroll.toggleAttribute('data-snap', snap);
+  if (!snap) {
+    scroll.style.removeProperty('--pin');
+    table.style.removeProperty('--tail-space');
     return;
   }
-  const widths = headers.map((th) => th.getBoundingClientRect().width);
-  widths[widths.length - 1] -= current;
-  const view = scroll.clientWidth - widths[0];
   let fit = 0;
   for (let i = widths.length - 1; i >= 1 && fit + widths[i] <= view + 0.5; i--) fit += widths[i];
-  const pad = fit > 0 ? Math.floor(view - fit) : 0;
+  const space = fit > 0 ? Math.max(0, view - fit) : 0;
   scroll.style.setProperty('--pin', `${widths[0]}px`);
-  if (Math.abs(pad - current) >= 1) table.style.setProperty('--tail-pad', `${pad}px`);
+  table.style.setProperty('--tail-space', `${space}px`);
 }

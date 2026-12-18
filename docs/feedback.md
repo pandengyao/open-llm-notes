@@ -151,3 +151,7 @@ Division of labor: settled rules go into [AGENTS.md](../AGENTS.md); judgments th
 ## Model profiles: one question after the strip (2026-12-17)
 
 **Request and resolution.** Show a model's distinguishing mechanism before its specification sheet. Keep one question that the destination actually answers, move secondary links down and distinguish prefix visibility, query grouping and retained state. See the [**profile review**](review/models.md) for the eight checkpoints, evidence, reading targets and limits.
+
+## Article reading position (2026-12-18)
+
+**Request and resolution.** A reader following a fragment should see the heading and the beginning of the answer. A reader returning after scrolling should see the place they left. Test these separately from table height, which can oscillate even when the heading stays put. The [**reader review**](review/reader-edition.md#mobile-article-stability--2026-12-18) records the shared fixes, failed intermediate approaches and browser coverage.

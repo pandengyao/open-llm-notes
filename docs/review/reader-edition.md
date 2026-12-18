@@ -39,6 +39,20 @@ The review records separate article-specific resolutions from human sign-off. Ex
 
 **Technical review.** The [**tokenizer record**](tokenizer.md) distinguishes the order in the real vocabulary from the general merge rule. Regression tests now exercise all 43 numerical traces, including overlapping BPE merges, attention masks, non-orthogonal memory writes, asymmetric routing and both sides of the transfer break-even points. These are checks on teaching examples, not measurements of deployed models.
 
+## Mobile article stability · 2026-12-18
+
+**Question.** Why did a working model link sometimes skip the answer, and why did the text below a table keep moving even after loading?
+
+**Baseline.** At **`238c55a`**, two cold Chrome passes at 375 × 812 with normal motion missed 7 of 16 headings. The affected targets were `#csa2`, `#glm-kpool`, `#minimax-blocks` and `#inkling-bias`. Independently, the height of **CSA2 table 4** alternated between 388.16 and 530.75 CSS px at 375 px; **AWQ table 1** alternated between 177.22 and 224.75 at 320 px. A wider scan found 13 unstable table or adjacent-block samples in six articles, including downstream movement. A matching fragment or a single screenshot did not detect these failures.
+
+**Resolved in the sampled browser.** Incoming fragments were animating to offsets measured before layout settled. [**Topic**](../../src/layouts/Topic.astro) lets the browser place them immediately. [**Reading position**](../../src/lib/reading-position.ts) respects the actual header and target insets, cancels pending correction on reader input and distinguishes reload from history traversal. It leaves restored live documents alone, remembers a visible block and keyboard focus for a rebuilt document, and uses per-entry positions for in-page history where the Navigation API is available. [**Evidence disclosures**](../../src/components/common/TopicEvidence.astro) open without issuing a competing scroll.
+
+**Independent table fix.** The last cell's padding was both an output and an input of column measurement. [**Article enhancement**](../../src/lib/article.ts) now measures the table without the trailing snap space; [**CSS**](../../src/styles/global.css) puts that space outside its cells. [**Resize handling**](../../src/lib/scroll-state.ts) batches table updates outside observer delivery. Oversized columns pan freely: mandatory snapping had made the right end of **RMSNorm table 2** unreachable at 320 px.
+
+**Verification.** [**Browser regression**](../../scripts/check-reading-stability.py) exercises fresh featured links, a scrolled outline return, reload, keyboard focus on return, and 60 consecutive table frames with the following text, keyboard panning, end access and resizing. Local checks included both themes at 320, 375, 768 and 1440 px, delayed fonts, restored and reconstructed documents, and 627 resize samples across the 37 articles with enhanced tables. The first layout fix alone left observer delivery errors; a later absolute-offset restoration still drifted when the outgoing document changed height. Both failures were reproduced before revising the implementation.
+
+**Pending verification.** Physical phones and other browser engines remain untested. A changed viewport width or unavailable history features leave restoration to the browser. These checks do not verify article content or resolve the separate mobile search dismissal offset.
+
 ## Title and figure ledger
 
 Titles below quote the old and new Chinese surfaces. The article link goes to the worked example, the record link to the reasoning and any pre-existing open questions. The four former short-answer pages are marked explicitly.

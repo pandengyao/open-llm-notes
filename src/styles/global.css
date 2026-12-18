@@ -223,14 +223,14 @@ details[open]:not([data-want='closed']):not([data-fold]):not(.seg) > summary::be
 /* A table wider than its box scrolls: the hint sits above it, pinned while the table moves, and says how many columns there are;
    the first column (the row's name) stays pinned too. */
 .table-scroll[data-overflow] > .scroll-hint { position: sticky; inset-inline-start: 0; display: flex; margin: 0 0 0.55rem; }
-/* Columns snap to the pinned column's edge (--pin and --tail-pad come from alignTableEnd in article.ts). Each scrolling
+/* Columns snap to the pinned column's edge (--pin and --tail-space come from alignTableEnd in article.ts). Each scrolling
    column starts with 0.75rem of padding; while a column slides under the pinned one, that strip fades its text out
    (the ::after below), so a number cut at its left edge reads as cut, never as a shorter number. */
-.prose .table-scroll[data-overflow] { scroll-snap-type: x mandatory; scroll-padding-inline-start: var(--pin, 0px); }
-.prose .table-scroll[data-overflow] table { border-collapse: separate; border-spacing: 0; }
-.prose .table-scroll[data-overflow] th:not(:first-child) { scroll-snap-align: start; }
+.prose .table-scroll[data-snap] { scroll-snap-type: x mandatory; scroll-padding-inline-start: var(--pin, 0px); }
+.prose .table-scroll[data-overflow] table { border-collapse: separate; border-spacing: 0; margin-inline-end: var(--tail-space, 0px); }
+.prose .table-scroll[data-snap] th:not(:first-child) { scroll-snap-align: start; }
 .prose .table-scroll[data-overflow] :is(th, td):not(:first-child) { padding-inline: 0.75rem 0.25rem; }
-.prose .table-scroll[data-overflow] :is(th, td):last-child { padding-inline-end: var(--tail-pad, 0px); }
+.prose .table-scroll[data-overflow] :is(th, td):last-child { padding-inline-end: 0; }
 .prose .table-scroll[data-overflow] :is(th, td):first-child { position: sticky; inset-inline-start: 0; z-index: 1; padding-inline-end: 0.5rem; background: var(--bg); }
 .prose .table-scroll[data-overflow]:not([data-at-start]) :is(th, td):first-child { box-shadow: 1px 0 0 var(--line); }
 .prose .table-scroll[data-overflow]:not([data-at-start]) :is(th, td):first-child::after {

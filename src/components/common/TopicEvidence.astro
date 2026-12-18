@@ -45,15 +45,17 @@ const items = evidenceFor(article).map(item => ({
 </details>)}
 <script>
   const box = document.querySelector<HTMLDetailsElement>('details#evidence, #evidence .corrections');
-  function locate() {
+  // Reveal the content but leave positioning to the article. Re-scrolling
+  // here would override a reader's saved position on Back.
+  function reveal() {
     const target = document.getElementById(location.hash.slice(1));
-    if (box && target && box.contains(target)) {
-      box.open = true;
-      target.scrollIntoView({ block: 'start', behavior: 'instant' });
-    }
+    if (box && target && box.contains(target)) box.open = true;
   }
-  locate();
-  window.addEventListener('hashchange', locate);
+  if (box?.id === 'evidence') {
+    document.querySelector('a[href="#evidence"]')?.addEventListener('click', () => { box.open = true; });
+  }
+  reveal();
+  window.addEventListener('hashchange', reveal);
 </script>
 <style>
   .references { margin-top: var(--space-5); padding-top: .5rem; border-top: 1px solid var(--line); }

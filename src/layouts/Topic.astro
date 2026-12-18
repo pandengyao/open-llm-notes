@@ -231,8 +231,10 @@ const wrapClass = (text: string) => (/[\s：、，；（）—]/.test(text) ? 'p
 </Base>
 <script>
   import { enhanceArticle } from '../lib/article';
+  import { trackReadingPosition } from '../lib/reading-position';
   const article = document.querySelector<HTMLElement>('.prose.body');
   if (article) enhanceArticle(article);
+  trackReadingPosition();
 
   // The right rail and the in-article TOC share one current section. On a TOC click the target is marked first, and tracking resumes once scrolling settles.
   const links = new Map<string, HTMLAnchorElement[]>();
@@ -323,6 +325,9 @@ const wrapClass = (text: string) => (/[\s：、，；（）—]/.test(text) ? 'p
   }
 </script>
 <style>
+  /* Native fragment placement must not animate towards a pre-layout position.
+     After initial layout, same-page links follow the normal motion preference. */
+  :global(html:not(.article-ready):has(.knowledge-article)) { scroll-behavior: auto; }
   /* ch is resolved at body size once; headings and captions do not change the measure. */
   .page.knowledge-article { min-height: 100%; font-size: var(--t-body); max-width: calc(min(var(--reading-line), var(--measure)) + 2 * var(--knowledge-gutter)); }
   .knowledge-article .page-head { margin-bottom: var(--space-6); }
