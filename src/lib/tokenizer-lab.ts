@@ -6,14 +6,19 @@ import { modelDiagramText } from '../i18n/model-diagram';
 import type { Locale } from '../i18n';
 import { createQwen, replayQwen, qwenAsset } from '../components/widgets/tokenizer/encode';
 
+let encoder: ReturnType<typeof createQwen> | undefined;
+function load() {
+  const bytes = readFileSync(`public/tokenizer-data/${qwenAsset}`);
+  return createQwen(JSON.parse(gunzipSync(bytes).toString('utf8')));
+}
+
+export function preview(input: string) {
+  const { sample, tokens } = replayQwen(encoder ??= load(), input);
+  return { input, sample, tokens };
+}
+
 export function completionExample(locale: Locale) {
   const { exampleTokens, completions } = modelDiagramText(locale);
-  const bytes = readFileSync(`public/tokenizer-data/${qwenAsset}`);
-  const encode = createQwen(JSON.parse(gunzipSync(bytes).toString('utf8')));
-  function preview(input: string) {
-    const { sample, tokens } = replayQwen(encode, input);
-    return { input, sample, tokens };
-  }
   const original = preview(exampleTokens.join(''));
   const choices = completions.map(ending => ({ ending, row: preview(original.input + ending) }));
   return { original, choices };

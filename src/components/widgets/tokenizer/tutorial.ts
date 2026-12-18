@@ -38,9 +38,3 @@ export function presetResult(input: string): Result | undefined {
 export type Preview = Pick<Result, 'input' | 'sample' | 'tokens'>;
 export const bytes = (text: string) => hexBytes(text).length / 2;
 export const formatBytes = (hex: string) => (hex.match(/../g) ?? []).join(' ').toUpperCase();
-
-// Repeated IDs share a color within the same input and across its linked figures.
-export function pieceTone(tokens: { id: number }[], index: number) {
-  const ids = [...new Set(tokens.map(token => token.id))];
-  return 'var(--c-obj-' + (ids.indexOf(tokens[index].id) % 4 + 1) + ')';
-}

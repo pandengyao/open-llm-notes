@@ -225,7 +225,7 @@ def check_completion(page, base, width):
     page.locator('.bridge a').click()
     expect(page).to_have_url(base + 'tokenizer/#tokenizer-workbench')
     expect(lab).to_be_in_viewport()
-    field = lab.locator('input')
+    field = lab.locator('textarea#tokenizer-input')
     expect(field).to_be_enabled()
     stem = '我昨天买了一本'
     original = ['35946', '104373', '99565', '99593', '21894']
@@ -265,6 +265,14 @@ def check_reader(browser, base, width, mode, folder):
     page = ctx.new_page()
     page.set_default_timeout(9000)
     errors = []
+    bert_requests = []
+
+    def block_bert(route):
+        bert_requests.append(route.request.url)
+        route.abort('failed')
+
+    # A Qwen-only interaction must still work if another vocabulary is offline.
+    ctx.route('**/tokenizer-data/mbert-*.gz', block_bert)
     page.on('pageerror', lambda e: errors.append(str(e)))
     page.on('console', lambda m: errors.append(m.text) if m.type == 'error' else None)
     page.on('response', lambda r: errors.append(f'{r.status}: {r.url}') if r.status >= 400 else None)
@@ -441,6 +449,11 @@ def check_reader(browser, base, width, mode, folder):
             expect(item).to_be_visible()
             shot('evidence')
         if slug == 'tokenizer':
+            pairs = page.locator('main .prose li').filter(has_text=re.compile('109,111|115,589'))
+            expect(pairs).to_have_count(2)
+            for line in pairs.all():
+                assert '**' not in line.inner_text()
+                expect(line.locator('strong').last).to_have_text('喜欢')
             tokens = page.locator('[data-token-run]')
             ids = tokens.locator('[data-token-id]').evaluate_all('els => els.map(e => +e.dataset.tokenId)')
             assert ids == RECORDS['tokenizer']['ids']
@@ -469,11 +482,32 @@ def check_reader(browser, base, width, mode, folder):
             # Exercise the actual Web Worker, not a pre-computed preset.
             workbench = page.locator('#tokenizer-workbench')
             workbench.scroll_into_view_if_needed()
-            field = workbench.locator('input')
+            field = workbench.locator('textarea#tokenizer-input')
+            if workbench.locator('.presets').evaluate('e => e.scrollWidth > e.clientWidth + 1'):
+                expect(workbench.locator('.help .scroll-hint')).to_be_visible()
+            for phrase in ('喜欢吃苹果', '我喜欢吃苹果'):
+                expect(workbench.locator(f'[data-phrase="{phrase}"]')).to_be_visible()
+            results = workbench.locator('.token-result code')
+            prompt = tokens.locator('.template p').text_content()
+            assert prompt.endswith('\n\n') and len(prompt.encode()) == 90
+            for value, reference in [
+                ('a\nb', [64, 198, 65]),
+                ('a\nb\n\n', [64, 198, 65, 271]),
+                (prompt, RECORDS['tokenizer']['ids']),
+                ('喜欢吃苹果', [115844, 104167]),
+                ('我喜欢吃苹果', [109366, 99405, 104167]),
+            ]:
+                field.fill(value)
+                field.press('Enter')
+                expect(results).to_have_text([str(n) for n in reference], timeout=30000)
+                expect(field).to_have_value(value)
+            workbench.locator('[data-template]').click()
+            expect(field).to_have_value(prompt)
+            expect(results).to_have_text([str(n) for n in RECORDS['tokenizer']['ids']])
+            assert not bert_requests, bert_requests
             field.fill('我喜欢吃苹果。Tokenization is unbelievably useful.')
             field.press('Enter')
             expected = [str(n) for n in RECORDS['tokenizer']['example']]
-            results = workbench.locator('.token-result code')
             expect(results).to_have_text(expected, timeout=30000)
             workbench.locator('.token-result button').last.click()
             expect(workbench.locator('.byte-ruler')).to_be_visible()

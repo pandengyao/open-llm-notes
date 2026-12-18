@@ -6,17 +6,19 @@ import type { Locale } from './index';
 
 const zh = {
   figures: {
+    vocabulary: {
+      replay: '用 Python 验证两种切分与规则换序', setup: '安装 tokenizers==0.23.2，在当前目录放入这个版本的',
+    },
     fig1: {
-      aria: 'Qwen3 切分结果，依次列出每个 token 和它的 ID',
-      rowToken: '分词',
-      rowId: 'token ID',
+      aria: '同一分词器，加上“我”前后的切分和 token ID',
     },
     fig2: {
-      rows: { bytes: '按字节', chars: '按字符', words: '按词', bpe: 'BPE' },
+      expand: '展开整句的切分',
+      rows: { bytes: '按字节', chars: '按字符', words: '按词（示例）', bpe: 'BPE' },
       count: (n: number): [string, string] => [String(n), ' 个 token'],
       vocab: (v: string) => `词表 ${v}`,
-      charsVocab: '约 15 万',
-      wordsVocab: '没有上限',
+      charsVocab: '取决于收录范围',
+      wordsVocab: '取决于选词',
     },
     fig3: {
       char: '字符',
@@ -39,17 +41,16 @@ const zh = {
       template: '查看模板输出', pieces: '查看词表中的原始符号', special: '特殊 token',
     },
     fig6: {
-      chunksTitle: '第一步：正则先把句子划成块（每个彩色框是一块）',
+      source: '预切分词', output: '合并结果与 token ID',
       bytes: (n: number) => `${n} 字节`,
-      mergeTitle: '第二步：每块内部各自合并，不跨块',
     },
     fig7: {
       aria: (from: number, to: number) => `token 数随可用规则条数变化：从 ${from} 个字节降到 ${to} 个 token`,
       yTitle: 'token 数',
       xTitle: '可用的规则条数（对数刻度）',
-      start: (n: number) => `一条规则都不用：${n}`,
+      start: (n: number) => `开放第 1 条：${n}`,
       end: (rules: string, n: number) => `全部 ${rules} 条：${n}`,
-      foot: (n: number) => `纵轴封顶 ${n}：规则再少，也不会比一个个字节更细。`,
+      foot: (n: number) => `零规则基线：${n} 个字节符号（不在对数轴上）。`,
     },
     fig8: {
       matrix: (rows: string, dim: string) => `嵌入矩阵　${rows} 行 × ${dim} 列`,
@@ -64,7 +65,7 @@ const zh = {
     region: '交互分词实验',
     question: ['多一个字，会多', '一个 token', ' 吗？'],
     prefix: (value: string) => `「${value}」后面，接什么好？`,
-    restart: '重来',
+    restart: '重来', resume: '回到补字实验',
     baseline: '原句',
     extended: (value: string) => `加上「${value}」`,
     mapping: '看字符映射',
@@ -72,7 +73,8 @@ const zh = {
     change: (n: number, before: string, after: string) => before
       ? `重新分词后共 ${n} 个 token，「${before}」变成了「${after}」。`
       : `原句的切分不变，末尾多了「${after}」，共 ${n} 个 token。`,
-    input: '自由输入',
+    input: '自由输入', newline: 'Shift + Enter 换行',
+    contrast: ['喜欢吃苹果', '我喜欢吃苹果'], template: '对话模板',
     tokens: (n: number) => `${n} 个 token`,
     editing: '编辑中 · 保留上次结果',
     tooLong: '请输入 128 个 UTF-8 字节以内的文本。已保留上次结果。',
@@ -112,17 +114,19 @@ export type TokenizerText = typeof zh;
 
 const en: TokenizerText = {
   figures: {
+    vocabulary: {
+      replay: 'Reproduce the round trip and swap two ranks in Python', setup: 'Install tokenizers==0.23.2 and save the pinned file in your working directory:',
+    },
     fig1: {
-      aria: 'Qwen3 tokenization: each token followed by its ID',
-      rowToken: 'Token',
-      rowId: 'Token ID',
+      aria: 'Token spans and IDs before and after prefixing 我',
     },
     fig2: {
-      rows: { bytes: 'Bytes', chars: 'Characters', words: 'Words', bpe: 'BPE' },
+      expand: 'Show the complete sentence',
+      rows: { bytes: 'Bytes', chars: 'Characters', words: 'Words (illustrative)', bpe: 'BPE' },
       count: (n: number): [string, string] => [String(n), n === 1 ? ' token' : ' tokens'],
       vocab: (v: string) => `vocabulary ${v}`,
-      charsVocab: '~150,000',
-      wordsVocab: 'unbounded',
+      charsVocab: 'depends on coverage',
+      wordsVocab: 'depends on word list',
     },
     fig3: {
       char: 'Character',
@@ -144,17 +148,16 @@ const en: TokenizerText = {
       template: 'Show rendered prompt', pieces: 'Show vocabulary symbols', special: 'Special token',
     },
     fig6: {
-      chunksTitle: 'Step 1: the regex splits the sentence into chunks (one colored box per chunk)',
+      source: 'Pre-token', output: 'Tokens and IDs',
       bytes: (n: number) => (n === 1 ? '1 byte' : `${n} bytes`),
-      mergeTitle: 'Step 2: merges happen inside each chunk, never across',
     },
     fig7: {
       aria: (from: number, to: number) => `Token count against the number of available rules: from ${from} bytes down to ${to} tokens`,
       yTitle: 'Tokens',
       xTitle: 'Rules available (log scale)',
-      start: (n: number) => `no rules: ${n}`,
+      start: (n: number) => `1 rule: ${n}`,
       end: (rules: string, n: number) => `all ${rules}: ${n}`,
-      foot: (n: number) => `The vertical axis tops out at ${n}: with fewer rules the split cannot get finer than one byte per token.`,
+      foot: (n: number) => `No merges: ${n} byte symbols (outside the log axis).`,
     },
     fig8: {
       matrix: (rows: string, dim: string) => `Embedding matrix: ${rows} rows × ${dim} columns`,
@@ -169,7 +172,7 @@ const en: TokenizerText = {
     region: 'Interactive tokenizer',
     question: ['Does one more character mean ', 'one more token', '?'],
     prefix: value => `What comes after “${value}”?`,
-    restart: 'Reset',
+    restart: 'Reset', resume: 'Return to the completion example',
     baseline: 'Original',
     extended: value => `With “${value}”`,
     mapping: 'Character map',
@@ -177,7 +180,8 @@ const en: TokenizerText = {
     change: (n, before, after) => before
       ? `The new text has ${n} tokens: “${before}” became “${after}”.`
       : `The original tokens stay intact. With “${after}” there are now ${n} tokens.`,
-    input: 'Text',
+    input: 'Text', newline: 'Shift + Enter for newline',
+    contrast: ['喜欢吃苹果', '我喜欢吃苹果'], template: 'Chat prompt',
     tokens: (n: number) => (n === 1 ? '1 token' : `${n} tokens`),
     editing: 'Editing · showing the previous result',
     tooLong: 'Keep the text within 128 UTF-8 bytes. Showing the previous result.',

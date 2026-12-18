@@ -16,9 +16,9 @@ const tokens = chatTokens(run, config.added_tokens_decoder);
 const fields: (typeof tokens)[] = [];
 for (const token of tokens) {
   const previous = fields.at(-1);
-  if (!previous || token.role === 'boundary' ||
+  if (!previous || token.role === 'boundary' || token.role === 'role' ||
       (token.role === 'content' && previous[0].role !== 'content') ||
-      (token.role === 'thinking' && previous[0].role !== 'thinking')) fields.push([token]);
+      token.role === 'thinking') fields.push([token]);
   else previous.push(token);
 }
 const roles = Object.keys(words.roles) as TokenRole[];

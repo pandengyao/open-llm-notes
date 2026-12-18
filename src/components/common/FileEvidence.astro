@@ -28,9 +28,9 @@ for (const file of links) if (!src.files.includes(file)) throw new Error(`Unveri
     {links.map(file => <a href={src.blob+file}>{file.split(/(?<=\/)/).map(segment => <>{segment}<wbr /></>)}</a>)}
   </div>
   {capture && <figure id={`capture-${shot}`} data-capture={shot}>
-    <div class="scan" role="region" aria-label={alt}>
+    <div class="scan" class:list={{ compact: !!capture.entries }} role="region" aria-label={alt}>
       <a href={image} aria-label={`查看原尺寸截图：${alt}`}>
-        <img src={image} alt={alt} width={capture.width} height={capture.height} loading="lazy" decoding="async" style={`--scan-width:${capture.width/2}px`} />
+        <img src={image} alt={alt} width={capture.width} height={capture.height} loading="lazy" decoding="async" style={`--scan-width:${capture.entries ? capture.width : capture.width/2}px`} />
       </a>
     </div>
     <div class="scan-tools">
@@ -49,8 +49,8 @@ for (const file of links) if (!src.files.includes(file)) throw new Error(`Unveri
   <details>
     <summary>来源与版本 · {src.tag ?? src.sha.slice(0, 8)}</summary>
     <div class="source-line"><a href={src.tree}>{src.sha}</a><a href={src.blob+src.licenseFile}>{src.license}</a>
-    <span>获取于 {src.date}</span></div>
-    {capture && <div>Hugging Face 原页截图 · {capture.first ? `第 ${capture.first}–${capture.last} 行` : '文件目录'} · <time datetime={capture.captured}>{capture.captured.slice(0,19).replace('T',' ')} UTC</time></div>}
+    <span>获取于 {capture?.entries ? capture.captured.slice(0, 10) : src.date}</span></div>
+    {capture && <div>{capture.entries ? `浏览器格式化的原文件 · token ID ${capture.entries.join('、')}` : capture.first ? `第 ${capture.first}–${capture.last} 行` : '文件目录'} · <time datetime={capture.captured}>{capture.captured.slice(0,19).replace('T',' ')} UTC</time></div>}
     {selected.length > 0 && <div>仅解析 Safetensors 的长度前缀和 JSON 文件头（{src.header!.length} 字节），未读取张量数值。</div>}
     <div class="source-line">
       <a href={observationRoot+'sources.json'}>文件路径与 SHA-256 清单</a>
@@ -67,6 +67,7 @@ for (const file of links) if (!src.files.includes(file)) throw new Error(`Unveri
   .scan a { display: block; width: fit-content; margin: auto; }
   .scan a:focus-visible { outline-offset: -2px; }
   .scan img { display: block; width: clamp(calc(.88 * var(--scan-width)), 100cqw, var(--scan-width)); max-width: none; height: auto; }
+  .scan.compact img { width: min(18rem, 100cqw); }
   .scan-tools { display: flex; justify-content: flex-end; align-items: baseline; color: var(--soft); font-size: var(--t-small); }
   .scan-tools span { display: none; margin-right: auto; }
   .scan[data-overflow] + .scan-tools span { display: block; }

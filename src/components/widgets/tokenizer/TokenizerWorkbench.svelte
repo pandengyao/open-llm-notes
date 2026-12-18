@@ -3,7 +3,8 @@
   import { text as checkpoint } from '../../../data/snapshots.json';
   import { mapLayout } from './map-layout';
   import { onMount, tick, untrack } from 'svelte';
-  import { bytes, formatBytes, pieceTone, presets, presetResult, type Preview } from './tutorial';
+  import { bytes, formatBytes, presets, presetResult, type Preview } from './tutorial';
+  import { tokenColor } from '../../../lib/tokenizer-story';
   import type { Locale } from '../../../i18n';
   import { tokenizerText } from '../../../i18n/tokenizer';
   import { t } from '../../../i18n';
@@ -12,9 +13,10 @@
 
   interface Props {
     locale?: Locale;
+    prompt?: string;
     example?: { original: Preview; choices: { ending: string; row: Preview }[] };
   }
-  let { locale = 'zh', example }: Props = $props();
+  let { locale = 'zh', example, prompt }: Props = $props();
   const s = $derived(tokenizerText(locale).workbench);
 
   // The first paint and reset use the same row. Scroll, hash and theme changes
@@ -139,7 +141,7 @@
   }
 
   function display(char: string) {
-    return char === ' ' ? '␣' : char === '\n' ? '↵\n' : char === '\t' ? '⇥' : char;
+    return char === ' ' ? '␣' : char === '\n' ? '↵' : char === '\t' ? '⇥' : char;
   }
 </script>
 
@@ -176,7 +178,7 @@
               <button type="button" aria-pressed={i===selected} disabled={!ready} onclick={() => pick(i)}
                 onpointerenter={e => { if (e.pointerType==='mouse') hovered=i; }} onpointerleave={() => hovered=-1}
                 class:changed={baseline && i >= common} class:cut={boundary} class:raw={isRaw(part.hex)} aria-label={s.tokenLabel(part.text, part.id, boundary)}
-                style:grid-column={'span '+(part.end-part.start)} style:--tone={pieceTone(result.tokens,i)}>
+                style:grid-column={'span '+(part.end-part.start)} style:--tone={tokenColor(part.id)}>
                 <b>{#each segs(part.text) as piece}{#if piece === '␣'}<span class="ws">␣</span>{:else}{piece}{/if}{/each}</b><code>{part.id}</code>
               </button>
             {/each}
@@ -218,7 +220,17 @@
 {/snippet}
 
 <section id="tokenizer-workbench" aria-label={s.region}>
-  {#if example}
+  {#if prompt}
+    <div class="phrases" role="group" aria-label={s.presets}>
+      {#each s.contrast as phrase}
+        <button type="button" data-phrase={phrase} aria-pressed={!guided && result.input === phrase} disabled={!ready}
+          onclick={() => run(phrase)}>{phrase}</button>
+      {/each}
+      <button type="button" data-template aria-pressed={result.input === prompt} disabled={!ready}
+        onclick={() => { if (prompt) run(prompt); }}>{s.template}</button>
+    </div>
+  {/if}
+  {#if example && guided}
     <div class="experiment">
       <div class="prompt">
         <h3>{s.question[0]}<span>{s.question[1]}</span>{s.question[2]}</h3>
@@ -238,14 +250,20 @@
   <form onsubmit={event => { event.preventDefault(); if (!composing) run(text); }}>
     <div class="form-meta">
       <label for="tokenizer-input">{s.input}</label>
+      {#if example && !guided && !status}
+        <button class="resume" type="button" onclick={() => showResult(original, true)}>{s.resume}</button>
+      {/if}
       <small class="feedback" class:quiet={!status} role="status">{status || s.tokens(result.tokens.length)}</small>
     </div>
-    <div class="input-row">
-      <input id="tokenizer-input" type="text" bind:value={text} spellcheck="false" autocomplete="off"
+    <div class="input-row" class:multiline={text.includes('\n')}>
+      <textarea id="tokenizer-input" rows="1" bind:value={text} spellcheck="false" autocomplete="off"
+        aria-describedby="tokenizer-hint" aria-keyshortcuts="Enter Shift+Enter"
         disabled={!ready} oninput={inputChanged} oncompositionstart={() => composing=true}
         oncompositionend={() => composing=false} onkeydown={event => {
-          if (event.key === 'Enter' && (event.isComposing || composing)) event.preventDefault();
-        }} />
+          if (event.key !== 'Enter' || event.shiftKey || event.isComposing || composing || event.keyCode === 229) return;
+          event.preventDefault();
+          run(text);
+        }}></textarea>
       <button class="submit" type="submit" disabled={!ready}>{s.submit} <span aria-hidden="true">→</span></button>
     </div>
   </form>
@@ -255,7 +273,10 @@
         disabled={!ready} onclick={() => run(preset.input)}>{s.presetLabels[i]}</button>
     {/each}
   </div>
-  <ScrollHint text={t(locale).article.presetHint} />
+  <div class="help">
+    <ScrollHint text={t(locale).article.presetHint} />
+    <small id="tokenizer-hint">{s.newline}</small>
+  </div>
   {#if !guided}{@render readout()}{/if}
   <noscript>
     <p>{s.noscript}</p>
@@ -274,6 +295,11 @@
   section { --tk-pad: clamp(.75rem, 2.7vw, 2rem); margin-block:var(--space-6) var(--space-12); background:var(--surface); min-width:0; color:var(--ink); font:.9rem/1.5 var(--font-ui);
     border:1px solid var(--line); border-radius:var(--r-lg); overflow:hidden; position:relative; }
   form,.presets,.readout,.experiment { padding-inline:var(--tk-pad); }
+  .phrases { display: flex; gap: .2rem 1.25rem; align-items: center; flex-wrap: wrap;
+    padding: .35rem var(--tk-pad); border-bottom: 1px solid var(--line); }
+  .phrases button { padding: 0; color: var(--brand); font-size: var(--t-small); font-weight: 600; }
+  .phrases button:is(:hover, [aria-pressed="true"]) { text-decoration: underline; text-underline-offset: .25em; }
+  @media (max-width: 26rem) { .phrases { justify-content: space-between; column-gap: .3rem; } }
   .experiment { padding-top: var(--tk-pad); }
   .prompt { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: .4rem; }
   .prompt h3 span { color: var(--brand); white-space: nowrap; }
@@ -288,20 +314,32 @@
   form:first-child { padding-top: var(--tk-pad); }
   .comparing + form { padding-top: 1rem; border-top: 1px solid var(--line); }
   label,.legend,small,dt { font:.8125rem/1.5 var(--font-ui); color:var(--text); }
-  .form-meta { display:flex; justify-content:space-between; align-items:baseline; gap:.75rem; margin-bottom:.38rem; }
+  .form-meta { display:flex; justify-content:space-between; align-items:center; gap:.75rem; margin-bottom:.38rem; }
+  button.resume { color: var(--brand); font-size: var(--t-caption); }
+  .resume:hover { text-decoration: underline; }
   label { flex:none; }
   .input-row { display:flex; gap:.5rem; align-items:center; border-bottom:1px solid var(--rule); padding-bottom:.6rem; }
   .input-row:focus-within { border-color:var(--accent); }
-  input { min-width:0; flex:1; border:0; background:transparent; color:inherit; min-height:44px;
-    font:550 clamp(1.15rem,2.4vw,1.65rem)/1.4 var(--font-ui); }
+  .multiline { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: end; }
+  .multiline textarea { width: 100%; font: 500 1rem/1.55 var(--font-code); }
+  @supports not (field-sizing: content) { .multiline textarea { height: 7lh; } }
+  textarea { min-width:0; flex:1; border:0; background:transparent; color:inherit; min-height:44px;
+    field-sizing:content; max-height:10lh; resize:vertical; padding:.4rem .2rem; overflow-wrap:anywhere;
+    font:550 clamp(1.05rem,1.9vw,1.3rem)/1.45 var(--font-ui); }
+  textarea:focus-visible { outline-offset: 0; }
+  #tokenizer-hint { color:var(--soft); }
   :where(button:not(.chip-btn)) { color:var(--ink); min-height:44px; min-width:44px; cursor:pointer; border:0; background:transparent; font:inherit; }
   button:disabled { cursor:default; }
   button.submit { border-radius:var(--r-md); padding:0 1rem; color:var(--on-accent); background:var(--brand); font-weight:600; }
   button.submit:hover { text-decoration: underline; text-underline-offset: .2em; }
   .submit span { margin-inline-start:.4rem; }
   .presets { display:flex; align-items:center; gap:.2rem; overflow-x:auto; overscroll-behavior-inline:contain; scrollbar-width:thin; padding-block:.35rem; }
-  /* On narrow screens the row scrolls; the shared hint under it (and the right-edge fade) says there are more presets */
-  .presets + :global(.scroll-hint) { margin:-.15rem 0 .45rem; padding-inline:var(--tk-pad); }
+  /* Sharing the keyboard hint's line avoids pushing the next paragraph down
+     when a hydrated workbench discovers that the preset list scrolls. */
+  .help { display:flex; align-items:center; gap:.25rem; margin:-.15rem 0 .45rem; padding-inline:var(--tk-pad); }
+  .help :global(.scroll-hint) { margin:0; font-size:.75rem; }
+  :global(#tokenizer-workbench .presets[data-overflow] + .help .scroll-hint) { display:flex; }
+  .help small { white-space:nowrap; margin-inline-start:auto; font-size:.75rem; }
   .presets button { flex:none; padding:0 .66rem; position:relative; isolation:isolate; color:var(--soft); font-size:.8rem; }
   .presets button::before { content:''; position:absolute; inset:7px 0; border-radius:5rem; z-index:-1; }
   .presets button[aria-pressed=true] { color:var(--brand); text-decoration: underline; text-underline-offset: .2em; }
@@ -320,7 +358,7 @@
   .dense .original span { font-size:1.13rem; }
   .original .active { border-color:var(--ink); background:var(--fig-fill); }
   .threads { display:block; width:100%; height:26px; overflow:visible; }
-  .threads path { fill:none; stroke:color-mix(in srgb,var(--fig-soft) 62%,var(--surface)); stroke-width:1.35; vector-effect:non-scaling-stroke; }
+  .threads path { fill:none; stroke:var(--fig-soft); stroke-width:1.35; vector-effect:non-scaling-stroke; }
   .threads .lit { stroke:var(--fig-ink); stroke-width:2; }
   .token-result button { position:relative; margin-inline:3px; padding:.55rem .15rem; display:grid; align-content:center; justify-items:center;
     background:color-mix(in srgb,var(--tone) 11%,var(--surface)); border:1px solid color-mix(in srgb,var(--tone) 43%,var(--surface)); border-radius:var(--r-sm); }

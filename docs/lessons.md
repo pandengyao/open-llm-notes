@@ -145,3 +145,8 @@ Judgments learned while reviewing and revising pages that apply beyond a single 
 
 - Test the first cold landing, reload and Back after a deliberate scroll as distinct behaviors; an unchanged URL does not imply an unchanged reading position.
 - Keep scroll alignment space out of intrinsic table measurements, then check the following paragraph and the last column across consecutive frames.
+
+## Tokenizer examples (2026-12-18)
+
+- Test the exact text including trailing line breaks, every token ID and the unchanged suffix; matching token counts alone cannot establish correctness.
+- A single-model experiment should depend only on that model's resources, even when another tokenizer is available for comparison.

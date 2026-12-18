@@ -1,3 +1,7 @@
+// A token keeps its visual identity when a prefix changes the other pieces.
+// Color is categorical, not a measurement or a substitute for a token ID.
+export const tokenColor = (id: number) => `var(--c-obj-${[3, 4, 1, 2][id % 4]}-ink)`;
+
 // Figure 5 uses two ASCII traces. A column is one input symbol, including
 // the leading space. This is not a general grapheme or UTF-8 byte layout.
 interface Step { tokens: { t: string }[]; pick: number | null; rank?: number | null }

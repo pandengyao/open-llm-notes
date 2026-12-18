@@ -155,3 +155,7 @@ Division of labor: settled rules go into [AGENTS.md](../AGENTS.md); judgments th
 ## Article reading position (2026-12-18)
 
 **Request and resolution.** A reader following a fragment should see the heading and the beginning of the answer. A reader returning after scrolling should see the place they left. Test these separately from table height, which can oscillate even when the heading stays put. The [**reader review**](review/reader-edition.md#mobile-article-stability--2026-12-18) records the shared fixes, failed intermediate approaches and browser coverage.
+
+## Token boundaries and the workbench (2026-12-18)
+
+**Request and resolution.** Let the reader see two competing encodings before introducing the rule order. Keep the apple pair and the actual chat prompt immediately available in the same workbench as the home completion example, without a second tokenizer or a dependency on unrelated vocabulary downloads. The [**Tokenizer review**](review/tokenizer.md) records evidence, controls and intermediate failures.

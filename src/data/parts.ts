@@ -29,7 +29,7 @@ export interface Part {
 
 export const parts: Part[] = [
   { id: 'tokenizer', name: '分词', full: 'Tokenization', map: 'model', slot: 'tokenize',
-    question: 'Qwen3 为什么把“我喜欢吃苹果。Tokenization is unbelievably useful.”切成 11 个 token？', relations: [
+    question: '“喜欢吃”明明在词表里，为什么在前面加一个“我”，就切不出来了？', relations: [
       { to: 'embedding', type: 'pairs_with', why: '切出来的每个 token ID，下一步要查表变成向量' }] },
   { id: 'embedding', name: 'Embedding', full: 'Token Embedding', map: 'model', slot: 'embed',
     question: '同一个 token 在一句话里出现两次，反向传播时，嵌入矩阵的同一行会收到几次梯度？', relations: [

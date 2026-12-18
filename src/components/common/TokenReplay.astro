@@ -1,0 +1,20 @@
+---
+import { Code } from 'astro:components';
+import { readFileSync } from 'node:fs';
+import { provenance } from '../../lib/observations';
+import type { Locale } from '../../i18n';
+import { tokenizerText } from '../../i18n/tokenizer';
+interface Props { locale: Locale }
+const { locale } = Astro.props;
+const words = tokenizerText(locale).figures.vocabulary;
+const source = provenance('text');
+---
+<details class="replay">
+  <summary>{words.replay}</summary>
+  <p>{words.setup} <a href={`${source.blob}tokenizer.json`}>tokenizer.json</a></p>
+  <Code code={readFileSync('scripts/tokenizer/overlap.py', 'utf8').trimEnd()} lang="python" theme="css-variables" />
+</details>
+<style>
+  summary { padding-block: .7rem; color: var(--accent); cursor: pointer; font-size: var(--t-ui); }
+  .replay p { font-size: var(--t-small); }
+</style>

@@ -486,6 +486,20 @@
     }
   },
   "screenshots": {
+    "vocab": {
+      "model": "text",
+      "file": "vocab.json",
+      "first": 0,
+      "last": 0,
+      "width": 350,
+      "height": 316,
+      "sha256": "5d88af550f83a1ac9dc58c2b3ed555ffdde9abd9783dcda702fed0c6735f3d69",
+      "captured": "2026-12-18T05:06:44+00:00",
+      "entries": [
+        109366,
+        115844
+      ]
+    },
     "files": {
       "model": "text",
       "file": "",

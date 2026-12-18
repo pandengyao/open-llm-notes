@@ -24,13 +24,13 @@ export async function getStaticPaths() {
 const { entry, partId, movedTo } = Astro.props as { entry: any; partId: string; movedTo?: string };
 let Content: any = null; let headings: any[] = [];
 if (entry) ({ Content, headings } = await render(entry));
-// The tokenizer page puts the full-sentence tokenization right below the lead: no extra subheading; the figure and its caption say what it is
+// The tokenizer page compares two short inputs before the main explanation
 const leadFigure = partId === 'tokenizer' && entry ? true : null;
 ---
 {movedTo ? <MovedPage partId={partId} title={movedTo} /> : <Topic entry={entry} partId={partId} headings={headings}>
   {leadFigure && (
     <div slot="lead-figure" class="lead-figure">
-      <TkFigure id="fig1" label="图 1　Qwen3 切出的 token 及其 ID" />
+      <TkFigure locale="zh" id="fig1" label="图 1a　只在句首加一个“我”，苹果的边界不变。" />
     </div>
   )}
   {Content && <Content />}

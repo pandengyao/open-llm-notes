@@ -174,3 +174,44 @@ test('Home completion re-encodes both rows: a merged final token versus one new 
   assert.deepEqual(completions, Object.keys(endings));
   for (const ending of completions) assert.deepEqual(encode(prefix + ending), endings[ending]);
 });
+
+test('The apple suffix survives both priority orders and decode loses the concatenation boundary', () => {
+  const phrase = '喜欢吃苹果', text = '我' + phrase;
+  const ids = (input, tokenizer = qwen) => replayQwen(tokenizer, input).sample.expected;
+  for (const input of [phrase, text]) assert.deepEqual(qwen(input).sample.segments, [input]);
+  const joined = [...ids('我'), ...ids(phrase)];
+  const canonical = ids(text);
+  assert.deepEqual(joined, [35946, 115844, 104167]);
+  assert.deepEqual(canonical, [109366, 99405, 104167]);
+  const pieces = new Map(qwen('我').tokens.map(p => [p.id, p.hex]));
+  for (const input of [phrase, text]) for (const p of qwen(input).tokens) pieces.set(p.id, p.hex);
+  const decode = seq => Buffer.from(seq.map(i => pieces.get(i)).join(''), 'hex').toString();
+  assert.equal(decode(joined), text);
+  assert.deepEqual(ids(decode(joined)), canonical);
+  assert.deepEqual(ids(decode(canonical)), canonical);
+  const merges = qwenData.merges.slice();
+  const [i, j] = [109111 - 1, 115589 - 1];
+  assert.deepEqual(merges[i], [35946, 99729, 109366]);
+  assert.deepEqual(merges[j], [99729, 99405, 115844]);
+  [merges[i], merges[j]] = [merges[j], merges[i]];
+  const control = createQwen({ ...qwenData, merges });
+  assert.deepEqual(ids(text, control), joined);
+  const sentence = text + '。Tokenization is unbelievably useful.';
+  assert.deepEqual(ids(sentence, control), [...joined, ...ids(sentence).slice(3)]);
+  assert.deepEqual(ids(sentence), story.cuts.bpeIds);
+  assert.deepEqual(story.pretok.chunks.map(c => c.tokens.length), [3, 3, 1, 2, 1, 1]);
+  const count = n => createQwen({ ...qwenData, merges: qwenData.merges.slice(0, n) })(sentence).tokens.length;
+  assert.deepEqual([0, 1, 7, 8].map(count), [57, 57, 57, 56]);
+});
+
+test('Newlines including the final pair survive the same replay as the template', () => {
+  const { prompt, ids } = JSON.parse(read('../../public/observations/records.json')).tokenizer;
+  assert.equal(Buffer.byteLength(prompt), 90);
+  assert.equal(prompt.split('\n').length - 1, 7);
+  assert.ok(prompt.endsWith('\n\n'));
+  for (const [text, expected] of [['a\nb', [64, 198, 65]], ['a\nb\n\n', [64, 198, 65, 271]], [prompt, ids]]) {
+    const { tokens } = replayQwen(qwen, text);
+    assert.deepEqual(tokens.map(t => t.id), expected);
+    assert.equal(Buffer.from(tokens.map(t => t.hex).join(''), 'hex').toString(), text);
+  }
+});

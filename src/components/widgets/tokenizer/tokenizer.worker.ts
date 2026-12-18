@@ -1,5 +1,5 @@
-import { createQwen, createWordPiece, replayQwen, qwenAsset, type BertData, type QwenData } from './encode';
-import type { Result } from './tutorial';
+import { createQwen, replayQwen, qwenAsset, type QwenData } from './encode';
+import type { Preview } from './tutorial';
 
 async function asset<T>(path: string) {
   const response = await fetch(import.meta.env.BASE_URL + 'tokenizer-data/' + path);
@@ -11,21 +11,18 @@ async function asset<T>(path: string) {
   return (await new Response(json).json()) as T;
 }
 
-let ready: Promise<[ReturnType<typeof createQwen>, ReturnType<typeof createWordPiece>]> | undefined;
-function engines() {
-  return ready ??= Promise.all([
-    asset<QwenData>(qwenAsset).then(createQwen),
-    asset<BertData>('mbert-3f076fd.json.gz').then(createWordPiece),
-  ]).catch(error => { ready = undefined; throw error; });
-}
+// This workbench displays only Qwen. WordPiece comparison fixtures and the
+// independent encoder do not belong on the critical path for a free-form input.
+let ready: Promise<ReturnType<typeof createQwen>> | undefined;
 self.onmessage = async ({ data }: MessageEvent<{ input: string; revision: number }>) => {
   const { input, revision } = data;
   try {
-    const [qwen, wordpiece] = await engines();
-    const replay = replayQwen(qwen, input);
-    const result: Result = { ...replay, wordpieces: wordpiece(replay.sample.text) };
+    const qwen = await (ready ??= asset<QwenData>(qwenAsset).then(createQwen));
+    const { sample, tokens } = replayQwen(qwen, input);
+    const result: Preview = { input, sample, tokens };
     self.postMessage({ revision, result });
   } catch {
+    ready = undefined;
     self.postMessage({ revision, error: true });
   }
 };

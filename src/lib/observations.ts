@@ -10,7 +10,7 @@ interface Source {
 }
 interface Capture {
   model: string; file: string; first: number; last: number;
-  width: number; height: number; captured: string;
+  width: number; height: number; captured: string; entries?: number[];
 }
 interface Tensor { dtype: string; shape: number[] }
 interface Manifest { sources: Record<string, Source>; screenshots: Record<string, Capture> }
