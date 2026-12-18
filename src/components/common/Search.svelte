@@ -1,6 +1,7 @@
 <script lang="ts">
   import lens from '../../assets/notes/search.svg?raw';
   import zh from '../../i18n/zh';
+  import { guide, guideLookup } from '../../data/model-files';
   // Top-bar search: finds components, models, experiments and paths by name, full name and question. Opens with ⌘K or /.
   // The index is small (a few dozen entries), so it is filtered right in the browser; no search service needed.
   // State changes: the backdrop fades in and the panel drops 6px from above (dur-2); on close it fades out faster (dur-1).
@@ -29,7 +30,7 @@
       if (filter !== '全部') return pool;
       return [...pool.filter((it) => it.ready).slice(0, 6), ...pool.filter((it) => it.kind === '模型').slice(0, 4)];
     }
-    return pool
+    const ranked = pool
       .map((it) => {
         const ti = it.title.toLowerCase();
         const score = ti.startsWith(q) ? 4 : (ti + ' ' + it.sub.toLowerCase()).includes(q) ? 3 : it.q.toLowerCase().includes(q) ? 2 : (it.extra ?? '').toLowerCase().includes(q) ? 1 : 0;
@@ -37,8 +38,16 @@
       })
       .filter((r) => r.score > 0)
       .sort((a, b) => b.score - a.score)
-      .slice(0, 10)
       .map((r) => r.it);
+    const file = filter === '全部' && guideLookup(q);
+    if (file) {
+      // An exact filename can also have a finished article. Keep it first.
+      ranked.splice(file.id ? 1 : 0, 0, {
+        kind: '专题', title: guide.title, sub: file.id ? `${query.trim()} · ${guide.status}` : guide.status,
+        q: file.question, href: import.meta.env.BASE_URL + guide.path + (file.id ? `#${file.id}` : ''),
+      });
+    }
+    return ranked.slice(0, 10);
   });
   // With no input, two section headings: “文章” (full write-ups) and “热门模型” (popular models)
   const headOf = (i: number) => {
@@ -58,6 +67,15 @@
     queueMicrotask(() => input?.focus());
   }
   function hide() { open = false; }
+  // A fragment in the current document does not unload this dialog. Let the
+  // browser focus and scroll to the destination instead of refocusing Search.
+  function follow(href: string) {
+    const dest = new URL(href, location.href);
+    if (dest.pathname === location.pathname && dest.search === location.search) {
+      opener = null;
+      hide();
+    }
+  }
   // Only once the panel has fully exited: clear the query, unlock background scrolling and return focus; if reopened mid-exit, reverse from the current progress
   let mounted = $state(false);
   $effect(() => { if (open) mounted = true; });
@@ -102,7 +120,12 @@
     if (e.target !== input) return;
     if (e.key === 'ArrowDown') { e.preventDefault(); move(Math.min(active + 1, results.length - 1), true); }
     if (e.key === 'ArrowUp') { e.preventDefault(); move(Math.max(active - 1, 0), true); }
-    if (e.key === 'Enter' && results[active]) { e.preventDefault(); location.href = results[active].href; }
+    if (e.key === 'Enter' && results[active]) {
+      e.preventDefault();
+      const href = results[active].href;
+      follow(href);
+      location.href = href;
+    }
   }
   function cycleFocus(e: KeyboardEvent) {
     if (e.key !== 'Tab') return;
@@ -147,7 +170,8 @@
           {#each results as r, i (r.href)}
             {#if headOf(i)}<li class="head" role="presentation">{headOf(i)}</li>{/if}
             <li role="option" data-domain={r.domain} id={rid(i)} aria-selected={i === active}>
-              <a href={r.href} data-i={i} tabindex="-1" class:active={i === active} onmouseenter={() => move(i)} onmousedown={(e) => e.preventDefault()}>
+              <a href={r.href} data-i={i} tabindex="-1" class:active={i === active} onmouseenter={() => move(i)} onmousedown={(e) => e.preventDefault()}
+                onclick={e => { if (!e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey) follow(r.href); }}>
                 <span class="kind">{r.kind}{#if r.kind === '组件' && !r.ready}<br />简短回答{/if}</span>
                 <span class="tt">{r.title}{#if r.sub && r.sub !== r.title}<span class="sub">{r.sub}</span>{/if}</span>
                 <span class="q">{r.q}</span>

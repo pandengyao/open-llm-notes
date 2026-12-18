@@ -94,3 +94,7 @@
 **Pending verification.** Physical-device behavior, production kernel allocation and earlier article reviews remain independent. In particular, this does not close the separate Ergo positional annotation, QSA, KV cache, VLM or narrow-table items, or change any editorial sign-off.
 
 **Follow-up.** The first automation pass selected 128K before the comparison controls had hydrated on the default pair, leaving the 8K readout visible. Waiting for hydration and verifying the actual selection and `tokens` URL parameter gave the expected out-of-range result for Qwen3-0.6B and the same 128K estimate as the calculator for the other 21 profiles. No arithmetic was changed. The two longer activation summaries now wrap together rather than splitting the label. The 375 px Qwen4 strip moved from about 1326 to 403 CSS px below the page top, with its legend and question visible at 812 px height.
+
+## File questions at the specification · 2026-12-18
+
+**Resolved.** The [**repository guide review**](model-files.md) documents the two profile links matched by official repository and full config revision, the Base/dialogue exclusion and the separate TODO preview. The guide does not join the four families or alter the featured order, strip or primary reading question. No selection review was performed.

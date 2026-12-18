@@ -377,6 +377,13 @@ def check_reader(browser, base, width, mode, folder):
         box.fill(key)
         pattern = re.escape(urlsplit(base).path + route)
         expect(first).to_have_attribute('href', re.compile('^' + pattern + ('' if route == 'models/' else '$')))
+    for key, target in [('模型仓库', ''), ('config.json', '#config'), ('merges.txt', '#vocabulary'),
+                        ('model.safetensors', '#weights'), ('model.safetensors.index.json', '#shards')]:
+        box.fill(key)
+        guide = page.locator(f'#search-list a[href="{urlsplit(base).path}models/files/{target}"]')
+        expect(guide).to_contain_text('TODO')
+    box.fill('')
+    expect(page.locator('#search-list a[href*="/models/files/"]')).to_have_count(0)
     page.keyboard.press('Escape')
     expect(box).not_to_be_visible()
     page.goto(base + '#wall-post-training')
@@ -407,8 +414,23 @@ def check_reader(browser, base, width, mode, folder):
 
     captures, runs = set(), set()
     for slug in ('tokenizer', 'mha', 'vlm', 'omni', 'kv-sharing', 'gptq', 'moe', 'awq', 'vit', 'sampling',
-                 'request-scheduling', 'grpo', 'kv-cache', 'sft'):
+                 'request-scheduling', 'grpo', 'kv-cache', 'sft', 'models/files'):
         visit(slug + '/')
+        if slug == 'models/files':
+            expect(page.locator('meta[name=robots]')).to_have_attribute('content', 'noindex')
+            expect(page.locator('.side [aria-current=page]')).to_contain_text('TODO')
+            assert sorted(page.locator('.filenames a').all_text_contents()) == sorted(SOURCES['sources']['text']['members'])
+            expect(page.locator('#tokens + p')).to_contain_text('Raw pointer file')
+            expect(page.locator('#shards + p')).to_contain_text('Raw')
+            expect(page.locator('#run-single_file .pairs span')).to_have_text(['我喜欢 109366', '吃 99405', '苹果 104167'])
+            page.locator('astro-island:not([ssr]) .trigger').click()
+            box.fill('model.safetensors')
+            page.locator('#search-list a[href$="/models/files/#weights"]').click()
+            expect(box).not_to_be_visible()
+            expect(page.locator('#weights')).to_be_in_viewport()
+            expect(page.locator('#weights + p a[href*="/tokenizer/"]')).to_have_attribute(
+                'href', urlsplit(base).path + 'tokenizer/#token-id-与嵌入矩阵')
+            expect(page.locator('#weights + p a[href*="/tokenizer/"]')).to_contain_text('前 16 个分量（绝对值）')
         if slug == 'vlm':
             grid = page.locator('#vision-grid')
             for h, expected in [(224, [128, 128, 98, 98]), (448, [256, 256, 196, 196])]:
@@ -545,7 +567,9 @@ def check_reader(browser, base, width, mode, folder):
             img.scroll_into_view_if_needed()
             img.evaluate('e => e.decode()')
             assert img.evaluate('e => [e.naturalWidth,e.naturalHeight]') == [meta['width'], meta['height']]
-            assert fig.locator('.scan-tools a').get_attribute('href') == urlsplit(base).path + 'observations/' + key + '.webp'
+            original = urlsplit(base).path + 'observations/' + key + '.webp'
+            assert fig.locator('.scan a').get_attribute('href') == original
+            assert fig.locator('..').locator('.scan-tools a').get_attribute('href') == original
             scan = fig.locator('.scan')
             if scan.evaluate('e => e.scrollWidth > e.clientWidth + 1'):
                 expect(fig.locator('.scan-tools span')).to_be_visible()

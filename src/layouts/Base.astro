@@ -29,7 +29,7 @@ import { articles, pathOf, writtenParts } from '../data/articles';
 import { models, familyName } from '../data/models';
 import { articleIndex } from '../lib/titles';
 
-interface Props { title?: string; description?: string; section?: SectionId | null; toc?: boolean; sidebarLabel?: string; lang?: Locale; altHref?: string }
+interface Props { title?: string; description?: string; section?: SectionId | null; toc?: boolean; sidebarLabel?: string; lang?: Locale; altHref?: string; noindex?: boolean }
 const { title, description, section = null, sidebarLabel = title, lang = 'zh', altHref } = Astro.props;
 const s = t(lang);
 const shell = s.shell;
@@ -87,6 +87,7 @@ const searchIndex = [
     </style>
     <title>{title ? `${title} | ${s.siteTitle}` : s.siteTitle}</title>
     <meta name="description" content={description ?? s.siteTagline} />
+    {Astro.props.noindex && <meta name="robots" content="noindex" />}
     <link rel="canonical" href={new URL(Astro.url.pathname, Astro.site)} />
     {chinese && <link rel="alternate" type="application/json" title="中文知识索引" href={`${base}knowledge.json`} />}
     <meta property="og:title" content={title ?? s.siteTitle} />

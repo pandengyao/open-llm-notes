@@ -13,7 +13,10 @@
         "merges.txt": "8831e4f1a044471340f7c0a83d7bd71306a5b867e95fd870f74d0c5308a904d5",
         "config.json": "660db3b73d788119c04535e48cf9be5f55bc3100841a718637ae695b442f27dd",
         "generation_config.json": "2325da0f15bb848e018c5ae071b7943332e9f871d6b60e2ed22ca97d4cb993d2",
-        "tokenizer_config.json": "d5d09f07b48c3086c508b30d1c9114bd1189145b74e982a265350c923acd8101"
+        "tokenizer_config.json": "d5d09f07b48c3086c508b30d1c9114bd1189145b74e982a265350c923acd8101",
+        "README.md": "1ab64a26fcb3b461423b89a433a8c858f1bf8d4086f979cbb3ff878d47cf20e9",
+        "LICENSE": "832dd9e00a68dd83b3c3fb9f5588dad7dcf337a0db50f7d9483f310cd292e92e",
+        ".gitattributes": "34448b82c17d60fec9b65b1f093c115ddbaadc04beb1b0140b6bfed2e012a930"
       },
       "members": [
         ".gitattributes",
@@ -41,7 +44,8 @@
           "model.layers.0.self_attn.o_proj.weight",
           "model.layers.0.self_attn.q_norm.weight",
           "model.layers.0.self_attn.q_proj.weight",
-          "model.layers.0.self_attn.v_proj.weight"
+          "model.layers.0.self_attn.v_proj.weight",
+          "lm_head.weight"
         ]
       }
     },
@@ -347,7 +351,9 @@
         "src/transformers/models/qwen2_5_vl/modeling_qwen2_5_vl.py": "2d4d5d1fead50d3adf1b2b7a9fb533d7753b3eed8ddbf5cc635bcd1cd7fcd67e",
         "src/transformers/models/qwen2_5_omni/processing_qwen2_5_omni.py": "a92ecaa7ca5fd0f22c424ef900ea1f0d0aee6aaadca67c579fd57e51bba9c8c1",
         "src/transformers/models/qwen2_5_omni/modeling_qwen2_5_omni.py": "0127772f490478d536fc135df7ab3a4d38f8eff603da040219e086448393707e",
-        "src/transformers/models/llava/processing_llava.py": "27d663599e7b2778b8ebc09f6ebcfa897934b1d812afd85b076b10b7be54ec8e"
+        "src/transformers/models/llava/processing_llava.py": "27d663599e7b2778b8ebc09f6ebcfa897934b1d812afd85b076b10b7be54ec8e",
+        "src/transformers/generation/utils.py": "d81c40d6be84bfba3c3b242ca9dfe0c03c7380e544fcdf76bfb0259cfba7a0f6",
+        "src/transformers/modeling_utils.py": "85b9b7dc7daad25e65a3394fe60aa2cff5078a022318687b5812e2dfde840203"
       }
     },
     "llama": {
@@ -483,6 +489,25 @@
         "trl/trainer/utils.py": "2f0ba23387fe96cb60b165479bab49e32976c761be0dbbec08ee7d045444d77f"
       },
       "tag": "v1.20.0"
+    },
+    "text-base": {
+      "repo": "Qwen/Qwen3-0.6B-Base",
+      "sha": "da87bfb608c14b7cf20ba1ce41287e8de496c0cd",
+      "host": "hf",
+      "date": "2026-12-18",
+      "license": "Apache-2.0",
+      "licenseFile": "LICENSE",
+      "files": {
+        "config.json": "504a6b58c4271583724e66584b6b7698aea18450209df6b2f7582df0e89cee59"
+      },
+      "header": {
+        "file": "model.safetensors",
+        "length": 35248,
+        "sha256": "12c6b968b0f3da5176393368dfd64e536dec5ab1c1fc864c556d344bdd2323cc",
+        "names": [
+          "model.embed_tokens.weight"
+        ]
+      }
     }
   },
   "screenshots": {
@@ -579,6 +604,36 @@
       "height": 240,
       "sha256": "fc697d9f0607e61938683b693ffec39b2bffd71da9370b15177e91921b8f22ee",
       "captured": "2026-12-16T03:31:25+00:00"
+    },
+    "directory": {
+      "model": "text",
+      "file": "",
+      "first": 0,
+      "last": 0,
+      "width": 716,
+      "height": 802,
+      "sha256": "8adc782f75e998191d86277d76a32674af9152df2bc3d9e45e5a1988b44a268c",
+      "captured": "2026-12-18T07:11:59+00:00"
+    },
+    "layer-types": {
+      "model": "qwen4",
+      "file": "config.json",
+      "first": 27,
+      "last": 35,
+      "width": 570,
+      "height": 288,
+      "sha256": "dd8af7cf3e918ab49411fa137b3479d84e3628b295b77771b54e62d154987a4f",
+      "captured": "2026-12-18T07:12:05+00:00"
+    },
+    "layer-layout": {
+      "model": "qwen4",
+      "file": "README.md",
+      "first": 47,
+      "last": 48,
+      "width": 578,
+      "height": 262,
+      "sha256": "dd97e204ea5c535376893fbc9ea85b947c0161dd5ea0b76b947bc2a21fc661d5",
+      "captured": "2026-12-18T07:13:03+00:00"
     }
   }
 }

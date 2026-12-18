@@ -2,22 +2,29 @@
 import { Code } from 'astro:components';
 import { readFileSync } from 'node:fs';
 import { observationRoot, observations } from '../../lib/observations';
-interface Props { id: string }
-const { id } = Astro.props;
+interface Props { id: string; showCode?: boolean }
+const { id, showCode = false } = Astro.props;
 const records = observations();
 if (!Object.hasOwn(records.examples, id)) throw new Error(`Missing Python output: ${id}`);
 const script = readFileSync(`scripts/observations/${id}.py`, 'utf8').trimEnd();
 const versions = records.versions;
+const output = records.examples[id].stdout;
+const pairs = id === 'single_file' ? output.split('\n').map(row => row.split(' ')) : null;
 ---
 <section class="execution" id={`run-${id}`} data-run={id}>
-  <strong>Python 实际输出</strong>
-  <samp>{records.examples[id].stdout}</samp>
+  {showCode && <Code code={script} lang="python" theme="css-variables" />}
+  {pairs ? <samp class="pairs">{pairs.map(([piece, index], i) =>
+    <>{i ? '\n' : ''}<span><b>{piece}</b>{' '}{index}</span></>)}</samp>
+    : <><strong>Python 实际输出</strong><samp>{output}</samp></>}
   <details>
-    <summary>查看运行代码 · {id}.py</summary>
-    <p>从项目根目录运行 <code>python3 -I scripts/inspect-model-files.py --upstream</code>。脚本核对文件摘要，在临时目录中按案例名分组，<code>@records.json</code> 是本次解析的元数据。没有加载权重或执行模型仓库中的代码。</p>
+    <summary>{showCode ? '复现实验' : '查看运行代码'} · {id}.py</summary>
+    {id === 'single_file' ? <p>在只放了 <code>tokenizer.json</code> 的目录里，用安装了 Tokenizers {versions.tokenizers} 的 Python 运行这段代码。输出按行列出每个 token 单独解码的文本和 ID。</p>
+      : <p>从项目根目录运行 <code>python3 -I scripts/inspect-model-files.py --upstream</code>。脚本核对文件摘要，在临时目录中按案例名分组，<code>@records.json</code> 是本次解析的元数据。没有加载权重或执行模型仓库中的代码。</p>}
+    {id === 'storage' && <p>两个 <code>@header</code> 文件只含原始文件头解析出的 JSON。目录 <code>text</code> 对应对话版，<code>text-base</code> 对应基座版。</p>}
+    {id === 'chat_ids' && <p>本次使用 Jinja2 3.1.6 和 Tokenizers {versions.tokenizers}。只渲染这一条消息，不调用工具。</p>}
     {['grid', 'vision_grid', 'tokenize', 'timeline'].includes(id) && <p>运行环境：Transformers {versions.transformers}、Tokenizers {versions.tokenizers}、PyTorch {versions.torch}、torchvision {versions.torchvision}、Pillow {versions.PIL}、NumPy {versions.numpy}。</p>}
     {id === 'group_scale' && <p>运行环境：PyTorch {versions.torch}，CPU，float64。仅复算标准化，不运行训练器。</p>}
-    <Code code={script} lang="python" theme="css-variables" />
+    {!showCode && <Code code={script} lang="python" theme="css-variables" />}
     <a href={observationRoot+'records.json'}>查看运行记录与脚本摘要</a>
   </details>
 </section>
@@ -25,6 +32,12 @@ const versions = records.versions;
   .execution { margin: var(--space-6) 0 var(--space-8); overflow-wrap: anywhere; font-size: var(--t-ui); line-height: 1.75; }
   .execution strong { color: var(--accent); font-weight: 650; }
   samp { display: block; border-left: 2px solid var(--accent-line); color: var(--ink); margin-top: .6rem; padding: .25rem 0 .25rem .9rem; white-space: pre-wrap; font: 500 .86rem/1.8 var(--font-code); }
+  .pairs { display: flex; justify-content: center; gap: clamp(.9rem, 4vw, 2rem); border: 0; border-block: 1px solid var(--line); padding: .85rem 0; color: var(--soft); white-space: normal; text-align: center; }
+  .pairs b { display: block; font: 650 1.18rem/1.7 var(--font-ui); color: var(--ink); }
+  @media (width < 24rem) {
+    [data-run='single_file'] :global(.line)::before { display: none; }
+    [data-run='single_file'] :global(.code-frame pre) { padding-inline: .75rem; }
+  }
   details p { margin-block: .4rem; }
   summary { cursor: pointer; color: var(--accent); padding-block: .55rem; }
   .execution :global(.code-frame) { margin-block: .7rem; }

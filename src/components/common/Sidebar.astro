@@ -2,6 +2,8 @@
 // Sidebar: shows the current section's groups. Written pages use normal text; pages still being written use the secondary text color.
 import { modelItem, sections, type SectionId } from '../../data/nav';
 import { featuredModels } from '../../data/models';
+import { guide } from '../../data/model-files';
+import Icon from './Icon.astro';
 import zh from '../../i18n/zh';
 import { articleIndex } from '../../lib/titles';
 import { rich } from '../../lib/rich';
@@ -25,6 +27,9 @@ const directory = zh.modelDirectory;
       {sec.label}总览
     </a>
     {picks.length > 0 && <button type="button" class="arch-jump" aria-label={directory.jumpLabel} hidden>{directory.jump}</button>}
+    {isModels && <a class="overview files" href={base + guide.path} aria-current={current === guide.id ? 'page' : undefined}>
+      <Icon name="FolderOpen" size={15} />{guide.title}<span>{guide.status}</span>
+    </a>}
   </div>
   {picks.length > 0 && (
     <details class="shortcuts" data-fold="models/featured" open>
@@ -149,6 +154,8 @@ const directory = zh.modelDirectory;
   .overview { display: block; padding: 0.35rem 0.6rem; border-radius: var(--r-sm); font-weight: 650; color: var(--ink); line-height: 1.45; }
   .side-start { margin-bottom: 1rem; }
   .side-start:has(.arch-jump:not([hidden])) { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; }
+  .overview.files { display: flex; flex-basis: 100%; align-items: center; gap: .4rem; margin-top: .25rem; color: var(--brand); font-weight: 550; }
+  .files span { margin-left: auto; font: 500 var(--t-caption)/1.4 var(--font-ui); color: var(--soft); }
   .arch-jump { font: inherit; font-size: var(--t-caption); background: none; color: var(--soft); border: 0; border-radius: var(--r-sm); padding: .35rem .45rem; cursor: pointer; }
   .arch-jump:hover { color: var(--accent); background: var(--accent-wash); }
   .shortcuts { margin-bottom: .75rem; padding-bottom: .75rem; border-bottom: 1px solid var(--line); }

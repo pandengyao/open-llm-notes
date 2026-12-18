@@ -116,6 +116,17 @@
           651694592,
           653791744
         ]
+      },
+      "lm_head.weight": {
+        "dtype": "BF16",
+        "shape": [
+          151936,
+          1024
+        ],
+        "data_offsets": [
+          0,
+          311164928
+        ]
       }
     },
     "vl": {
@@ -1259,6 +1270,19 @@
           3912059904
         ]
       }
+    },
+    "text-base": {
+      "model.embed_tokens.weight": {
+        "dtype": "BF16",
+        "shape": [
+          151936,
+          1024
+        ],
+        "data_offsets": [
+          0,
+          311164928
+        ]
+      }
     }
   },
   "tokenizer": {
@@ -1445,6 +1469,22 @@
     "group_scale": {
       "sha256": "74144a04121a8c6dd14ca1d4850fbd7dfcb02dd48f24fa0b5da74bed7304647e",
       "stdout": "group: -1.0954 -0.5477 0.5477 1.0954\ngroup: 0.0000 0.0000 0.0000 0.0000\nv0.23.1 -0.7071 0.0000 1.4141 -0.7071\nv1.20.0 -0.8728 -0.2182 1.0910 0.0000"
+    },
+    "single_file": {
+      "sha256": "a85c8140331af333f9864d7ef135d1900f63b80f105ac52dfa94c69c23174963",
+      "stdout": "我喜欢 109366\n吃 99405\n苹果 104167"
+    },
+    "chat_ids": {
+      "sha256": "9d514fcbd088c6b90b89ebd7c164a873faa91832234cb8031a558d8ff51c64b1",
+      "stdout": "'<|im_start|>user\\n我喜欢吃苹果<|im_end|>\\n<|im_start|>assistant\\n<think>\\n\\n</think>\\n\\n'\n[151644, 872, 198, 109366, 99405, 104167, 151645, 198, 151644, 77091, 198, 151667, 271, 151668, 271]"
+    },
+    "storage": {
+      "sha256": "5654563d5a42d8a24484fcd1471d757e1771236281308afbd1598c207c959d7f",
+      "stdout": "lm_head.weight BF16 [151936, 1024] [0, 311164928]\nmodel.embed_tokens.weight BF16 [151936, 1024] [311164928, 622329856]"
+    },
+    "shards": {
+      "sha256": "6f495f4fbc0e9e0c7b3e9dd5c72c84aaa6bcc02505f3ca62c17b5fdd9808db62",
+      "stdout": "163\nmodel-00001-of-000163.safetensors\nmodel-00160-of-000163.safetensors"
     }
   }
 }

@@ -150,3 +150,8 @@ Judgments learned while reviewing and revising pages that apply beyond a single 
 
 - Test the exact text including trailing line breaks, every token ID and the unchanged suffix; matching token counts alone cannot establish correctness.
 - A single-model experiment should depend only on that model's resources, even when another tokenizer is available for comparison.
+
+## Repository examples (2026-12-18)
+
+- Follow the actual file-page controls and parse the resulting data: a large-file pointer and an inline JSON document can both be labeled Raw.
+- Match profile examples by repository and full revision, and name any changes in punctuation or displayed dimensions before readers follow a link.

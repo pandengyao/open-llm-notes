@@ -270,3 +270,10 @@ browser-formatted vocab.json with a browser selection on the relevant entry.
 Qwen/Qwen3-0.6B (Apache-2.0), SHA-256 of the original vocabulary:
 ca10d7e9fb3ed18575dd1e277a2579c16d108e32f27439684afa0e10b1440910
 https://huggingface.co/Qwen/Qwen3-0.6B/blob/c1899de289a04d12100db370d81485cdf75e47ca/vocab.json
+
+2026-12-18: directory.webp, layer-types.webp and layer-layout.webp are
+lossless crops of the Hugging Face directory for the Qwen3-0.6B revision
+above and the config.json and README.md of Qwen4-35B-A3B (Apache-2.0).
+https://huggingface.co/Qwen/Qwen4-35B-A3B/tree/c93e56b88723044caa5fb44d752795e41f7a0cc8
+The Base comparison uses configuration and JSON header metadata only.
+https://huggingface.co/Qwen/Qwen3-0.6B-Base/tree/da87bfb608c14b7cf20ba1ce41287e8de496c0cd

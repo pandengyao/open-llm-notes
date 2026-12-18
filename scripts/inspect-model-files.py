@@ -11,6 +11,7 @@ import json
 import math
 import os
 import re
+import shutil
 import tempfile
 import subprocess
 import sys
@@ -76,7 +77,7 @@ def fetch(root):
             assert src['members'] == (members if key == 'text' else [v for v in members if 'q4_k_m' in v])
             return
         if not (name.endswith(('.json', '.md', '.py', '.cpp')) or name in (
-                'merges.txt', 'LICENSE-CODE', 'LICENSE-MODEL', 'csrc/flash_attn/src/flash_fwd_kernel.h')):
+                'merges.txt', 'LICENSE', '.gitattributes', 'LICENSE-CODE', 'LICENSE-MODEL', 'csrc/flash_attn/src/flash_fwd_kernel.h')):
             raise ValueError(f'Not a source or manifest: {name}')
         base = (f"https://huggingface.co/{src['repo']}/resolve/{src['sha']}" if src['host'] == 'hf'
                 else f"https://raw.githubusercontent.com/{src['repo']}/{src['sha']}")
@@ -158,14 +159,22 @@ def replay(root):
 EXAMPLES = ROOT / 'scripts/observations'
 
 
+def run_example(root, path):
+    cwd = root
+    if path.stem == 'single_file':
+        # The isolation boundary is part of the experiment, not just an illustration.
+        cwd = root / 'only-tokenizer'
+        cwd.mkdir()
+        shutil.copyfile(root / 'text/tokenizer.json', cwd / 'tokenizer.json')
+        assert os.listdir(cwd) == ['tokenizer.json']
+    out = subprocess.check_output([sys.executable, '-I', str(path)], text=True, cwd=cwd, timeout=70)
+    return {'sha256': digest(path.read_bytes()), 'stdout': out.rstrip()}
+
+
 def run_examples(root, data):
     # These are local first-party examples. Never add the download directory to sys.path.
     (root / '@records.json').write_text(json.dumps(data))
-    results = {}
-    for path in sorted(EXAMPLES.glob('*.py')):
-        out = subprocess.check_output([sys.executable, '-I', str(path)], text=True, cwd=root, timeout=70)
-        results[path.stem] = {'sha256': digest(path.read_bytes()), 'stdout': out.rstrip()}
-    return results
+    return {path.stem: run_example(root, path) for path in sorted(EXAMPLES.glob('*.py'))}
 
 
 def validate(rec):
@@ -200,6 +209,23 @@ def validate(rec):
             start, end = t['data_offsets']
             assert end-start == math.prod(t['shape']) * SIZES[t['dtype']]
     assert rec['tokenizer']['ids'][3:7] == [109366, 99405, 104167, 1773]
+    output = {k: v['stdout'] for k, v in rec['examples'].items()}
+    assert output['single_file'].splitlines() == ['我喜欢 109366', '吃 99405', '苹果 104167']
+    prompt, sequence = output['chat_ids'].splitlines()
+    assert ast.literal_eval(prompt) == rec['tokenizer']['prompt'].replace('苹果。', '苹果')
+    assert json.loads(sequence) == rec['tokenizer']['ids'][:6] + rec['tokenizer']['ids'][7:]
+    assert output['shards'].splitlines() == [
+        '163', SOURCES['deep']['header']['file'], 'model-00160-of-000163.safetensors']
+    embedding = 'model.embed_tokens.weight'
+    shared = rec['tensors']['text-base'][embedding]
+    extra = rec['tensors']['text']['lm_head.weight']
+    assert extra == shared and extra['shape'] == [151936, 1024] and extra['dtype'] == 'BF16'
+    assert SOURCES['text']['header']['length'] - SOURCES['text-base']['header']['length'] == 304
+    expected = []
+    for name in ('lm_head.weight', embedding):
+        tensor = rec['tensors']['text'][name]
+        expected.append(f"{name} {tensor['dtype']} {tensor['shape']} {tensor['data_offsets']}")
+    assert output['storage'].splitlines() == expected
     assert ''.join(rec['tokenizer']['decoded']) == rec['tokenizer']['prompt']
     assert rec['tokenizer']['ranks'] == {'e n': 13, 'o k': 307, 'ok en': 1424, 'T oken': 3068}
     assert [i['grid'] for i in rec['images']] == [[1, 4, 6], [1, 4, 12]]

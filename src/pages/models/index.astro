@@ -5,6 +5,7 @@ import Sidebar from '../../components/common/Sidebar.astro';
 import ModelRows from '../../components/models/ModelRows.astro';
 import { models, archGroups, featuredModels } from '../../data/models';
 import { sections } from '../../data/nav';
+import { guide } from '../../data/model-files';
 import zh from '../../i18n/zh';
 
 const sec = sections.find(s => s.id === 'models')!;
@@ -24,7 +25,9 @@ const words = zh.modelDirectory;
       <a href="#archive">{words.archive} <span class="num">{models.length}</span></a>
       <a class="compare" href={`${import.meta.env.BASE_URL}compare/`}>{words.compare} ↗</a>
     </nav>
-    <p class="guide">{words.key} <span hidden data-inspect>{words.inspect}</span></p>
+    <p class="guide">{words.key} <span hidden data-inspect>{words.inspect}</span>
+      <a class="files" href={import.meta.env.BASE_URL + guide.path}>{guide.title} <small>{guide.status}</small></a>
+    </p>
     {picks.length > 0 && <section class="featured" id="featured" aria-label={words.featured}>
       <ModelRows items={picks} />
     </section>}
@@ -83,6 +86,11 @@ const words = zh.modelDirectory;
   h2 { display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: baseline; padding-bottom: .8rem; margin: 0; font: 700 1.28rem/1.6 var(--font-round); border-bottom: 1px solid var(--rule); }
   h2 span, .guide { font: 400 var(--t-ui)/1.7 var(--font-ui); color: var(--soft); }
   .guide { margin: .9rem 0 .15rem; text-wrap: pretty; }
+  .guide .files { display: none; }
+  @media (max-width: 64rem) {
+    .guide .files { display: inline-block; white-space: nowrap; color: var(--brand); text-decoration: underline; text-underline-offset: .2em; }
+    .guide .files small { font-size: var(--t-caption); }
+  }
   @media (width < 48rem) {
     .glass { order: 0; }
     .page-head .lead { flex-basis: 100%; }

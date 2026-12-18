@@ -16,6 +16,8 @@ import { cacheBasis, profileOpening } from '../../data/model-profiles';
 import { kvModels, kvBytes, fmtBytes } from '../../data/kv';
 import { pathOf, writtenParts } from '../../data/articles';
 import { modelEvidence } from '../../data/model-evidence';
+import { guide, guideExample } from '../../data/model-files';
+import { manifest } from '../../lib/observations';
 import { connectionIds } from '../../data/learning';
 
 export function getStaticPaths() {
@@ -30,6 +32,7 @@ const legend = [...new Set(layers)].sort(byKind).map(kind => ({
   kind, ...layerReading(m, kind, 'zh'), count: layers.filter(l => l === kind).length,
 }));
 const evidence = modelEvidence(m);
+const example = guideExample(evidence?.config, manifest().sources);
 const opening = profileOpening(m);
 const params = evidence?.params;
 const scope = headScope(m);
@@ -155,6 +158,7 @@ const overLen = kvm ? kvm.maxLen < 131072 : false;
         配置上下文上限：{kvm.maxLen.toLocaleString('en-US')} token。
       </p>}
       <p class="source">数据来源：<a href={evidence?.config ?? m.configUrl} target="_blank" rel="noopener">配置快照</a>{evidence && <> · <a href={evidence.card} target="_blank" rel="noopener">官方模型卡</a></>}{implementation && <> · <a href={implementation} target="_blank" rel="noopener">{kvm?.source ? '缓存实现' : '参考实现'}</a></>}{opening && ` · 仓库创建于 ${m.released}`}。</p>
+      {example && <a class="file-question" href={`${base}${guide.path}#${example.id}`}>{example.question} <small>{guide.status}</small></a>}
     </section>
 
     <section class="slot">
@@ -232,6 +236,9 @@ const overLen = kvm ? kvm.maxLen < 131072 : false;
   .model-next a { color: var(--brand); }
   .source { margin: 1.25rem 0 0; font-size: 0.8rem; color: var(--soft); }
   .source a { color: var(--brand); }
+  .file-question { display: inline-block; padding-block: .65rem; font-size: var(--t-ui); font-weight: 600; line-height: 1.65; color: var(--brand); overflow-wrap: anywhere; }
+  .file-question:hover { text-decoration: underline; text-underline-offset: .22em; }
+  .file-question small { font-size: var(--t-caption); font-weight: 500; color: var(--soft); }
 
   .slot { margin-top: 2.75rem; }
   .slot h2 { overflow-wrap: anywhere; font-size: clamp(1.26rem, 2vw, 1.65rem); margin: 0; }

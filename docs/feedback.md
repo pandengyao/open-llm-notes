@@ -159,3 +159,7 @@ Division of labor: settled rules go into [AGENTS.md](../AGENTS.md); judgments th
 ## Token boundaries and the workbench (2026-12-18)
 
 **Request and resolution.** Let the reader see two competing encodings before introducing the rule order. Keep the apple pair and the actual chat prompt immediately available in the same workbench as the home completion example, without a second tokenizer or a dependency on unrelated vocabulary downloads. The [**Tokenizer review**](review/tokenizer.md) records evidence, controls and intermediate failures.
+
+## Lookup by file without a new top-level section (2026-12-18)
+
+**Request and resolution.** Keep the model list first and give readers a way to check a surprising configuration field or a file directly. The [**repository guide review**](review/model-files.md) records the exact-match entry points, the standalone tokenizer replay and the separate pending editorial status.
