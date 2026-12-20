@@ -34,3 +34,7 @@
 **Resolved during local review.** At 320 px the template heading left its fragment link on a line of its own; at 375 px the head-width question split the number from its unit. Balance the guide's headings at their existing size and keep the quantities together. The vocabulary cross-reference describes a decoded entry rather than promising a literal Chinese string in the raw byte alphabet.
 
 **Pending verification.** The Chinese page remains a TODO preview with `noindex`, excluded from the ordinary index and default search. No editorial approval, real-weight generation benchmark or new agent topic is implied.
+
+## From a tool request to the next input · 2026-12-20
+
+**Resolved.** Keep the Qwen3 lookup as a handwritten chat-template example. One optional TODO link in `#tools` leads to the [**Agent Loop preview**](agent-loop.md), which uses a different protocol and real client-side tests. No other repository-guide content or review flags changed.

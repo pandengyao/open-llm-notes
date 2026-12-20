@@ -160,3 +160,8 @@ Judgments learned while reviewing and revising pages that apply beyond a single 
 
 - Test a template flag and a generation override separately: a change in input IDs does not establish a change in sampling settings.
 - Keep file lookups available without making a storage detail the reason to explore a model.
+
+## Agent traces (2026-12-20)
+
+- Label scripted decisions before showing a trace and change one observation at a time to distinguish tool execution from what reaches the model.
+- Check the test process, the client event and the follow-up payload separately; a completed turn is not proof of task success.

@@ -1,0 +1,118 @@
+---
+layout: ../../layouts/AgentLoop.astro
+title: ['Agent Loop：', '一条消息', '如何触发', '多轮模型调用？']
+description: 跟着一次分页测试的失败、修改和复测，看 Codex 如何把工具结果放进下一次模型请求。附无需 API Key 的 Python 回放。
+---
+import { Code } from 'astro:components';
+import { readFileSync } from 'node:fs';
+import AgentSequence from '../../components/common/AgentSequence.astro';
+
+export const base = import.meta.env.BASE_URL;
+export const record = JSON.parse(readFileSync('public/examples/agent_loop.json', 'utf8'));
+export const run = record.repair;
+export const source = `https://github.com/openai/codex/blob/${record.revision}/codex-rs/`;
+export const turn = source + 'core/src/session/turn.rs';
+export const dynamic = source + 'core/src/tools/handlers/dynamic.rs';
+export const project = 'https://github.com/pandengyao/open-llm-notes';
+
+“帮我修复一下这个测试。”测试失败了。你没说“继续”，**谁又调用了模型？**
+
+是 Codex。它把工具结果带回模型，再按回复行动。这个循环叫 Agent Loop。
+
+<p class="scope">图 1 中，Codex 调度，Python 实跑测试。<strong>模型回复由脚本预写</strong>，未调用在线模型。</p>
+
+<AgentSequence locale="zh" caption="图 1　用户只发了一条消息。第二次请求多带了一对记录：工具调用和它的结果。" />
+
+<h2 id="observation">第二次请求里多了什么？</h2>
+
+试试一个容易多算一页的分页函数。每页放 5 条，10 条应该正好两页，11 条才需要第三页。第一次回复要求运行分页测试。工具把退出码、当前实现和两个用例的结果一起送回来：
+
+<samp id="failure">{run.inputs[1].test_1}</samp>
+
+**11 条那组没错。** 原实现总在整除后加一，条数恰好是 5 的倍数时才会多算。如果只看到“有一个测试失败”，就少了这条区分两种情况的线索。
+
+在<a href="https://developers.openai.com/api/docs/guides/function-calling/">函数调用协议</a>里，要求做什么和做完看到了什么，是两条不同的记录。这里的 `function_call` 要求 `run_tests` 运行 `pages` 测试组；`function_call_output` 带回刚才的文字。两条记录靠同一个 `call_id` 关联，这次是 `test_1`。
+
+<details>
+  <summary>查看第二次请求中的这两条记录</summary>
+  <p>从本地接收端收到的 <code>input</code> 中摘出相关字段，保留参数字符串和换行。它们不是完整请求。</p>
+  <Code code={JSON.stringify(run.second_request_excerpt, null, 2)} lang="json" theme="css-variables" />
+</details>
+
+<h2 id="dispatch">从工具声明到下一次请求</h2>
+
+模型怎么知道有个工具叫 `run_tests`？这不是 Codex 自带的命令。实验里的 Python 客户端连接 Codex `app-server`，在 `thread/start` 时用<a href={source + 'app-server-protocol/src/protocol/v2/thread.rs#L145-L151'}>实验接口 dynamicTools</a> 声明名字、用途和参数格式。Codex 把<a href={turn + '#L1688-L1704'}>可见的工具定义</a>放进请求。模型端拿到的是说明，不是执行函数的 Python 代码。
+
+通常由模型生成调用请求。这里由脚本给出同样格式的请求，之后可以沿着 Codex 源码跟下去：
+
+1. **识别动作。** Codex 收到工具请求后，`handle_output_item_done` 记下调用，安排执行，并把 <a href={source + 'core/src/stream_events_utils.rs#L317-L370'}>needs_follow_up 设为真</a>。这时连测试结果都还没拿到。
+2. **执行并回传。** `DynamicToolHandler` <a href={dynamic + '#L136-L171'}>解析参数</a>，应用服务器通过 <a href={source + 'app-server/src/bespoke_event_handling.rs#L1100-L1129'}>item/tool/call</a> 把任务交给客户端。这里是 Python 启动测试进程，把结果回给 Codex。
+3. **再问一次。** `drain_in_flight` <a href={turn + '#L2601-L2624'}>收齐并记录结果</a>。循环进入下一轮，`run_turn` <a href={turn + '#L569-L587'}>从历史构造输入</a>，发出第二次请求。这一步不需要新的用户消息。
+
+因此，**请求继续的标志在测试失败之前就设好了**。失败信息影响下一次能看到什么，退出码本身不会去调用模型。
+
+工具能改哪个目录，取决于执行它的程序和权限。这里由客户端自己限定操作，只改临时目录里的 `pages.py`。Codex 内置终端的沙箱并不替外部程序做这个限制。
+
+<h2 id="missing">工具跑了，模型端就知道结果吗？</h2>
+
+把第一次测试再跑一遍。表 1 中，两组都返回 `success: false`，但第二组把 `contentItems` 留空。
+
+<p class="table-caption"><span class="cap-num">表 1</span>同一次失败，三个观察位置</p>
+<table class="contrast">
+  <thead><tr><th>观察位置</th><th>带回诊断</th><th>空内容</th></tr></thead>
+  <tbody>
+    <tr><td>测试进程</td><td>退出码 1</td><td>退出码 1</td></tr>
+    <tr><td>客户端事件</td><td>{run.events.test_1}</td><td>{record.empty.events.test_1}</td></tr>
+    <tr><td>第二次请求</td><td>有失败详情</td><td><code>output: {JSON.stringify(record.empty.inputs[1].test_1)}</code></td></tr>
+  </tbody>
+</table>
+
+两组都发出了第二次请求。界面可以根据<a href={dynamic + '#L244-L258'}>工具事件</a>显示失败，但第二组的工具输出没有退出码，也没有“10 条算成 3 页”。**界面能显示的状态，不一定出现在模型收到的输入里。**
+
+Codex 会<a href={source + 'core/src/context_manager/history.rs#L600-L618'}>整理历史再构造上下文</a>。聊天窗口、某次调用的输入和模型内部的推理过程是三回事。这里能核对的是程序发出的请求。
+
+那就完全不回信呢？源码里，这条分支会<a href={dynamic + '#L238-L243'}>等待答复或取消</a>。表 1 测的是有回信、内容为空；本地接收端收到它，不代表在线服务也会接受。
+
+<h2 id="trace">修复后，谁决定停下？</h2>
+
+回到带诊断的那一组。表 2 里，用户只提交了 **1 次任务**，Codex 向模拟模型端发出 **4 次请求**，客户端执行了 **3 次工具调用**。修复方案是手写的，测试成败则由程序实际运行决定。
+
+<p class="table-caption"><span class="cap-num">表 2</span>一次用户请求中的四次往返</p>
+<table class="trace">
+  <thead><tr><th>请求</th><th>这次多了什么</th><th>脚本回复</th></tr></thead>
+  <tbody>
+    <tr><td>1</td><td>用户的任务</td><td>跑测试</td></tr>
+    <tr><td>2</td><td>10 条算成 3 页</td><td>修改公式</td></tr>
+    <tr><td>3</td><td>文件已写入</td><td>再跑测试</td></tr>
+    <tr><td>4</td><td>两个用例通过</td><td>给出答复</td></tr>
+  </tbody>
+</table>
+
+注意第三次请求。修改工具把页数公式换成 `(n + 4) // 5`，对非负整数 `n` 相当于向上取整。它只回了 `pages.py updated`，说明文件写了，没证明改对了。再跑原来的测试：
+
+<samp id="verified-test">{run.inputs[3].test_2}</samp>
+
+测试通过后还有第四次请求，脚本才回答：“{run.answer}” 这次没有新工具请求，也没有待处理的输入或阻止结束的钩子。<a href={turn + '#L595-L622'}>继续条件</a>和<a href={turn + '#L735-L783'}>停止钩子</a>都在模型外面。这样的调度、工具和上下文管理，是智能体运行环境（Harness）的一部分。
+
+这里有两个“结束”。模拟模型端每发完一次回复，就发一次 `response.completed`。而从客户端的 `turn/start` 到 Codex 发出 <a href="https://developers.openai.com/codex/app-server/">turn/completed</a>，才是整轮交互。
+
+反过来，让脚本一开始就反问“{record.reply_only.answer}”，这轮交互的状态仍然是 `completed`，但一次测试都没跑。**交互结束，不等于用户的问题已经解决。**
+
+<details>
+  <summary>两次工具执行一定对应两次追加请求吗？</summary>
+  <p>另一次回放的首条回复同时要求运行测试和读取公式。两个工具分别返回 <code>test_1</code> 和 <code>read_1</code> 的结果，它们出现在同一个后续请求中。共 {record.pair.inputs.length} 次模型端请求，不是三次。这里数的是请求，不据此判断两个工具是否并行。</p>
+</details>
+
+<h2 id="replay">复现这次失败</h2>
+
+下载<a href={`${base}examples/agent_loop.py`} download>单文件 Python 回放</a>，在保存目录运行 `python3 -I agent_loop.py`。只用标准库，不用 API Key。它在新建的临时目录里复现四组实验，打印每次输入中的工具结果；调度部分是教学简化版，不会启动 Codex。
+
+试着把 `NEW` 改成 `n // 5`。10 条这次对了，11 条却只剩两页。预写的收尾句会跟复测结果矛盾。你会相信哪一条？也可以<a href={`${project}/issues/new?title=Agent%20Loop%20%E5%8F%8D%E4%BE%8B`}>带着新用例来讨论</a>。
+
+<details>
+  <summary>核对真实 Codex 调度与实验版本</summary>
+  <p>2026-12-20，macOS arm64，Python 3.12，Codex CLI {record.version}（<a href={turn + '#L173'}>源码 {record.revision.slice(0, 8)}</a>）。参照<a href={source + 'app-server/tests/suite/v2/dynamic_tools.rs#L342-L370'}>官方回环测试</a>，用临时用户目录启动 <code>app-server</code>，把模型地址指定为本机的脚本服务。一次 <code>turn/start</code> 对应一次用户提交，记录发到本地 <code>/v1/responses</code> 的请求，不代表真实模型的推理次数、耗时或能力。</p>
+  <p>在项目根目录安装好该版本 CLI 后运行 <code>python3 -I scripts/agent/codex_probe.py</code>。<a href={`${project}/blob/main/scripts/agent/codex_probe.py`}>实验源码</a> · <a href={`${base}examples/agent_loop.json`}>四组实测记录</a> · <a href="https://developers.openai.com/codex/app-server/">App Server 文档</a>。记录只摘取本例工具与消息字段，不是完整对话、完整上下文或模型内部推理。</p>
+</details>
+
+<p class="references">想看请求怎样写成文本？<a href={`${base}models/files/#tools`}>Qwen3 模板里的手写查价请求（TODO）</a>用的是另一种格式。若把交互拿去训练，<a href={`${base}agent-rl/#动作与观察的边界`}>哪些 token 算模型自己的动作？</a></p>

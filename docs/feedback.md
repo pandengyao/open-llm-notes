@@ -167,3 +167,7 @@ Division of labor: settled rules go into [AGENTS.md](../AGENTS.md); judgments th
 ## Read the model through the repository (2026-12-20)
 
 **Request and resolution.** File mechanics are a side question. Start from the effect of switching modes, show how to check the model card against the template and the active sampler, and keep tensor storage optional. The [**guide review**](review/model-files.md) records the test conditions and the [**profile review**](review/models.md) explains why the shard question no longer appears on DeepSeek-V3.
+
+## Agent behavior before frameworks (2026-12-20)
+
+**Request and resolution.** Start with a familiar failed test and the second model request. The [**Agent Loop review**](review/agent-loop.md) separates the recorded client and tool events from scripted model responses and proposes question-led coverage without publishing empty sections or changing primary navigation.

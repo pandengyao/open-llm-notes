@@ -33,11 +33,14 @@ class Page(HTMLParser):
         self.recording = False
         self.languages = []
         self.traces = set()
+        self.noindex = False
         self.prose = False
         self.literal = 0
 
     def handle_starttag(self, tag, attrs):
         attrs = dict(attrs)
+        if tag == "meta" and attrs.get("name") == "robots":
+            self.noindex = "noindex" in (attrs.get("content") or "").split(",")
         if tag == "article" and "prose" in attrs.get("class", "").split():
             self.prose = True
         if tag in ("code", "pre", "script", "style", "math", "samp"):
@@ -202,6 +205,13 @@ for path, page in pages.items():
                 errors.add(f"{path} → {link} (missing anchor)")
         elif not (ROOT / dest.removeprefix(BASE)).is_file():
             errors.add(f"{path} → {link} (missing page or asset)")
+
+preview = BASE + "agent/agent-loop/"
+loop = pages.get(preview)
+if not loop or not loop.noindex or not {"second-request", "missing", "trace", "replay"} <= loop.ids:
+    errors.add("Agent Loop: missing preview, noindex or reading anchors")
+if BASE in pages and preview in pages[BASE].links:
+    errors.add("Agent Loop: pending preview should not be in the homepage")
 
 if BASE not in pages:
     errors.add("Missing built homepage. Run npm run build first.")

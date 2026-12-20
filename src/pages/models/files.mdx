@@ -59,6 +59,8 @@ export const trials = observations().examples.thinking.stdout.split('\n').map(ro
 
 把一条**手写的查价记录**交给模板，助手的请求会写成 `<tool_call>` 和 `</tool_call>` 包住的 JSON：`{"name": "price", "arguments": {"fruit": "苹果"}}`。模型可以生成这样的请求；解析参数、执行查询、把结果作为 `tool` 消息传回来的，是外部程序。
 
+工具返回后，谁再调用模型？换到 <a href={`${base}agent/agent-loop/`}>Codex 的 Agent Loop（试读 · TODO）</a> 看一次测试失败后的第二次请求。
+
 <h2 id="generation">关掉思考，采样参数也跟着变吗？</h2>
 
 <a href={chat.blob + 'README.md#best-practices'}>Qwen3-0.6B 模型卡</a>推荐思考模式用温度 0.6、top-p 0.95，非思考模式用温度 0.7、top-p 0.8。可 <a href={chat.blob + 'generation_config.json'}>generation_config.json</a> 只有第一组。

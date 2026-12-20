@@ -29,6 +29,8 @@ The **[machine-readable index](https://pandengyao.github.io/open-llm-notes/knowl
 
 **Pending review (TODO)**: [**Reading a model repository**](https://pandengyao.github.io/open-llm-notes/models/files/) traces four extra input tokens when thinking is disabled in a Qwen3-0.6B example. Compare the model card, chat template and sampling settings, inspect attention shapes, or jump to a file and try the single-file tokenizer. This Chinese preview is separate from the article and profile counts above.
 
+**Standalone Chinese preview (TODO)**: [**Agent Loop**](https://pandengyao.github.io/open-llm-notes/agent/agent-loop/) follows a failed test into the next request using the real Codex runtime, scripted model responses and local Python tests. The [**offline replay**](public/examples/agent_loop.py) needs no API key. This preview is outside the article count.
+
 In the [**tokenizer workbench**](https://pandengyao.github.io/open-llm-notes/tokenizer/#tokenizer-workbench), complete the Chinese phrase “我昨天买了一本” and compare token IDs before and after re-encoding, or try your own input.
 
 Inspect actual repository screenshots, configuration excerpts, tensor metadata and Python output for [tokenization and chat templates](https://pandengyao.github.io/open-llm-notes/tokenizer/), [visual projection shards](https://pandengyao.github.io/open-llm-notes/vlm/) and [audio/video preprocessing](https://pandengyao.github.io/open-llm-notes/omni/). The **[source manifest](public/observations/sources.json)** pins repositories and revisions. These examples do not download weight payloads or present capacity estimates as performance measurements.

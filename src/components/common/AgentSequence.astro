@@ -1,0 +1,56 @@
+---
+import type { Locale } from '../../i18n';
+import { agentSequence } from '../../i18n/widgets/AgentSequence';
+interface Props { locale: Locale; caption: string }
+const { locale, caption } = Astro.props;
+const s = agentSequence(locale);
+const lanes = ['model', 'host', 'tool'] as const;
+const messages = [
+  ['host', 'model', 'first'],
+  ['model', 'host', 'call'],
+  ['host', 'tool', 'execute'],
+  ['tool', 'host', 'failed'],
+  ['host', 'model', 'follow'],
+] as const;
+---
+<figure class="sequence" id="second-request">
+  <div class="drawing">
+    <div class="actors" aria-hidden="true">
+      {lanes.map(role => <div class={role}><b>{s.roles[role][0]}</b><span>{s.roles[role][1]}</span></div>)}
+    </div>
+    <ol class="events">
+      {messages.map(([from, to, step]) =>
+        <li class:list={[step, { right: from === 'tool' || to === 'tool', reverse: lanes.indexOf(to) < lanes.indexOf(from) }]}>
+          <span class="sr-only">{s.describe(s.roles[from].join(' '), s.roles[to].join(' '), s.steps[step])}</span>
+          <span class="label" aria-hidden="true">{s.steps[step]}</span>
+          <span class="arrow" aria-hidden="true"><svg width="10" height="12" viewBox="0 0 10 12"><path fill="currentColor" d="M0 0 10 6 0 12Z" /></svg></span>
+          {step === 'follow' && <span class="delta">{s.increment}</span>}
+        </li>
+      )}
+    </ol>
+  </div>
+  <figcaption>{caption}</figcaption>
+</figure>
+<style>
+  .sequence { margin: 1.25rem 0 2rem; container-type: inline-size; }
+  .drawing { --inset: clamp(2.6rem, 14cqi, 6.25rem); padding-block: clamp(.85rem, 4cqi, 1.35rem); background: var(--diagram-bg); border-block: 1px solid var(--rule); font: 500 var(--t-small)/1.5 var(--font-ui); }
+  .actors { display: grid; grid-template-columns: calc(var(--inset)*2) 1fr calc(var(--inset)*2); text-align: center; }
+  .actors b { display: block; font-size: 1rem; line-height: 1.85; margin-inline: auto; width: min(94%, 6rem); border-radius: var(--r-sm); }
+  .model b { color: var(--c-obj-1-ink); background: var(--c-output-fill); }
+  .host b { color: var(--c-value-ink); background: var(--c-attention-fill); }
+  .tool b { color: var(--c-key-ink); background: var(--c-ffn-fill); }
+  .actors span { display: block; font-size: var(--t-caption); color: var(--fig-soft); margin-top: .3rem; }
+  .sequence .events { position: relative; padding: .45rem 0 0; margin: .65rem var(--inset) 0; border-inline: 1px dashed var(--fig-edge); list-style: none; }
+  .events::before { content: ''; position: absolute; top: 0; bottom: 0; left: 50%; border-left: 1px dashed var(--fig-edge); }
+  .events li { width: 50%; text-align: center; color: var(--c-flow); padding-block: .2rem clamp(.4rem, 1.8cqi, .72rem); }
+  .right { margin-left: 50%; }
+  .events .failed { color: var(--c-bad-ink); }
+  .events .follow { color: var(--brand); font-weight: 650; padding-bottom: 0; }
+  .label { display: block; padding: 0 .1em; }
+  .arrow { display: block; position: relative; margin-top: .42rem; height: 2px; background: currentColor; }
+  .arrow::before { content: ''; position: absolute; left: 0; top: -2px; height: 6px; width: 6px; border-radius: 50%; background: currentColor; }
+  .arrow svg { position: absolute; top: -5px; right: 0; }
+  .reverse .arrow { transform: scaleX(-1); }
+  .delta { display: inline-block; font-size: var(--t-caption); margin-top: .55rem; color: var(--c-obj-1-ink); }
+  figcaption { width: fit-content; margin: .7rem auto 0; text-align: justify; font-size: var(--t-small); color: var(--soft); line-height: 1.75; }
+</style>

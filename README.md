@@ -41,6 +41,8 @@
 
 **待审阅（TODO）**：[**读懂模型仓库**](https://pandengyao.github.io/open-llm-notes/models/files/)从 Qwen3-0.6B 关闭思考后多出的 4 个输入 token 出发，对照模型卡、对话模板与实际采样设置，再从配置读出注意力结构。保留按文件名查阅和单文件分词实验。专题预览不计入上面的文章或档案数。
 
+**独立试读（TODO）**：[**Agent Loop：一条消息如何触发多轮模型调用？**](https://pandengyao.github.io/open-llm-notes/agent/agent-loop/) 用真实 Codex 调度、手写的模型端回复和本地 Python 测试，追踪一次失败怎样进入下一次请求。[**离线回放**](public/examples/agent_loop.py)无需 API Key。试读不计入正式文章数。
+
 在[**分词实验**](https://pandengyao.github.io/open-llm-notes/tokenizer/#tokenizer-workbench)里给「我昨天买了一本」补字，对比重新切分前后的 token ID，再输入自己的句子。
 
 从[分词与对话模板](https://pandengyao.github.io/open-llm-notes/tokenizer/)到[视觉投影的分片索引](https://pandengyao.github.io/open-llm-notes/vlm/)和[音视频预处理](https://pandengyao.github.io/open-llm-notes/omni/)，可核对真实仓库截图、配置节选、张量元数据和 Python 输出。**[来源清单](public/observations/sources.json)** 固定仓库与提交；本组案例不下载模型权重，不将容量推算当作性能实测。

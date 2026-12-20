@@ -1,0 +1,51 @@
+---
+import Base from './Base.astro';
+
+interface Props { frontmatter: { title: string[]; description: string } }
+const { title: phrases, description } = Astro.props.frontmatter;
+const title = phrases.join('');
+---
+<Base title={title} description={description} noindex>
+  <main class="page narrow knowledge-article">
+    <header class="page-head">
+      <div class="eyebrow">
+        <span>Agent 试读　·　TODO 待审阅</span>
+        <a href="#replay">复现实验</a>
+      </div>
+      <h1>{phrases.map(phrase => <span class="title-phrase">{phrase}</span>)}</h1>
+    </header>
+    <article class="prose body"><slot /></article>
+  </main>
+</Base>
+<script>
+  import { enhanceArticle } from '../lib/article';
+  import { trackReadingPosition } from '../lib/reading-position';
+  const article = document.querySelector<HTMLElement>('.knowledge-article .prose');
+  if (article) enhanceArticle(article);
+  trackReadingPosition();
+</script>
+<style>
+  :global(html:not(.article-ready):has(.knowledge-article)) { scroll-behavior: auto; }
+  .page.knowledge-article { margin-inline: auto; font-size: var(--t-body); max-width: calc(min(var(--reading-line), var(--measure)) + 2 * var(--gutter)); }
+  .page-head { margin-bottom: var(--space-5); }
+  .page-head h1 { font-size: clamp(1.6rem, 2.45vw, 2.15rem); }
+  .eyebrow { flex-wrap: wrap; justify-content: space-between; }
+  .eyebrow a { color: var(--brand); padding-block: .65rem; }
+  .eyebrow a:hover { text-decoration: underline; }
+  .body :global(:is(h2,h3)) { word-break: keep-all; }
+  @media (min-width: 20rem) {
+    .body > :global(p code), .body > :global(ol code) { white-space: nowrap; }
+  }
+  .body :global(.scope) { font-size: var(--t-small); color: var(--soft); }
+  .body :global(.contrast th:last-child) { min-width: 0; }
+  .body :global(details) { margin-block: 1rem; font-size: var(--t-small); }
+  .body :global(summary) { color: var(--brand); width: fit-content; cursor: pointer; padding-block: .6rem; min-height: 2.75rem; }
+  .body :global(summary:hover) { text-decoration: underline; text-underline-offset: .2em; }
+  .body :global(details .code-frame) { margin-block: .5rem 1rem; }
+  .body :global(samp) { display: block; color: var(--ink); font: 500 var(--t-ui)/1.8 var(--font-code); white-space: pre-wrap; margin-block: 1rem; border-inline-start: 2px solid var(--fig-edge); padding-inline-start: .8rem; }
+  .body :global(.references) { font-size: var(--t-small); color: var(--soft); margin-top: 2rem; padding-top: 1rem; border-top: 1px solid var(--rule); }
+  @media (max-width: 46rem) {
+    .page.knowledge-article { padding-top: .75rem; }
+    .eyebrow { margin-bottom: .36rem; }
+  }
+</style>
