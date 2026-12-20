@@ -163,3 +163,7 @@ Division of labor: settled rules go into [AGENTS.md](../AGENTS.md); judgments th
 ## Lookup by file without a new top-level section (2026-12-18)
 
 **Request and resolution.** Keep the model list first and give readers a way to check a surprising configuration field or a file directly. The [**repository guide review**](review/model-files.md) records the exact-match entry points, the standalone tokenizer replay and the separate pending editorial status.
+
+## Read the model through the repository (2026-12-20)
+
+**Request and resolution.** File mechanics are a side question. Start from the effect of switching modes, show how to check the model card against the template and the active sampler, and keep tensor storage optional. The [**guide review**](review/model-files.md) records the test conditions and the [**profile review**](review/models.md) explains why the shard question no longer appears on DeepSeek-V3.

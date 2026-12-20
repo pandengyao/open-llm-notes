@@ -2,32 +2,41 @@
 import { Code } from 'astro:components';
 import { readFileSync } from 'node:fs';
 import { observationRoot, observations } from '../../lib/observations';
-interface Props { id: string; showCode?: boolean }
-const { id, showCode = false } = Astro.props;
+interface Props { id: string; showCode?: boolean; fold?: string }
+const { id, showCode = false, fold } = Astro.props;
 const records = observations();
 if (!Object.hasOwn(records.examples, id)) throw new Error(`Missing Python output: ${id}`);
 const script = readFileSync(`scripts/observations/${id}.py`, 'utf8').trimEnd();
 const versions = records.versions;
 const output = records.examples[id].stdout;
 const pairs = id === 'single_file' ? output.split('\n').map(row => row.split(' ')) : null;
+// Keep the old fragment inside the disclosure so the browser reveals its
+// original output on direct navigation, without a second click or a timer.
+const Frame = fold ? 'details' : 'section';
+const Info = fold ? 'div' : 'details';
+const anchor = `run-${id}`;
 ---
-<section class="execution" id={`run-${id}`} data-run={id}>
+<Frame class="execution" id={fold ? undefined : anchor} data-run={id}>
+  {fold && <summary>{fold}</summary>}
   {showCode && <Code code={script} lang="python" theme="css-variables" />}
   {pairs ? <samp class="pairs">{pairs.map(([piece, index], i) =>
     <>{i ? '\n' : ''}<span><b>{piece}</b>{' '}{index}</span></>)}</samp>
-    : <><strong>Python 实际输出</strong><samp>{output}</samp></>}
-  <details>
-    <summary>{showCode ? '复现实验' : '查看运行代码'} · {id}.py</summary>
+    : <><strong id={fold ? anchor : undefined}>Python 实际输出</strong><samp>{output}</samp></>}
+  <Info>
+    {!fold && <summary>{showCode ? '复现实验' : '查看运行代码'} · {id}.py</summary>}
+    <slot />
     {id === 'single_file' ? <p>在只放了 <code>tokenizer.json</code> 的目录里，用安装了 Tokenizers {versions.tokenizers} 的 Python 运行这段代码。输出按行列出每个 token 单独解码的文本和 ID。</p>
-      : <p>从项目根目录运行 <code>python3 -I scripts/inspect-model-files.py --upstream</code>。脚本核对文件摘要，在临时目录中按案例名分组，<code>@records.json</code> 是本次解析的元数据。没有加载权重或执行模型仓库中的代码。</p>}
+      : !fold && <p>从项目根目录运行 <code>python3 -I scripts/inspect-model-files.py --upstream</code>。脚本核对文件摘要，在临时目录中按案例名分组，<code>@records.json</code> 是本次解析的元数据。没有加载权重或执行模型仓库中的代码。</p>}
+    {fold && id !== 'thinking' && <p>在项目根目录运行 <code>python3 -I scripts/inspect-model-files.py --upstream</code> 可按固定版本复算。以下是其中的 <code>{id}.py</code>。</p>}
     {id === 'storage' && <p>两个 <code>@header</code> 文件只含原始文件头解析出的 JSON。目录 <code>text</code> 对应对话版，<code>text-base</code> 对应基座版。</p>}
     {id === 'chat_ids' && <p>本次使用 Jinja2 3.1.6 和 Tokenizers {versions.tokenizers}。只渲染这一条消息，不调用工具。</p>}
+    {id === 'thinking' && <p>每行依次为输入长度、温度、top-p 和 top-k。前两次未设 min-p，第三次按模型卡建议显式传 0。复算环境为 Transformers 4.53.3、Tokenizers 0.21.4 和 PyTorch 2.11.0。把对话版的 <code>tokenizer.json</code>、<code>tokenizer_config.json</code>、<code>config.json</code> 和 <code>generation_config.json</code> 放在 <code>text/</code> 下即可单独运行。</p>}
     {['grid', 'vision_grid', 'tokenize', 'timeline'].includes(id) && <p>运行环境：Transformers {versions.transformers}、Tokenizers {versions.tokenizers}、PyTorch {versions.torch}、torchvision {versions.torchvision}、Pillow {versions.PIL}、NumPy {versions.numpy}。</p>}
     {id === 'group_scale' && <p>运行环境：PyTorch {versions.torch}，CPU，float64。仅复算标准化，不运行训练器。</p>}
     {!showCode && <Code code={script} lang="python" theme="css-variables" />}
     <a href={observationRoot+'records.json'}>查看运行记录与脚本摘要</a>
-  </details>
-</section>
+  </Info>
+</Frame>
 <style>
   .execution { margin: var(--space-6) 0 var(--space-8); overflow-wrap: anywhere; font-size: var(--t-ui); line-height: 1.75; }
   .execution strong { color: var(--accent); font-weight: 650; }
@@ -41,4 +50,8 @@ const pairs = id === 'single_file' ? output.split('\n').map(row => row.split(' '
   details p { margin-block: .4rem; }
   summary { cursor: pointer; color: var(--accent); padding-block: .55rem; }
   .execution :global(.code-frame) { margin-block: .7rem; }
+  details.execution { margin-block: .3rem; }
+  details.execution > summary { width: fit-content; min-height: 2.75rem; }
+  details.execution > strong { display: block; margin-top: .5rem; }
+  details.execution > div { padding-block: .6rem; }
 </style>

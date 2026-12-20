@@ -155,3 +155,8 @@ Judgments learned while reviewing and revising pages that apply beyond a single 
 
 - Follow the actual file-page controls and parse the resulting data: a large-file pointer and an inline JSON document can both be labeled Raw.
 - Match profile examples by repository and full revision, and name any changes in punctuation or displayed dimensions before readers follow a link.
+
+## Model behavior (2026-12-20)
+
+- Test a template flag and a generation override separately: a change in input IDs does not establish a change in sampling settings.
+- Keep file lookups available without making a storage detail the reason to explore a model.

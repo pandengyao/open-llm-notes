@@ -158,7 +158,7 @@ const overLen = kvm ? kvm.maxLen < 131072 : false;
         配置上下文上限：{kvm.maxLen.toLocaleString('en-US')} token。
       </p>}
       <p class="source">数据来源：<a href={evidence?.config ?? m.configUrl} target="_blank" rel="noopener">配置快照</a>{evidence && <> · <a href={evidence.card} target="_blank" rel="noopener">官方模型卡</a></>}{implementation && <> · <a href={implementation} target="_blank" rel="noopener">{kvm?.source ? '缓存实现' : '参考实现'}</a></>}{opening && ` · 仓库创建于 ${m.released}`}。</p>
-      {example && <a class="file-question" href={`${base}${guide.path}#${example.id}`}>{example.question} <small>{guide.status}</small></a>}
+      {example?.profile && <a class="file-question" href={`${base}${guide.path}#${example.id}`}>{example.question} <small>{guide.status}</small></a>}
     </section>
 
     <section class="slot">

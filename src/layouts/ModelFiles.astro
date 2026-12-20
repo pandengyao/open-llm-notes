@@ -38,8 +38,14 @@ const base = import.meta.env.BASE_URL;
   .body :global(.lookup nav) { display: flex; flex-wrap: wrap; column-gap: 1.1rem; align-items: baseline; margin-block: .45rem; }
   .body :global(.lookup a) { padding-block: .4rem; }
   .body :global(.filenames a) { font-family: var(--font-code); }
+  .body :global(.suffix) { display: flex; flex-wrap: wrap; gap: .2rem 1.25rem; align-items: baseline; padding-inline-start: .85rem; border-inline-start: 2px solid var(--brand); }
+  .body :global(.suffix span) { color: var(--soft); font: 500 var(--t-ui)/1.7 var(--font-code); }
+  .body :global(.trials) { font-variant-numeric: tabular-nums; }
+  .body :global(.table-caption + .table-scroll .trials th:last-child) { min-width: 0; }
+  .body :global(.table-scroll:has(.trials)) { margin-bottom: 1rem; }
+  .body :global(details.execution + p) { margin-top: 1rem; }
   .body :global(p > a) { word-break: keep-all; overflow-wrap: anywhere; }
-  .body :global(:is(h2, h3)) { word-break: keep-all; text-wrap: pretty; }
+  .body :global(:is(h2, h3)) { word-break: keep-all; text-wrap: balance; }
   .body :global(.lookup + h2) { margin-top: 1.4rem; }
   .body :global(.next) { display: flex; flex-wrap: wrap; gap: .24rem 1.25rem; }
   .body :global(.next a) { padding-block: .4rem; }

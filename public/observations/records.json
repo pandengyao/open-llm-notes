@@ -1485,6 +1485,10 @@
     "shards": {
       "sha256": "6f495f4fbc0e9e0c7b3e9dd5c72c84aaa6bcc02505f3ca62c17b5fdd9808db62",
       "stdout": "163\nmodel-00001-of-000163.safetensors\nmodel-00160-of-000163.safetensors"
+    },
+    "thinking": {
+      "sha256": "26737daffe35bfd0b3b0a2890ea34d1ee624309d37ddcd8ddacf7a89083eef6c",
+      "stdout": "11 0.6 0.95 20\n15 0.6 0.95 20\n15 0.7 0.8 20"
     }
   }
 }

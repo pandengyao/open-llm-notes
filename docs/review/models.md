@@ -98,3 +98,7 @@
 ## File questions at the specification · 2026-12-18
 
 **Resolved.** The [**repository guide review**](model-files.md) documents the two profile links matched by official repository and full config revision, the Base/dialogue exclusion and the separate TODO preview. The guide does not join the four families or alter the featured order, strip or primary reading question. No selection review was performed.
+
+## Which examples belong on a model profile? · 2026-12-20
+
+**Resolved.** The [**profile link**](../../src/pages/models/[id].astro) now requires both the exact revision and a model-focused [**example**](../../src/data/model-files.ts). Qwen4 keeps its main cache question and has a separate question about the fourth layer's attention mask. The DeepSeek-V3 shard lookup remains available by filename and fragment, not as a profile prompt. Qwen3-0.6B-Base still does not inherit the dialogue example. No layer data, primary questions, selections or editorial flags changed.

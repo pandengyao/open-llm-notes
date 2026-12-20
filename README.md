@@ -39,7 +39,7 @@
 - **[热门模型](https://pandengyao.github.io/open-llm-notes/models/)**：22 份档案，按四类注意力架构归档。点图例可在层条上定位该机制出现的位置。正文与侧栏优先显示同一批精选模型，可切换到[按架构浏览](https://pandengyao.github.io/open-llm-notes/models/#archive)，沿组件回到原理，或[并排比较](https://pandengyao.github.io/open-llm-notes/compare/)。精选与首页、KV cache 计算器共用一份名单，不是排行榜。[**选取依据与版本核对**](docs/review/model-selection.md) · [**组件卡片与机制核对**](docs/review/model-mechanisms.md)。
 - **后训练 10 页**：SFT 与 LoRA、奖励建模、DPO、PPO 与 GAE、RLOO、GRPO、RLVR 与 PRM、Agentic RL、知识蒸馏、在策略与推理蒸馏。
 
-**待审阅（TODO）**：[**读懂模型仓库**](https://pandengyao.github.io/open-llm-notes/models/files/)从一个空目录开始，只用 `tokenizer.json` 给“我喜欢吃苹果”分词，再查嵌入矩阵、生成默认值、Qwen4 的层类型和 DeepSeek-V3 的权重分片。这份中文专题预览不计入上面的文章或档案数。
+**待审阅（TODO）**：[**读懂模型仓库**](https://pandengyao.github.io/open-llm-notes/models/files/)从 Qwen3-0.6B 关闭思考后多出的 4 个输入 token 出发，对照模型卡、对话模板与实际采样设置，再从配置读出注意力结构。保留按文件名查阅和单文件分词实验。专题预览不计入上面的文章或档案数。
 
 在[**分词实验**](https://pandengyao.github.io/open-llm-notes/tokenizer/#tokenizer-workbench)里给「我昨天买了一本」补字，对比重新切分前后的 token ID，再输入自己的句子。
 

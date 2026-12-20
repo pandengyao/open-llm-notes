@@ -214,6 +214,12 @@ def validate(rec):
     prompt, sequence = output['chat_ids'].splitlines()
     assert ast.literal_eval(prompt) == rec['tokenizer']['prompt'].replace('苹果。', '苹果')
     assert json.loads(sequence) == rec['tokenizer']['ids'][:6] + rec['tokenizer']['ids'][7:]
+    # Only the last call overrides sampling. The extra four IDs belong to
+    # the non-thinking assistant prefix, not to newly generated model text.
+    ordinary = json.loads(sequence)
+    assert ordinary[-4:] == [151667, 271, 151668, 271]
+    assert output['thinking'].splitlines() == [
+        f'{len(ordinary)-4} 0.6 0.95 20', f'{len(ordinary)} 0.6 0.95 20', f'{len(ordinary)} 0.7 0.8 20']
     assert output['shards'].splitlines() == [
         '163', SOURCES['deep']['header']['file'], 'model-00160-of-000163.safetensors']
     embedding = 'model.embed_tokens.weight'

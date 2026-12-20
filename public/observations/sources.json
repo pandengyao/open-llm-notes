@@ -353,7 +353,8 @@
         "src/transformers/models/qwen2_5_omni/modeling_qwen2_5_omni.py": "0127772f490478d536fc135df7ab3a4d38f8eff603da040219e086448393707e",
         "src/transformers/models/llava/processing_llava.py": "27d663599e7b2778b8ebc09f6ebcfa897934b1d812afd85b076b10b7be54ec8e",
         "src/transformers/generation/utils.py": "d81c40d6be84bfba3c3b242ca9dfe0c03c7380e544fcdf76bfb0259cfba7a0f6",
-        "src/transformers/modeling_utils.py": "85b9b7dc7daad25e65a3394fe60aa2cff5078a022318687b5812e2dfde840203"
+        "src/transformers/modeling_utils.py": "85b9b7dc7daad25e65a3394fe60aa2cff5078a022318687b5812e2dfde840203",
+        "src/transformers/tokenization_utils_base.py": "e237219800bd4bc629fd62d57f44a3da21fdacc3f5d76932da25511d90ff21a0"
       }
     },
     "llama": {
@@ -498,7 +499,8 @@
       "license": "Apache-2.0",
       "licenseFile": "LICENSE",
       "files": {
-        "config.json": "504a6b58c4271583724e66584b6b7698aea18450209df6b2f7582df0e89cee59"
+        "config.json": "504a6b58c4271583724e66584b6b7698aea18450209df6b2f7582df0e89cee59",
+        "README.md": "910d9be25c648ab1cb5a7b1d20d67ca6d43d43559a705010198886f9af68e8f1"
       },
       "header": {
         "file": "model.safetensors",

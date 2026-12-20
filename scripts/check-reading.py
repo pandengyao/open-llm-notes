@@ -377,7 +377,8 @@ def check_reader(browser, base, width, mode, folder):
         box.fill(key)
         pattern = re.escape(urlsplit(base).path + route)
         expect(first).to_have_attribute('href', re.compile('^' + pattern + ('' if route == 'models/' else '$')))
-    for key, target in [('模型仓库', ''), ('config.json', '#config'), ('merges.txt', '#vocabulary'),
+    for key, target in [('模型仓库', ''), ('README.md', '#readme'), ('generation_config.json', '#generation'),
+                        ('tokenizer_config.json', '#chat'), ('config.json', '#config'), ('merges.txt', '#vocabulary'),
                         ('model.safetensors', '#weights'), ('model.safetensors.index.json', '#shards')]:
         box.fill(key)
         guide = page.locator(f'#search-list a[href="{urlsplit(base).path}models/files/{target}"]')
@@ -422,6 +423,27 @@ def check_reader(browser, base, width, mode, folder):
             assert sorted(page.locator('.filenames a').all_text_contents()) == sorted(SOURCES['sources']['text']['members'])
             expect(page.locator('#tokens + p')).to_contain_text('Raw pointer file')
             expect(page.locator('#shards + p')).to_contain_text('Raw')
+            expect(page.locator('#readme + p')).to_contain_text('Training Stage')
+            expect(page.locator('#chat + p')).to_contain_text('add_generation_prompt=True')
+            expect(page.locator('.suffix code')).to_have_text(r'<think>\n\n</think>\n\n')
+            # On small screens the fragment link must share a line with the heading.
+            orphaned = page.locator('article :is(h2, h3)[id]').evaluate_all('''headings => headings.filter(h => {
+                const link = h.querySelector('.heading-link');
+                if (!link) return true;
+                const range = document.createRange();
+                range.selectNodeContents(h);
+                range.setEndBefore(link);
+                const box = link.getBoundingClientRect();
+                const middle = box.top + box.height / 2;
+                return !Array.from(range.getClientRects()).some(r => r.width && r.top <= middle && middle <= r.bottom);
+            }).map(h => h.id)''')
+            assert not orphaned, (width, mode, orphaned)
+            expect(page.locator('.trials tbody tr')).to_have_count(3)
+            trials = page.locator('.trials tbody tr').evaluate_all(
+                'rows => rows.map(row => Array.from(row.cells, c => c.textContent).slice(1).join(" "))')
+            assert trials == [' '.join(line.split()[:3]) for line in RECORDS['examples']['thinking']['stdout'].splitlines()]
+            for name in ('storage', 'shards'):
+                expect(page.locator(f'details[data-run="{name}"]')).to_have_js_property('open', False)
             expect(page.locator('#run-single_file .pairs span')).to_have_text(['我喜欢 109366', '吃 99405', '苹果 104167'])
             page.locator('astro-island:not([ssr]) .trigger').click()
             box.fill('model.safetensors')
@@ -582,6 +604,7 @@ def check_reader(browser, base, width, mode, folder):
             runs.add(key)
             assert run.locator('samp').text_content() == RECORDS['examples'][key]['stdout']
             run.locator('summary').click()
+            expect(run.locator('samp')).to_be_visible()
             expect(run.locator('.code-bar span').first).to_have_text('Python')
             expected = (ROOT / f'scripts/observations/{key}.py').read_text().rstrip()
             assert run.locator('pre code').text_content().rstrip() == expected
@@ -602,6 +625,15 @@ def check_reader(browser, base, width, mode, folder):
             expect(sample.locator('details')).to_contain_text(SOURCES['sources'][model]['sha'])
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), slug
     assert captures == set(SOURCES['screenshots']) and runs == set(RECORDS['examples'])
+    # Old direct links must still expose the recorded output after folding it.
+    for name in ('chat_ids', 'generation', 'storage', 'shards'):
+        # Reload the document, not just its fragment with the previous details still open.
+        page.goto('about:blank')
+        visit('models/files/#run-' + name)
+        example = page.locator(f'details[data-run="{name}"]')
+        expect(example).to_have_js_property('open', True)
+        expect(example.locator('samp')).to_be_in_viewport()
+        expect(example.locator('samp')).to_have_text(RECORDS['examples'][name]['stdout'])
     for route, anchor in BOOKMARKS.items():
         page.goto(base + route.replace('#', '?via=bookmark#'), wait_until='commit', timeout=35000)
         page.wait_for_url(base + 'request-scheduling/?via=bookmark#' + anchor, timeout=35000)

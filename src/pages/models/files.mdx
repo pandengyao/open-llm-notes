@@ -7,7 +7,7 @@ import ConfigSample from '../../components/common/ConfigSample.astro';
 import { examples, fileSections, guideExample } from '../../data/model-files';
 import { models } from '../../data/models';
 import { modelEvidence } from '../../data/model-evidence';
-import { manifest, provenance, observationRoot } from '../../lib/observations';
+import { manifest, provenance, observations, observationRoot } from '../../lib/observations';
 
 export const base = import.meta.env.BASE_URL;
 export const chat = provenance('text');
@@ -16,12 +16,13 @@ export const library = provenance('transformers').blob + 'src/transformers/';
 export const qwen3 = library + 'models/qwen3/modeling_qwen3.py';
 export const qwen4 = provenance('hybrid-code').blob + 'src/transformers/models/qwen4_moe/modeling_qwen4_moe.py';
 export const profile = id => models.find(m => guideExample(modelEvidence(m)?.config, manifest().sources)?.id === id);
+export const trials = observations().examples.thinking.stdout.split('\n').map(row => row.split(' '));
 
-打开 <a href={chat.tree}>Qwen3-0.6B 对话版</a>的仓库，最大的文件有 **1.5 GB**。只想知道“我喜欢吃苹果”会被切成几段，也得先下载它吗？
+用 <a href={chat.tree}>Qwen3-0.6B 对话版</a>的模板处理“我喜欢吃苹果”，开启思考时输入有 **11 个 token**，关掉思考反而有 **15 个**。
 
-不用。图 1 里的十个文件，<a href="#tokens">只拿一个就能试</a>。
+翻开图 1 的仓库：<a href="#chat">谁添了这 4 个 token？</a> <a href="#generation">采样参数也会跟着变吗？</a>
 
-<FileEvidence model="text" shot="directory" inline alt="Qwen3-0.6B 对话版的十个文件。model.safetensors 约 1.5 GB，下一行 tokenizer.json 约 11.4 MB。" caption="图 1　对话版 c1899de 的文件目录" />
+<FileEvidence model="text" shot="directory" inline alt="Qwen3-0.6B 对话版的仓库。README.md 是模型卡，配置、生成参数和分词器各有自己的文件。" caption="图 1　对话版 c1899de 的文件目录" />
 
 <div class="lookup" id="lookup">
   <strong>按文件名查找</strong>
@@ -34,111 +35,121 @@ export const profile = id => models.find(m => guideExample(modelEvidence(m)?.con
   </nav>
 </div>
 
+<h2 id="readme">同样是 0.6B，哪一版做过后训练？</h2>
+
+翻开 `README.md`，<a href={chat.blob + 'README.md#model-overview'}>对话版</a>和<a href={foundation.blob + 'README.md#model-overview'}>基座版</a>都写着 28 层、16 个查询头。看 `Training Stage` 才能分清：基座版只列预训练，对话版还做了后训练，可以在同一个模型里切换思考与非思考模式。
+
+模型卡开头的 `Qwen3 Highlights` 说的是整个系列。看到数学评测分数，先核对型号、思考模式和输出长度，再看判分格式。比如<a href={chat.blob + 'README.md#best-practices'}>官方建议</a>把最终答案放进 `\boxed{}`，方便提取。
+
+<h2 id="chat">关掉思考，输入为什么更长？</h2>
+
+按<a href={chat.blob + 'README.md#quickstart'}>Qwen3-0.6B 对话版的用法</a>，只发一条用户消息“我喜欢吃苹果”，不加句号。<a href="#tokens">单独编码正文</a>只有 3 个 token。设 `add_generation_prompt=True`，<a href={chat.blob + 'tokenizer_config.json#L230'}>tokenizer_config.json</a> 里的 `chat_template` 会补上消息边界、角色和换行，再替助手开个头。
+
+`enable_thinking=True` 时，输入到 `assistant\n` 为止，共 11 个 token。改成 `False`，模板会接着写完一个**空的思考段**：
+
+<p class="suffix"><code>{'<think>\\n\\n</think>\\n\\n'}</code><span>151667 · 271 · 151668 · 271</span></p>
+
+每个 `\n` 代表一次换行，连续两个在这里合成 271。两个标签加两对换行，正好多出 4 个 token。**模型还没开始生成，思考段已经闭合了。** 其中 `<think>` 是附加 token，却不像消息边界 `<|im_start|>` 那样标为特殊。角色名 `user` 走普通词表。
+
+<FileRun id="chat_ids" fold="核对完整模板与 15 个 token ID" />
+
+<a href={`${base}tokenizer/#从仓库文件到一条对话`}>分词器图 12</a> 的正文多了句号，所以还会多一个 1773。
+
+<h3 id="tools">工具请求也是一段文本</h3>
+
+把一条**手写的查价记录**交给模板，助手的请求会写成 `<tool_call>` 和 `</tool_call>` 包住的 JSON：`{"name": "price", "arguments": {"fruit": "苹果"}}`。模型可以生成这样的请求；解析参数、执行查询、把结果作为 `tool` 消息传回来的，是外部程序。
+
+<h2 id="generation">关掉思考，采样参数也跟着变吗？</h2>
+
+<a href={chat.blob + 'README.md#best-practices'}>Qwen3-0.6B 模型卡</a>推荐思考模式用温度 0.6、top-p 0.95，非思考模式用温度 0.7、top-p 0.8。可 <a href={chat.blob + 'generation_config.json'}>generation_config.json</a> 只有第一组。
+
+仍用“我喜欢吃苹果”，保留原分词器和生成配置，换用随机初始化的小模型。表 1 记录三次 `generate` 调用的<a href={library + 'generation/utils.py#L1284-L1298'}>采样器参数</a>（Transformers 4.53.3），不比较回答质量。
+
+<p class="table-caption"><span class="cap-num">表 1</span>同一条消息的输入长度与采样设置</p>
+
+<table class="trials">
+  <thead><tr><th>调用</th><th>输入 token</th><th>温度</th><th>top-p</th></tr></thead>
+  <tbody>
+    {trials.map(([length, temperature, topP], i) => <tr><td>{['开思考','关思考','关＋改采样'][i]}</td><td>{length}</td><td>{temperature}</td><td>{topP}</td></tr>)}
+  </tbody>
+</table>
+
+第二行只给<a href={library + 'tokenization_utils_base.py#L1640-L1656'}>模板</a>传了 `enable_thinking=False`，采样设置没变。第三行才用<a href={library + 'generation/utils.py#L2370-L2375'}>调用参数</a>覆盖默认值。三次都启用采样，top-k 都是 20。
+
+升高温度会拉平概率分布；固定分布时，降低 top-p 只会保留更少或同样多的候选。两者同时变，不能只看温度就断言候选更多。<a href={`${base}sampling/#worked-example`}>用三个候选试算</a>。
+
+<FileRun id="thinking" fold="复现三次调用与采样器读数" />
+
+何时停？<a href={chat.blob + 'config.json#L8'}>模型配置</a>只写了 151645，生成配置的 `eos_token_id` 还列了 151643。按后者生成，输出任一个都能结束，达到长度上限也会停。<a href={`${base}sampling/#检查点中的采样与停止条件`}>对照停止 ID 与填充 ID</a>。
+
+<FileRun id="generation" fold="对照两份配置中的停止条件" />
+
+<h2 id="config">隐藏宽度 1024，16 个查询头各有 64 维吗？</h2>
+
+Qwen3-0.6B 对话版的 `head_dim` 却是 **128**。直接做除法，等于假定查询投影前后一样宽。
+
+<ConfigSample model="text" fields={['hidden_size','num_attention_heads','num_key_value_heads','head_dim']} />
+
+看 <a href={qwen3 + '#L167-L186'}>Qwen3Attention</a>：先把每个位置的 1,024 维输入投影到 $16 \times 128=2048$ 维，再拆成 16 个查询头。注意力算完，输出投影才把宽度变回 1,024。<a href={`${base}mha/#检查点中的投影形状`}>核对这版的投影矩阵</a>。
+
+K、V 各只有 8 个头。相邻两个查询头共用一组 K、V，却各自打分。这就是分组查询注意力（GQA）。看<a href={`${base}kv-sharing/#worked-example`}>四个查询头的缩小算例</a>，再回到这个检查点算<a href={`${base}kv-cache/#从检查点计算缓存增量`}>每多一个 token 要存多少 K、V</a>。
+
+模型卡写的上下文长度是 32,768，配置中的 `max_position_embeddings` 却是 40,960。<a href={`${base}position-encoding/#频率基数与配置上限`}>位置配置的上限</a>不等于长文本效果的保证。
+
 <h2 id="tokens">只留 tokenizer.json，还能分词吗？</h2>
 
-在 <a href={chat.blob + 'tokenizer.json'}>tokenizer.json 文件页</a>点 **Download**，把 11.4 MB 的文件存进空目录。别选 `Raw pointer file`，那只是指针。在这个目录里运行 Python，分词库用 Tokenizers 0.23.2。
+在 <a href={chat.blob + 'tokenizer.json'}>tokenizer.json 文件页</a>点 **Download**，把 11.4 MB 的文件存进空目录。别选 `Raw pointer file`，那只是指针。用 Tokenizers 0.23.2 运行：
 
 <FileRun id="single_file" showCode />
 
-连 `vocab.json` 和 `merges.txt` 都没带，怎么查到了“苹果”的 token ID 104167？
+这就是正文的 3 个 ID。直接加载这个文件能编码普通文本，却不会自动替你添上 `user` 和 `assistant`。
 
-<h3 id="vocabulary">词表和合并规则为什么各有两份？</h3>
+<h3 id="vocabulary">词表里有，为什么不一定切得出来？</h3>
 
-在 Qwen3-0.6B 对话版的 <a href="#tokens">tokenizer.json</a> 里搜 `èĭ¹æŀľ`。这是“苹果”的六个 UTF-8 字节在这个词表里的写法。`model.vocab` 把它映射到 **104167**，旁边的 `model.merges` 记录了符号如何合并。`Tokenizer.from_file` 读的正是这两项，连同规范化、预切分和解码的设置。
+对话版的 `tokenizer.json` 已内嵌 <a href={chat.blob + 'vocab.json'}>vocab.json</a> 的词表和 <a href={chat.blob + 'merges.txt'}>merges.txt</a> 的有序规则。`model.vocab` 里有个词条解码后是“喜欢吃”，但在“我喜欢吃苹果”中，`model.merges` 让“我”和“喜欢”先合并。<a href={`${base}tokenizer/#起点256-个字节`}>看两条规则怎样争用“喜欢”</a>。
 
-把 <a href={chat.blob + 'vocab.json'}>vocab.json</a> 的 151,643 项逐项比较，再跳过 <a href={chat.blob + 'merges.txt'}>merges.txt</a> 的首行，按顺序对照 151,387 条规则，都跟这个版本的内嵌数据一致。另两份文件可以用来重建 BPE，但单靠它们还不能复原整个分词流程。
+<h2 id="weights">读入“苹果”和预测“苹果”，用的是同一行吗？</h2>
 
-查到 ID 后有两条线索：<a href="#weights">去权重里找“苹果”</a>，或者看看这句话进了聊天框会怎样。
+读到“苹果”时，Qwen3-0.6B 对话版的<a href={qwen3 + '#L409-L413'}>嵌入层</a>用 104167 取出 1,024 个数。<a href={`${base}tokenizer/#token-id-与嵌入矩阵`}>图 9：“苹果”的前 16 个分量（绝对值）</a>。
 
-<h2 id="chat">同一句话，放进对话里多了什么？</h2>
+<h3 id="storage">一行权重，两种用途</h3>
 
-“我喜欢吃苹果”的三个 ID 里，哪一个表示这句话是用户说的？一个也没有。角色要到 Qwen3-0.6B 对话版的 <a href={chat.blob + 'tokenizer_config.json#L230'}>tokenizer_config.json</a> 里找，看它的 `chat_template`。
+这版的 <a href={chat.blob + 'config.json#L24'}>tie_word_embeddings</a> 为真。按 Transformers 的<a href={library + 'modeling_utils.py#L2778-L2788'}>默认绑定方式</a>，输出层还拿同一行与最终隐藏向量做内积，给“苹果”打分。省去一张表，并不意味着读到“苹果”就一定接着写“苹果”。<a href={`${base}lm-head/#worked-example`}>用三行教学词表试算候选排序</a>。
 
-只传一条 `user` 消息，正文仍是“我喜欢吃苹果”，不加句号。设置 `add_generation_prompt=True`、`enable_thinking=False`，先渲染模板，再按原样编码。第一行的 `\n` 表示实际换行。
+<FileRun id="storage" fold="对照基座版与对话版的文件头">
+  <p><a href={chat.blob + 'model.safetensors'}>对话版</a>比<a href={foundation.blob + 'model.safetensors'}>基座版</a>多一个独立的输出权重区间。多出的约 311 MB 说的是文件存储，不能据此判断运行时是否共享参数，也不能判断两段数值是否相等。</p>
+</FileRun>
 
-<FileRun id="chat_ids" />
+<h2 id="layers">Qwen4：第 4 层会读完前文吗？</h2>
 
-正文三个 ID 原封不动，前后多出角色名、消息边界、换行和空的思考段，一共 **15 个**。其中 `user` 是普通文本，`<|im_start|>` 才是特殊 token。<a href={`${base}tokenizer/#从仓库文件到一条对话`}>分词器图 12 的逐项对照</a>给正文多加了一个句号，所以在 104167 后面还会看到 1773。
+换到 <a href={provenance('qwen4').tree}>Qwen4-35B-A3B · c93e56b</a>。前三层是线性注意力，第 4 层却写着 `full_attention`。图 2 和图 3 说的是同一层。
 
-<h2 id="config">有了层数和宽度，模型代码在哪儿？</h2>
+<FileEvidence model="qwen4" shot="layer-types" inline alt="语言主干前八层每三项 linear_attention 后面跟一项 full_attention。" caption="图 2　配置用 full_attention 标记第 4、8 层" />
 
-图 1 里没有一个 `.py` 文件。打开 `config.json`，能找到类名和尺寸，却看不到一层怎么算。
+<FileEvidence model="qwen4" shot="layer-layout" inline alt="模型卡的 Hidden Layout：三层 Gated DeltaNet 后接一层 Qwen Sparse Attention，重复十次。" caption="图 3　模型卡称它为 Qwen Sparse Attention" />
 
-<ConfigSample model="text" fields={['architectures','num_hidden_layers','hidden_size','vocab_size','tie_word_embeddings']} />
-
-实现可以来自安装的库。以 Transformers **v4.53.3** 为例，<a href={library + 'models/qwen3/configuration_qwen3.py#L176-L188'}>Qwen3Config</a> 保存这些尺寸。<a href={qwen3 + '#L493-L503'}>Qwen3ForCausalLM</a> 创建语言模型和输出层；顺着 <a href={qwen3 + '#L353-L363'}>Qwen3Model</a> 往下读，就能看到它用 `num_hidden_layers` 建了 28 个解码层，用 `vocab_size` 和 `hidden_size` 定义了嵌入矩阵的行数和列数。
-
-知道矩阵有多大，还不知道“苹果”那一行的值。这个差别正好把我们带到最大的那个文件。
-
-<h2 id="weights">怎样找到“苹果”的那一行？</h2>
-
-第一次查表，Qwen3-0.6B 对话版的分词器把“苹果”变成 104167。第二次查表，<a href={qwen3 + '#L409-L413'}>模型把 ID 当行索引</a>，从 `model.embed_tokens.weight` 取出 1,024 个数。<a href={`${base}tokenizer/#token-id-与嵌入矩阵`}>图 9：“苹果”的前 16 个分量（绝对值）</a>。
-
-不用读取向量本身也能算出它在文件的什么位置。按<a href={provenance('safe').blob + 'README.md#L78-L105'}>格式说明</a>，<a href={chat.blob + 'model.safetensors'}>model.safetensors</a> 开头的 8 字节给出 JSON 文件头的长度。只读这两段，就能查到张量名、数据类型、形状和相对于**数据区起点**的字节范围，左闭右开。
-
-<FileRun id="storage" />
-
-文件头长 35,552 字节，算上开头的 8 字节，数据区从偏移 35,560 开始。再往后数 311,164,928 字节，才是嵌入矩阵的第一行。
-
-矩阵按行连续存放，每个 BF16 数占 2 字节，一行占 $1024 \times 2 = 2048$ 字节。行索引从零算起，找到“苹果”还要跳过 $104167 \times 2048 = 213334016$ 字节。三段相加，得到文件内的起始偏移 **524,534,504** 字节。我们算出了地址，没有读取权重值。
-
-<h3 id="storage">同样写着 0.6B，文件为什么差了 311 MB？</h3>
-
-这里换一个版本作对照。本站的 Qwen3-0.6B 档案用的是<a href={foundation.tree}>基座版 da87bfb</a>，不是图 1 的对话版。两份文件头里同名张量的形状都一致，对话版却多了一条独立的 `lm_head.weight`。
-
-这块 BF16 数据占 $151936 \times 1024 \times 2 = 311164928$ 字节，再加文件头多出的 304 字节，正好是两个文件的大小差：1,503,300,328 减 1,192,135,096，得 311,165,232 字节。
-
-**文件里有两段存储，不等于模型多了一套独立参数。** <a href={foundation.blob + 'config.json'}>基座版</a>和<a href={chat.blob + 'config.json'}>对话版</a>都设置了 `tie_word_embeddings=true`。这版 Transformers 在非 TorchScript 模式下会<a href={library + 'modeling_utils.py#L2778-L2788'}>绑定输入与输出权重</a>。单凭文件头也无法判断两段数值是否逐项相等。
-
-<h2 id="generation">生成时，到哪里查停止条件？</h2>
-
-回到 Qwen3-0.6B 对话版。搜 `eos_token_id`，<a href={chat.blob + 'config.json'}>config.json</a> 只写了 151645，<a href={chat.blob + 'generation_config.json'}>generation_config.json</a> 却列了两个。前者是模型配置，后者给出生成默认值。
-
-<FileRun id="generation" />
-
-第一行里多出来的 151643 是 `<|endoftext|>`。第二行依次是 `do_sample`、`temperature`、`top_k` 和 `top_p`。按<a href={library + 'generation/utils.py#L2275-L2282'}>这一版 generate 的读取顺序</a>，未另传生成配置时优先采用仓库的生成配置，调用参数还能覆盖它。要判断某次回答为什么停止，得看那次调用最终用了哪些条件。
-
-<h2 id="notes">其余三个文件谁会读？</h2>
-
-<a href={chat.blob + 'README.md'}>README.md</a> 是给人看的模型卡，开头的 `base_model` 就指向刚才的基座版。<a href={chat.blob + 'LICENSE'}>LICENSE</a> 给出 Apache-2.0 许可文本。<a href={chat.blob + '.gitattributes#L25'}>.gitattributes</a> 则告诉 Git 对哪些文件使用 LFS 过滤器，比如 `*.safetensors`。这些规则不决定模型怎么算。
-
-<h2 id="layers">Qwen4：写着 full_attention，怎么是 QSA？</h2>
-
-换到 <a href={provenance('qwen4').tree}>Qwen4-35B-A3B · c93e56b</a>。在 `config.json` 的 `text_config.layer_types` 里，从头数四项。
-
-<FileEvidence model="qwen4" shot="layer-types" inline alt="语言主干前八层每三项 linear_attention 后面跟一项 full_attention。" caption="图 2　语言主干第 4、8 层都写作 full_attention" />
-
-可同一版本的模型卡，把每组第四层叫作 **Qwen Sparse Attention（QSA）**。这个 `full_attention` 是不是说它读了全部前文？
-
-<FileEvidence model="qwen4" shot="layer-layout" inline alt="模型卡的 Hidden Layout：三层 Gated DeltaNet 后接一层 Qwen Sparse Attention，重复十次。" caption="图 3　同一组层在模型卡里的名称" />
-
-看<a href={qwen4 + '#L1522-L1530'}>固定版 Transformers 的分支判断</a>。前三项走 Gated DeltaNet，第 4 项走 `Qwen4MoeTextAttention`。这个标签在此处选的是模块，不能据此断定它会读全部位置。
-
-再看<a href={qwen4 + '#L1448-L1467'}>注意力的前向计算</a>。传入缓存时，先写入主 K、V，再调用索引器，把选中的位置变成注意力掩码。<a href={qwen4 + '#L1181-L1196'}>索引器</a>按完整块选取，未满的尾块另计。40 层里第 4、8 直到第 40 层共 10 层走这条分支。
+这个标签只决定<a href={qwen4 + '#L1522-L1530'}>选哪个模块</a>：每三层 Gated DeltaNet 后接一层 QSA，共 10 组。<a href={qwen4 + '#L1448-L1467'}>启用缓存时</a>，QSA 先写主 K、V，再用<a href={qwen4 + '#L1181-L1196'}>索引器</a>按块选择要读的位置。前文足够长时，就不必读完。
 
 <div class="next">
   {profile('layers') && <a href={`${base}models/${profile('layers').id}/`}>核对 Qwen4 的完整层序</a>}
-  <a href={`${base}kv-cache/#qsa-cache`}>只读一部分，KV 缓存为什么还会增长？</a>
+  <a href={`${base}kv-cache/#qsa-cache`}>看第 2,052 个位置怎样触发筛选</a>
 </div>
 
-<h2 id="shards">DeepSeek-V3：输出层的权重在最后一个分片吗？</h2>
+<h3 id="shards">DeepSeek-V3：按张量名找分片</h3>
 
-<a href={provenance('deep').tree}>DeepSeek-V3 · e815299</a> 把权重拆成了许多文件。先打开 <a href={provenance('deep').blob + 'model.safetensors.index.json'}>model.safetensors.index.json</a>，点 **Raw** 查看原文，也可以下载这份 8.9 MB 的索引。在 `weight_map` 里搜 `lm_head.weight`，看它指向哪个文件。
+在 <a href={provenance('deep').blob + 'model.safetensors.index.json'}>model.safetensors.index.json</a> 点 **Raw**，搜 `lm_head.weight`。`weight_map` 指向 163 片中的第 160 片。分片是文件的切分方式，不是网络的层序。
 
-<FileRun id="shards" />
+<FileRun id="shards" fold="查看索引查询结果和 Python 代码" />
 
-第一行是不同分片文件的总数。输入嵌入矩阵在第 1 片，输出层却在**第 160 片**，不是最后的第 163 片。索引告诉加载器去哪个文件找；要找文件内偏移，还得看那个分片自己的文件头。
+<h3 id="notes">许可与文件管理</h3>
 
-<div class="next">
-  {profile('shards') && <a href={`${base}models/${profile('shards').id}/`}>查看 DeepSeek-V3 的结构</a>}
-  <a href="#lookup">回到文件目录</a>
-</div>
+回到 Qwen3 的 <a href={chat.blob + 'README.md'}>README.md</a> 看用法，<a href={chat.blob + 'LICENSE'}>LICENSE</a> 看许可，<a href={chat.blob + '.gitattributes#L25'}>.gitattributes</a> 看 Git 怎样处理大文件。<a href="#lookup">回到文件目录</a>
 
 <details class="edition">
   <summary>原始仓库、实现版本与复算记录</summary>
   <p>2026-12-18 复核。配置、模型卡与实现分别固定版本；Transformers 是这里选用的阅读样本。</p>
   <ul>
-  {['text','text-base','transformers','safe','qwen4','hybrid-code','deep'].map(provenance).map(s =>
+  {['text','text-base','transformers','qwen4','hybrid-code','deep'].map(provenance).map(s =>
     <li key={s.sha}><a href={s.tree}>{s.repo} · {s.sha}</a> · <a href={s.blob + s.licenseFile}>{s.license}</a></li>
   )}
   </ul>
