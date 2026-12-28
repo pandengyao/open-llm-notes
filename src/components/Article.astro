@@ -27,7 +27,7 @@ const i = peers.findIndex((e) => e.id === entry.id);
       ← {t.back}
       {zh ? entry.sectionTitle : ''}
     </a>
-    {zh && (
+    {zh && entry.section !== 'models' && (
       <>
         <span>/</span>
         <a href={href(entry.section + '/#' + entry.group)}>{entry.groupTitle}</a>

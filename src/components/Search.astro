@@ -1,6 +1,5 @@
 ---
-import { entries } from '../data/catalog';
-import { isLive } from '../lib/edition';
+import { directory, isLive } from '../lib/edition';
 import { href } from '../lib/url';
 import { ui } from '../i18n';
 import Lens from '../assets/search.svg';
@@ -21,7 +20,7 @@ const t = ui.zh;
     </button>
   </div>
   <div class="matches">
-    {entries.map((e) => (
+    {directory.map((e) => (
       <a
         href={href(e.path)}
         data-domain={e.section}

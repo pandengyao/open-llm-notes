@@ -35,12 +35,51 @@ const terminal = () =>
   circle(50, 26, 3, 'green');
 const arrow = (x: number, y: number, w: number) => path(`M${x} ${y}h${w}l-6 -5m6 5-6 5`);
 const covers: Record<string, () => string> = {
-  files: () =>
-    rect(36, 19, 62, 22, 'amber') +
-    rect(36, 30, 141, 67, 'amber') +
-    page(64, 12) +
-    page(112, 20, 'green') +
-    path('M35 57H190L177 99H26Z', 'blue'),
+  // Paper folds distinguish planned titles. No layer counts, tensors or benchmark values.
+  'qwen4-35b-a3b': () =>
+    path('M24 48L191 12 121 101 91 68Z', 'blue') +
+    path('M75 61L191 12 91 68 75 91Z', 'green') +
+    path('M75 91L91 68 101 79Z', 'amber'),
+  'deepseek-v4.1-flash': () =>
+    path('M27 65L68 96H153L190 65Z', 'blue') +
+    path('M53 65L107 11V65Z', 'green') +
+    path('M115 23L158 65H115Z', 'amber') +
+    path('M68 96L107 65 153 96M39 104H175'),
+  'kimi-k3.1-pro': () =>
+    path('M109 8L161 37 109 90 57 37Z', 'purple') +
+    path('M57 37H109V90Z', 'blue') +
+    path('M109 8L161 37H109Z', 'amber') +
+    path('M109 90Q116 109 144 97T183 101') +
+    path('M141 92L151 95 151 88 141 100Z', 'green'),
+  'amazon-ergo': () =>
+    path('M25 93L81 25 138 93Z', 'green') +
+    path('M81 25L68 93H138Z', 'blue') +
+    path('M81 93L137 12 194 93Z', 'amber') +
+    path('M137 12L122 93H194Z', 'purple') +
+    path('M113 47L137 12 160 45 144 40 132 50 124 43Z', 'paper'),
+  'inkling-2-mini': () =>
+    path('M107 94L55 79 29 35 79 51Z', 'green') +
+    path('M107 94L160 79 187 35 137 51Z', 'blue') +
+    path('M107 94L74 44 107 10 140 44Z', 'purple') +
+    path('M107 10V94L140 44Z', 'red') +
+    path('M29 35L107 94 187 35'),
+  'glm-5.3-flash': () =>
+    path('M35 90L82 14 111 14 82 61 151 34 181 34 137 103H105L131 62 64 90Z', 'amber') +
+    path('M35 90L82 61 111 14Z', 'purple') +
+    path('M105 103L131 62 181 34Z', 'blue') +
+    path('M64 90L82 61M151 34L131 62'),
+  'qwen3.8-27b': () =>
+    path('M109 96L27 51 49 25 77 14 108 9 140 14 169 25 191 51Z', 'blue') +
+    path('M109 96L49 25 77 14Z', 'green') +
+    path('M109 96L108 9 140 14Z', 'amber') +
+    path('M109 96L169 25 191 51Z', 'purple') +
+    circle(109, 96, 6, 'paper'),
+  'minimax-m3.1-flash': () =>
+    path('M26 17L91 34 108 65 61 90 51 53Z', 'blue') +
+    path('M190 17L125 34 108 65 155 90 165 53Z', 'green') +
+    path('M108 65L73 104 61 90Z', 'purple') +
+    path('M108 65L143 104 155 90Z', 'amber') +
+    path('M26 17L108 65 190 17M108 65L101 38M108 65L115 38'),
   tokenizer: () =>
     rect(20, 16, 176, 26, 'paper') +
     path('M38 29h15m6 0h10m8 0h30m8 0h17m7 0h39M49 47v14m45-14v14m54-14v14') +

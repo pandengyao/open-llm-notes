@@ -14,7 +14,8 @@ HOST = 'https://pandengyao.github.io'
 
 def catalog():
     code = """import { entries, redirects, sections } from './src/data/catalog.ts';
-        console.log(JSON.stringify({ entries, redirects, sections }));"""
+        import { models } from './src/data/models.ts';
+        console.log(JSON.stringify({ entries, redirects, sections, models }));"""
     return json.loads(subprocess.check_output(
         ['node', '--input-type=module', '-e', code], cwd=ROOT, text=True))
 
@@ -28,6 +29,10 @@ class Page(HTMLParser):
         self.search = []
         self.tabs = []
         self.current = []
+        self.sidebar = []
+        self.selected = []
+        self.neighbors = []
+        self.jump = self.in_side = self.in_neighbors = False
         self.noindex = False
         self.redirect = None
         self.problems = []
@@ -38,6 +43,10 @@ class Page(HTMLParser):
     def handle_starttag(self, name, attributes):
         attrs = dict(attributes)
         classes = (attrs.get('class') or '').split()
+        if name == 'nav':
+            self.in_side = 'side' in classes
+            self.in_neighbors = 'neighbors' in classes
+            self.jump |= 'jump' in classes
         if name == 'nav' and 'tabbar' in classes:
             self.tab = True
         if name == 'div' and 'matches' in classes:
@@ -46,6 +55,12 @@ class Page(HTMLParser):
             url = attrs.get('href')
             if not url:
                 self.problems.append('link without destination')
+            if self.in_side:
+                self.sidebar.append(url)
+                if attrs.get('aria-current') == 'page':
+                    self.selected.append(url)
+            if self.in_neighbors:
+                self.neighbors.append(url)
             if 'card' in classes:
                 self.cards.append((url, attrs.get('data-state'), attrs.get('aria-label')))
             if self.matches:
@@ -72,7 +87,7 @@ class Page(HTMLParser):
 
     def handle_endtag(self, name):
         if name == 'nav':
-            self.tab = False
+            self.tab = self.in_side = self.in_neighbors = False
         if name == 'div':
             self.matches = False
 
@@ -83,9 +98,17 @@ def verify():
     pages = {BASE + f.relative_to(DIST).as_posix().removesuffix('index.html'): Page(f.read_text())
              for f in DIST.rglob('index.html')}
     errors = []
-    topics = {BASE + e['path']: e for e in data['entries']}
     aliases = {BASE + r['from']: BASE + r['to'] for r in data['redirects']}
     live = {a['url']: a for a in index['articles']}
+    # Eligibility is independent of a topic's presence in the directory.
+    ranks = {m['id']: m['featured'] for m in data['models'] if 'featured' in m}
+    def rank(entry):
+        if entry['section'] == 'models' and BASE + entry['path'] in live:
+            return ranks.get(entry['id'], float('inf'))
+        return float('inf')
+    topics = {BASE + e['path']: e for e in sorted(data['entries'], key=rank)}
+    model_urls = [path for path, e in topics.items() if e['section'] == 'models']
+    overview = BASE + 'models/'
     sections = [BASE + s['id'] + '/' for s in data['sections']]
     approved = json.loads((ROOT / 'src/data/reviews.json').read_text())
     if index['base'] != BASE or len(live) != len(index['articles']):
@@ -115,6 +138,18 @@ def verify():
                 errors.append(f'{url}: Chinese navigation leaked into English')
         elif page.tabs != sections or page.search != list(topics):
             errors.append(f'{url}: inconsistent tabs or search routes')
+        if url in sections and page.jump:
+            errors.append(f'{url}: duplicate group navigation')
+        if url in model_urls or url in (overview, BASE + 'compare/'):
+            if page.sidebar != [overview, *model_urls]:
+                errors.append(f'{url}: wrong model sidebar order or duplicate entries')
+            if page.selected != ([] if url == BASE + 'compare/' else [url]):
+                errors.append(f'{url}: wrong model selection')
+        if url in model_urls:
+            i = model_urls.index(url)
+            neighbors = [model_urls[j] for j in (i-1, i+1) if 0 <= j < len(model_urls)]
+            if page.neighbors != neighbors:
+                errors.append(f'{url}: wrong model neighbors')
         if url in sections and (page.noindex or page.current != [url]):
             errors.append(f'{url}: blocked or inactive section')
         if url in topics and page.current != [BASE + topics[url]['section'] + '/']:

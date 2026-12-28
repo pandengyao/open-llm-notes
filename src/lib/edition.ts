@@ -1,3 +1,4 @@
+import { modelDirectory } from './profiles';
 import type { MDXInstance } from 'astro';
 import { entries, sections, type Entry, type SectionId } from '../data/catalog';
 import type { Locale } from '../i18n';
@@ -36,7 +37,17 @@ for (const [path, doc] of Object.entries(drafts)) {
 export const documentFor = (id: string, locale: Locale = 'zh') => available.get(`${locale}/${id}`);
 export const isLive = (id: string, locale: Locale = 'zh') =>
   documentFor(id, locale)?.frontmatter.state === 'published';
-export const topicsFor = (section: SectionId): Entry[] => entries.filter((e) => e.section === section);
+export const {
+  profiles,
+  featured,
+  directory: modelTopics,
+} = modelDirectory(
+  entries.filter((entry) => entry.section === 'models'),
+  isLive,
+);
+export const topicsFor = (section: SectionId): Entry[] =>
+  section === 'models' ? modelTopics : entries.filter((entry) => entry.section === section);
+export const directory = sections.flatMap((section) => topicsFor(section.id));
 export function outline(id: SectionId) {
   const section = sections.find((s) => s.id === id)!;
   return section.groups.map((group) => ({

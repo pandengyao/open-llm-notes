@@ -1,6 +1,7 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
 import { entries, redirects, sections, pathFor } from '../../src/data/catalog.ts';
+import { modelDirectory } from '../../src/lib/profiles.ts';
 import { plate } from '../../src/lib/plates.ts';
 import { models, validateModels } from '../../src/data/models.ts';
 
@@ -37,7 +38,8 @@ test('five stable sections, one position per topic and no collisions with earlie
   }
   for (const { from, to } of redirects) {
     assert.notEqual(from, to);
-    assert.ok(entries.some((e) => e.path === to));
+    if (from === 'models/files/') assert.equal(to, 'models/');
+    else assert.ok(entries.some((e) => e.path === to));
   }
 });
 
@@ -102,7 +104,7 @@ test('every cover has distinct geometry, semantic paints and no scripts or baked
 });
 
 test('comparison metadata is keyed to titles, validated and safe when empty', () => {
-  const ids = entries.filter((e) => e.section === 'models' && e.group !== 'repository').map((e) => e.id);
+  const ids = entries.filter((e) => e.section === 'models').map((e) => e.id);
   validateModels(models, ids);
   validateModels([], []);
   const revision = 'a'.repeat(40);
@@ -130,4 +132,57 @@ test('comparison metadata is keyed to titles, validated and safe when empty', ()
     /feature order/,
   );
   assert.throws(() => validateModels([row], []));
+});
+
+test('model titles retain stable links independently of published profiles', () => {
+  const titles = entries.filter((entry) => entry.section === 'models');
+  const ids = titles.map((entry) => entry.id);
+  const original = [
+    'qwen4-35b-a3b',
+    'deepseek-v4.1-flash',
+    'kimi-k3.1-pro',
+    'amazon-ergo',
+    'inkling-2-mini',
+    'glm-5.3-flash',
+    'qwen3.8-27b',
+    'minimax-m3.1-flash',
+  ];
+  // These paths must survive. Additional titles are not disallowed by this check.
+  assert.deepEqual(
+    ids.filter((id) => original.includes(id)),
+    original,
+  );
+  assert.ok(!ids.includes('files'));
+  assert.ok(redirects.some(({ from, to }) => from === 'models/files/' && to === 'models/'));
+  assert.equal(sections.find((s) => s.id === 'models').groups.length, 1);
+  const empty = modelDirectory(titles, () => false, []);
+  assert.deepEqual(empty, { directory: titles, profiles: [], featured: [] });
+  const revision = 'a'.repeat(40);
+  const fixtures = ids.slice(0, 4).map((id, i) => ({
+    id,
+    config: `https://huggingface.co/example/test/resolve/${revision}/config.json`,
+    revision,
+    captured: '2000-01-01',
+    license: 'test',
+    width: 7,
+    layers: 3,
+    featured: [3, undefined, 2, 1][i],
+  }));
+  const live = modelDirectory(titles, (id) => id !== ids[3], fixtures);
+  assert.deepEqual(
+    live.featured.map((entry) => entry.id),
+    [ids[2], ids[0]],
+  );
+  assert.deepEqual(
+    live.profiles.map((entry) => entry.id),
+    ids.slice(0, 3),
+  );
+  assert.deepEqual(
+    live.directory.map((entry) => entry.id),
+    [ids[2], ids[0], ids[1], ...ids.slice(3)],
+  );
+  assert.deepEqual(
+    modelDirectory(titles, () => false, fixtures),
+    empty,
+  );
 });

@@ -32,7 +32,7 @@ LAYOUT = """() => {
     return failures;
 }"""
 FRAMES = """async () => {
-    const nodes = [...document.querySelectorAll('.mast,.strip,.family:first-child .card,#menu,.jump')];
+    const nodes = [...document.querySelectorAll('.mast,.strip,.family:first-child .card,#menu,.section-heading')];
     const frames = new Set();
     for (let i=0; i<36; i++) {
         await new Promise(requestAnimationFrame);
@@ -89,13 +89,47 @@ def exercise(browser, base, width, theme, shots):
         assert active.get_attribute('data-domain') == key
         underline = active.evaluate("el=>getComputedStyle(el,'::after').content")
         assert (underline == 'none') == (key == 'models')
+        expect(locate('main .jump, main nav[aria-label=栏目分组]')).to_have_count(0)
         capture(key)
         if key == 'models':
-            click('.shelf > a')
+            expect(locate('.side details, main .family h2')).to_have_count(0)
+            assert locate('main h1').evaluate(
+                'h=>h.clientHeight < 1.5 * parseFloat(getComputedStyle(h).lineHeight)')
+            links = 'links => links.map(a => a.href)'
+            urls = locate('main .card').evaluate_all(links)
+            assert urls and len(urls) == len(set(urls))
+            assert urls == locate('.side a:not(.overview)').evaluate_all(links)
+            assert urls == locate('.matches a[data-domain=models]').evaluate_all(links)
+            if width == 1440:
+                assert locate('main .grid').evaluate(
+                    "el=>getComputedStyle(el).gridTemplateColumns.split(' ').length") == 4
+            if touch:
+                assert page.evaluate(FRAMES) == 1, ('unstable model cards', width, theme)
+                click('#menu')
+                expect(locate('.side a[aria-current]')).to_be_visible()
+                capture('model-drawer')
+                click('.close-drawer')
+            click('main .section-heading a')
             expect(page).to_have_url(base + 'compare/')
             ready()
             click('.crumb a')
             expect(page).to_have_url(base + 'models/')
+            for idx, url in enumerate(urls):
+                selector = f'.card[href="{urlsplit(url).path}"]'
+                title = locate(selector).get_attribute('aria-label')
+                state = locate(selector).get_attribute('data-state')
+                click(selector)
+                expect(page).to_have_url(url)
+                ready()
+                expect(locate('main h1')).to_have_text(title)
+                expect(locate('.side [aria-current]')).to_have_attribute('href', urlsplit(url).path)
+                assert locate('.neighbors a').evaluate_all(links) == [
+                    urls[j] for j in (idx - 1, idx + 1) if 0 <= j < len(urls)]
+                if state == 'todo':
+                    assert locate('article').inner_html() == 'ToDo'
+                    expect(locate('meta[name=robots]')).to_have_attribute('content', 'noindex')
+                click('.crumb a:first-child')
+                expect(locate(selector + ':target')).to_be_in_viewport()
         if touch and key in ('structure', 'agent'):
             assert page.evaluate(FRAMES) == 1, ('unstable frames', width, theme, key)
     click('.card[data-id="deepseek-harness"]')

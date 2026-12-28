@@ -45,7 +45,7 @@ View [the local site](http://127.0.0.1:4491/open-llm-notes/). Use a direct route
 
 ## Model profiles
 
-The model catalog is initially empty apart from the repository topic. For a model, add a catalog title outside the `repository` group and a record with the same ID in [models.ts](src/data/models.ts). Supply an official Hugging Face config URL pinned to the full revision, the license, capture date and sourced dimensions. Do not add weights. Only published profiles can appear in the comparison. A unique positive `featured` value controls ordering, not a score or a quota. Document the evidence and reasons for entering or leaving the selection.
+Reserve a model title and stable ID in the single `profiles` group in [the catalog](src/data/catalog.ts). Use a distinctive cover, not a diagram that implies unverified architecture. A title can be browsed and searched before publication but cannot be featured or compared. For a sourced profile add a record with the same ID in [models.ts](src/data/models.ts) and an independently reviewed Chinese manuscript. Supply an official Hugging Face config URL pinned to the full revision, the license, capture date and sourced dimensions. Do not add weights. Only published profiles can appear in the comparison. A unique positive `featured` value places an eligible model first in editorial order, not by score or quota. Remaining titles follow in catalog order. The grid, sidebar, neighbors and search share this sequence without a second list. Document the evidence and reasons for entering or leaving the selection.
 
 ## Before requesting a merge
 

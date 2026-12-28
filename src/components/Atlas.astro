@@ -1,5 +1,6 @@
 ---
-import { outline, isLive } from '../lib/edition';
+import { outline, isLive, featured } from '../lib/edition';
+import { ui } from '../i18n';
 import { href } from '../lib/url';
 import type { SectionId } from '../data/catalog';
 import Plate from './Plate.astro';
@@ -15,7 +16,9 @@ const H = home ? 'h3' : 'h2';
   <div class="grid">
     {outline(section).map((g) => (
       <section class="family" id={home ? `${section}-${g.id}` : g.id} style={`--size:${g.items.length}`}>
-        <H>{home ? <a href={href(section + '/#' + g.id)}>{g.title}</a> : g.title}</H>
+        {section !== 'models' && (
+          <H>{home ? <a href={href(section + '/#' + g.id)}>{g.title}</a> : g.title}</H>
+        )}
         {g.items.map((e) => (
           <a
             class="card"
@@ -33,6 +36,9 @@ const H = home ? 'h3' : 'h2';
                   {part}
                 </span>
               ))}
+              {section === 'models' && featured.some((model) => model.id === e.id) && (
+                <span class="suffix">{ui.zh.featured}</span>
+              )}
             </span>
           </a>
         ))}

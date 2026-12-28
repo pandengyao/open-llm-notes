@@ -4,17 +4,17 @@
 
 A technical notebook built around a shared catalog. A diagram, a section link and a search result all lead to one topic. There is no prescribed reading order.
 
-The initial catalog has **57 topics and 0 published articles**. `ToDo` means there is no public manuscript yet. Cover drawings identify topics; they are not model configurations or experimental results. Only reviewed, published articles appear in `knowledge.json`.
+The catalog has **64 topics and 0 published articles**. `ToDo` means there is no public manuscript yet. Cover drawings identify topics; they are not model configurations or experimental results. Only reviewed, published articles appear in `knowledge.json`.
 
 | Section | Topics | Route |
 | --- | ---: | --- |
-| Featured models | 1 | `models/` |
+| Featured models | 8 | `models/` |
 | Architecture | 18 | `structure/` |
 | Systems | 13 | `systems/` |
 | Post-training | 7 | `post-training/` |
 | Agent | 18 | `agent/` |
 
-32 compatibility URLs redirect to consolidated topics without counting twice. The models section has a repository topic and a comparison entry, not preloaded profiles. The `/en/` entry lists only independently reviewed English articles.
+The home page shows 56 technical topics. Eight model titles are listed separately under Models, with no published profiles available for comparison yet. There are 32 redirects to consolidated topics, plus `models/files/` pointing to the model overview; none count as topics. The `/en/` entry lists only independently reviewed English articles.
 
 ## Run locally
 

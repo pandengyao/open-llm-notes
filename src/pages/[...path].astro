@@ -3,7 +3,6 @@ import Shell from '../components/Shell.astro';
 import Article from '../components/Article.astro';
 import Atlas from '../components/Atlas.astro';
 import Mark from '../components/Mark.astro';
-import Shelf from '../components/Shelf.astro';
 import { sections, entries, redirects, type Section, type Entry } from '../data/catalog';
 import { documentFor, isLive } from '../lib/edition';
 import { href } from '../lib/url';
@@ -60,20 +59,33 @@ const other = entry
       <nav class="crumb" aria-label="知识路径">
         <a href={href()}>首页</a> / {section.title}
       </nav>
-      <h1 class="headline">
-        <Mark id={section.id} />
-        {section.title}总览
-      </h1>
-      {section.id === 'models' ? (
-        <Shelf />
-      ) : (
-        <nav class="jump" aria-label="栏目分组">
-          {section.groups.map((g) => (
-            <a href={'#' + g.id}>{g.title}</a>
-          ))}
-        </nav>
-      )}
+      <header class="headline section-heading">
+        <h1 class="headline">
+          <Mark id={section.id} />
+          {section.title}总览
+        </h1>
+        {section.id === 'models' && (
+          <a href={href('compare/')}>
+            模型对比<span aria-hidden="true"> →</span>
+          </a>
+        )}
+      </header>
       <Atlas section={section.id} />
     </>
   )}
 </Shell>
+
+<style>
+  .section-heading {
+    flex-wrap: wrap;
+    row-gap: 0;
+  }
+  .section-heading a {
+    white-space: nowrap;
+  }
+  @media (max-width: 23rem) {
+    .section-heading a span {
+      display: none;
+    }
+  }
+</style>

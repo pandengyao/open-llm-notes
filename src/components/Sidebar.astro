@@ -2,14 +2,13 @@
 import { outline, isLive } from '../lib/edition';
 import type { Section } from '../data/catalog';
 import { href } from '../lib/url';
-import { featured } from '../lib/profiles';
 import { ui } from '../i18n';
 interface Props {
   section: Section;
   current?: string;
 }
 const { section, current } = Astro.props;
-const groups = outline(section.id).filter((g) => section.id !== 'models' || g.id === 'repository');
+const groups = outline(section.id);
 const t = ui.zh;
 ---
 
@@ -41,22 +40,6 @@ const t = ui.zh;
         </details>
       );
     })}
-    {section.id === 'models' && featured.length > 0 && (
-      <details
-        data-key="models/featured"
-        data-active={featured.some((m) => m.id === current) || undefined}
-        open
-      >
-        <summary>{t.featured}</summary>
-        <div>
-          {featured.map((m) => (
-            <a href={href(m.path)} aria-current={m.id === current ? 'page' : undefined}>
-              {m.nav}
-            </a>
-          ))}
-        </div>
-      </details>
-    )}
   </nav>
 </aside>
 <script is:inline>
@@ -67,8 +50,7 @@ const t = ui.zh;
       try {
         item.open =
           item.hasAttribute('data-active') ||
-          (localStorage.getItem(key) ??
-            (item.dataset.key === 'models/featured' || innerWidth > 1024 ? '1' : '0')) === '1';
+          (localStorage.getItem(key) ?? (innerWidth > 1024 ? '1' : '0')) === '1';
       } catch {}
       item.querySelector('summary').addEventListener('click', () => {
         try {

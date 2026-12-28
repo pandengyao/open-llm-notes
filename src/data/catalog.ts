@@ -2,7 +2,7 @@
 export type SectionId = 'models' | 'structure' | 'systems' | 'post-training' | 'agent';
 export type Topic = { id: string; title: string; nav: string; aliases: string[]; keywords: string[] };
 export type Group = { id: string; title: string; items: Topic[] };
-export type Section = { id: SectionId; title: string; groups: Group[] };
+export type Section = { id: SectionId; title: string; groups: Group[]; redirects?: string[] };
 const topic = (
   id: string,
   title: string,
@@ -16,8 +16,20 @@ export const sections: Section[] = [
   {
     id: 'models',
     title: '热门模型',
+    redirects: ['models/files/'],
     groups: [
-      group('repository', '模型仓库', topic('files', '读懂模型仓库', [], ['Hugging Face', '配置'])),
+      group(
+        'profiles',
+        '模型选题',
+        topic('qwen4-35b-a3b', 'Qwen4-35B-A3B'),
+        topic('deepseek-v4.1-flash', 'DeepSeek-V4.1-Flash'),
+        topic('kimi-k3.1-pro', 'Kimi K3.1 Pro'),
+        topic('amazon-ergo', 'Amazon Ergo'),
+        topic('inkling-2-mini', 'Inkling 2 Mini'),
+        topic('glm-5.3-flash', 'GLM-5.3-Flash'),
+        topic('qwen3.8-27b', 'Qwen3.8-27B'),
+        topic('minimax-m3.1-flash', 'MiniMax-M3.1-Flash'),
+      ),
     ],
   },
   {
@@ -259,6 +271,11 @@ export const entries = sections.flatMap((section) =>
   ),
 );
 export type Entry = (typeof entries)[number];
-export const redirects = entries.flatMap((entry) =>
-  entry.aliases.map((alias) => ({ from: pathFor(entry.section, alias), to: entry.path })),
-);
+export const redirects = [
+  ...entries.flatMap((entry) =>
+    entry.aliases.map((alias) => ({ from: pathFor(entry.section, alias), to: entry.path })),
+  ),
+  ...sections.flatMap((section) =>
+    (section.redirects ?? []).map((from) => ({ from, to: section.id + '/' })),
+  ),
+];
