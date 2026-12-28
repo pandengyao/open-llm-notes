@@ -1,0 +1,80 @@
+---
+import { outline, isLive } from '../lib/edition';
+import type { Section } from '../data/catalog';
+import { href } from '../lib/url';
+import { featured } from '../lib/profiles';
+import { ui } from '../i18n';
+interface Props {
+  section: Section;
+  current?: string;
+}
+const { section, current } = Astro.props;
+const groups = outline(section.id).filter((g) => section.id !== 'models' || g.id === 'repository');
+const t = ui.zh;
+---
+
+<aside id="sidebar" aria-label={t.directory}>
+  <div class="side-head">
+    <span>{t.directory}</span>
+    <button class="close-drawer" aria-label={t.close}>
+      ×
+    </button>
+  </div>
+  <nav class="side" aria-label={section.title}>
+    <a class="overview" href={href(section.id + '/')} aria-current={!current ? 'page' : undefined}>
+      {section.title}总览
+    </a>
+    {groups.map((g) => {
+      const currentGroup = g.items.some((e) => e.id === current);
+      const links = g.items.map((e) => (
+        <a href={href(e.path)} title={e.title} aria-current={e.id === current ? 'page' : undefined}>
+          {e.nav}
+          {!isLive(e.id) && <span class="sr-only"> · {t.pending}</span>}
+        </a>
+      ));
+      return section.id === 'models' ? (
+        links
+      ) : (
+        <details data-key={`${section.id}/${g.id}`} data-active={currentGroup || undefined} open>
+          <summary>{g.title}</summary>
+          <div>{links}</div>
+        </details>
+      );
+    })}
+    {section.id === 'models' && featured.length > 0 && (
+      <details
+        data-key="models/featured"
+        data-active={featured.some((m) => m.id === current) || undefined}
+        open
+      >
+        <summary>{t.featured}</summary>
+        <div>
+          {featured.map((m) => (
+            <a href={href(m.path)} aria-current={m.id === current ? 'page' : undefined}>
+              {m.nav}
+            </a>
+          ))}
+        </div>
+      </details>
+    )}
+  </nav>
+</aside>
+<script is:inline>
+  (() => {
+    const area = document.currentScript.previousElementSibling;
+    area.querySelectorAll('details').forEach((item) => {
+      const key = 'notes:group:' + item.dataset.key;
+      try {
+        item.open =
+          item.hasAttribute('data-active') ||
+          (localStorage.getItem(key) ??
+            (item.dataset.key === 'models/featured' || innerWidth > 1024 ? '1' : '0')) === '1';
+      } catch {}
+      item.querySelector('summary').addEventListener('click', () => {
+        try {
+          localStorage.setItem(key, item.open ? '0' : '1');
+        } catch {}
+      });
+    });
+  })();
+</script>

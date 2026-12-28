@@ -1,0 +1,18 @@
+---
+import Shell from '../components/Shell.astro';
+import { href } from '../lib/url';
+import { repository } from '../data/project';
+---
+
+<Shell title="参与贡献">
+  <nav class="crumb">
+    <a href={href()}>← 首页</a>
+  </nav>
+  <h1>参与贡献</h1>
+  <nav class="jump" aria-label="贡献入口">
+    <a href={repository + '/blob/main/CONTRIBUTING.md'}>贡献指南 ↗</a>
+    <a href={repository + '/issues/new/choose'}>提交问题 ↗</a>
+    <a href={repository + '/pulls'}>查看合并请求 ↗</a>
+    <a href={repository}>GitHub 仓库 ↗</a>
+  </nav>
+</Shell>

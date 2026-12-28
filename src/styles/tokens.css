@@ -1,0 +1,80 @@
+:root {
+  color-scheme: light;
+  --bg: #fff;
+  --paper: #f6faff;
+  --side: #f5f9ff;
+  --ink: #192e4c;
+  --text: #253d57;
+  --soft: #4d637b;
+  --sky: #2768e6;
+  --brand: #1651bc;
+  --sun: #ffba12;
+  --wash: #edf5ff;
+  --line: #d8e5f6;
+  --edge: #7388a3;
+  --model: #174ea6;
+  --structure: #006b56;
+  --systems: #1c56b3;
+  --training: #9d431a;
+  --agent: #674695;
+  --blue: #daebff;
+  --green: #c5f1df;
+  --amber: #ffe5b7;
+  --purple: #e7dafa;
+  --red: #ffd9da;
+  --stroke: #385574;
+  --ui:
+    -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC',
+    sans-serif;
+  --round: 'Yuanti SC', 'Avenir Next', 'PingFang SC', var(--ui);
+  --mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  --gutter: clamp(1.1rem, 3.5vw, 3rem);
+  --measure: 71.5rem;
+  --rail: 16.5rem;
+  --head: 4.6rem;
+  --strip: 0rem;
+  --hit: 2.75rem;
+  --radius: 0.95rem;
+  --accent: var(--brand);
+}
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #151a21;
+  --paper: #202b3a;
+  --side: #192431;
+  --ink: #eff7ff;
+  --text: #deebf8;
+  --soft: #b7c9dc;
+  --sky: #84beff;
+  --brand: #a6caff;
+  --sun: #ffd65c;
+  --wash: #243958;
+  --line: #384e69;
+  --edge: #91a8c4;
+  --model: #a2caff;
+  --structure: #82e6c8;
+  --systems: #a2caff;
+  --training: #ffc192;
+  --agent: #d9bdff;
+  --blue: #274770;
+  --green: #154c46;
+  --amber: #613d21;
+  --purple: #473363;
+  --red: #642f40;
+  --stroke: #c4dafa;
+}
+[data-domain='models'] {
+  --accent: var(--model);
+}
+[data-domain='structure'] {
+  --accent: var(--structure);
+}
+[data-domain='systems'] {
+  --accent: var(--systems);
+}
+[data-domain='post-training'] {
+  --accent: var(--training);
+}
+[data-domain='agent'] {
+  --accent: var(--agent);
+}

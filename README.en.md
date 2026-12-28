@@ -1,0 +1,48 @@
+# Open LLM Notes
+
+[中文](README.md) · [Contributing](CONTRIBUTING.md) · [Review ledger](docs/review.md)
+
+A technical notebook built around a shared catalog. A diagram, a section link and a search result all lead to one topic. There is no prescribed reading order.
+
+The initial catalog has **57 topics and 0 published articles**. `ToDo` means there is no public manuscript yet. Cover drawings identify topics; they are not model configurations or experimental results. Only reviewed, published articles appear in `knowledge.json`.
+
+| Section | Topics | Route |
+| --- | ---: | --- |
+| Featured models | 1 | `models/` |
+| Architecture | 18 | `structure/` |
+| Systems | 13 | `systems/` |
+| Post-training | 7 | `post-training/` |
+| Agent | 18 | `agent/` |
+
+32 compatibility URLs redirect to consolidated topics without counting twice. The models section has a repository topic and a comparison entry, not preloaded profiles. The `/en/` entry lists only independently reviewed English articles.
+
+## Run locally
+
+Use Node.js 24 or newer, npm and Python 3.10 or newer. The development server and the static build both use `/open-llm-notes/` as their base.
+
+```sh
+npm ci
+npm run dev -- --host 127.0.0.1 --port 4491
+```
+
+Open the [local site](http://127.0.0.1:4491/open-llm-notes/). Stop the current server before changing preview mode; use `npm run dev -- stop` if it is running in the background.
+
+## Add a manuscript
+
+1. Find the topic ID in the [catalog](src/data/catalog.ts). Put Chinese MDX in `src/content/topics/zh/<id>.mdx` and English MDX in `src/content/topics/en/<id>.mdx`. The catalog provides Chinese titles and short navigation names.
+2. Use the [template and review instructions](CONTRIBUTING.md), start with `state: draft` and run `NOTES_PREVIEW=1 npm run dev -- --host 127.0.0.1 --port 4491`. The site supports MDX, SVG, Svelte, KaTeX, code, sources and section outlines.
+3. Request review with `review`. Publication and indexing require both `published` and a human review for this locale and revision. The preview switch cannot opt drafts into a build. Never put private files under `public/`.
+
+## Verify
+
+```sh
+npm run check
+npm test
+npm run build
+python3 scripts/check-pages.py
+npm run preview -- --host 127.0.0.1 --port 4492
+```
+
+[Preview the static build](http://127.0.0.1:4492/open-llm-notes/) from `dist/`. See [Contributing](CONTRIBUTING.md) for optional browser checks. The [Pages workflow](.github/workflows/deploy.yml) checks and deploys a push to `main` or a manual dispatch. Local commands do not publish anything.
+
+**Attribution:** [Repository](https://github.com/pandengyao/open-llm-notes) · [Assets and third-party notices](NOTICE.md)

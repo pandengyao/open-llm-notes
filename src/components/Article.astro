@@ -1,0 +1,82 @@
+---
+import TitleText from './TitleText.astro';
+import type { Entry } from '../data/catalog';
+import { ui, type Locale } from '../i18n';
+import { documentFor, library, topicsFor, isLive } from '../lib/edition';
+import { href } from '../lib/url';
+import 'katex/dist/katex.min.css';
+import '../styles/reading.css';
+interface Props {
+  entry: Entry;
+  locale: Locale;
+}
+const { entry, locale } = Astro.props;
+const t = ui[locale],
+  zh = locale === 'zh';
+const doc = documentFor(entry.id, locale);
+const Content = doc?.Content;
+const headings = doc?.getHeadings().filter((h) => h.depth === 2 || h.depth === 3) ?? [];
+const links = doc?.frontmatter.sources ?? [];
+const peers = zh ? topicsFor(entry.section) : library(locale);
+const i = peers.findIndex((e) => e.id === entry.id);
+---
+
+<div class="reader">
+  <nav class="crumb" aria-label={t.directory}>
+    <a href={href(zh ? entry.section + '/#' + entry.anchor : 'en/')}>
+      ← {t.back}
+      {zh ? entry.sectionTitle : ''}
+    </a>
+    {zh && (
+      <>
+        <span>/</span>
+        <a href={href(entry.section + '/#' + entry.group)}>{entry.groupTitle}</a>
+      </>
+    )}
+  </nav>
+  <h1>
+    <TitleText text={doc?.frontmatter.title ?? entry.title} {locale} />
+  </h1>
+  {Content && !isLive(entry.id, locale) && <small class="review">{t.draft}</small>}
+  {headings.length > 0 && (
+    <nav aria-label={t.toc} class="outline">
+      {headings.map((h) => (
+        <a href={'#' + h.slug} class:list={{ sub: h.depth === 3 }}>
+          {h.text}
+        </a>
+      ))}
+    </nav>
+  )}
+  {Content ? (
+    <article class="prose">
+      <Content />
+    </article>
+  ) : (
+    <article class="pending">ToDo</article>
+  )}
+  {Content && links.length > 0 && (
+    <section class="sources">
+      <h2>{t.sources}</h2>
+      <ol>
+        {links.map((s) => (
+          <li>
+            <a href={s.url}>{s.title}</a>
+          </li>
+        ))}
+      </ol>
+    </section>
+  )}
+  {i >= 0 && peers.length > 1 && (
+    <nav class="neighbors" aria-label={t.previous + ' / ' + t.next}>
+      {[peers[i - 1], peers[i + 1]].map(
+        (e, j) =>
+          e && (
+            <a class={j ? 'next' : 'prev'} href={href(e.path)}>
+              <small>{j ? t.next + ' →' : '← ' + t.previous}</small>
+              <TitleText text={e.title} {locale} />
+            </a>
+          ),
+      )}
+    </nav>
+  )}
+</div>

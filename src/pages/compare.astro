@@ -1,0 +1,77 @@
+---
+import Shell from '../components/Shell.astro';
+import { sections } from '../data/catalog';
+import { profiles } from '../lib/profiles';
+import { href } from '../lib/url';
+---
+
+<Shell title="模型对比" section={sections[0]} current="compare" noindex>
+  <nav class="crumb">
+    <a href={href('models/')}>← 返回热门模型</a>
+  </nav>
+  <h1>模型对比</h1>
+  {profiles.length < 2 ? (
+    <p>至少需要两份已发布的模型档案才能对比。</p>
+  ) : (
+    <div class="pair">
+      {[0, 1].map((i) => (
+        <section>
+          <label>
+            {i === 0 ? '模型 A' : '模型 B'}
+            <select>
+              {profiles.map((m, j) => (
+                <option value={m.id} selected={j === i}>
+                  {m.title}
+                </option>
+              ))}
+            </select>
+          </label>
+          {profiles.map((m, j) => (
+            <div data-model={m.id} hidden={i !== j}>
+              <dl>
+                <dt>层数</dt>
+                <dd>{m.layers}</dd>
+                <dt>隐藏维度</dt>
+                <dd>{m.width}</dd>
+              </dl>
+              <a href={m.config}>配置来源 ↗</a>
+            </div>
+          ))}
+        </section>
+      ))}
+    </div>
+  )}
+</Shell>
+<script>
+  const selects = [...document.querySelectorAll<HTMLSelectElement>('.pair select')];
+  function update() {
+    selects.forEach((select, i) => {
+      for (const option of select.options) option.disabled = option.value === selects[1 - i].value;
+      select
+        .closest('section')
+        ?.querySelectorAll<HTMLElement>('[data-model]')
+        .forEach((e) => (e.hidden = e.dataset.model !== select.value));
+    });
+  }
+  selects.forEach((s) => s.addEventListener('change', update));
+  update();
+</script>
+<style>
+  .pair {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+    gap: 1.5rem;
+    margin-top: 1rem;
+  }
+  .pair select {
+    display: block;
+    width: 100%;
+    min-height: var(--hit);
+    background: var(--paper);
+    border: 1px solid var(--edge);
+    border-radius: 0.6rem;
+  }
+  .pair a {
+    color: var(--brand);
+  }
+</style>

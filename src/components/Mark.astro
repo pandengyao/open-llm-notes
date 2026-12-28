@@ -1,0 +1,16 @@
+---
+import Fire from '../assets/models-icon.svg';
+import Stack from '../assets/structure-icon.svg';
+import Tools from '../assets/systems-icon.svg';
+import Star from '../assets/post-training-icon.svg';
+import Bubble from '../assets/agent-icon.svg';
+import type { SectionId } from '../data/catalog';
+interface Props {
+  id: SectionId;
+}
+const Symbol = { models: Fire, structure: Stack, systems: Tools, 'post-training': Star, agent: Bubble }[
+  Astro.props.id
+];
+---
+
+<Symbol class="mark" aria-hidden="true" />

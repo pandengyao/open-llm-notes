@@ -1,0 +1,20 @@
+---
+import Shell from '../../components/Shell.astro';
+import { href } from '../../lib/url';
+import { library } from '../../lib/edition';
+const articles = library('en');
+---
+
+<Shell title="Open LLM Notes" locale="en">
+  <h1>Open LLM Notes</h1>
+  {articles.length ? (
+    <nav class="jump">
+      {articles.map((a) => (
+        <a href={href(a.path)}>{a.title}</a>
+      ))}
+    </nav>
+  ) : (
+    <p>No English articles have been published yet.</p>
+  )}
+  <a href={href()}>Browse the Chinese directory →</a>
+</Shell>

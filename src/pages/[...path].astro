@@ -1,0 +1,79 @@
+---
+import Shell from '../components/Shell.astro';
+import Article from '../components/Article.astro';
+import Atlas from '../components/Atlas.astro';
+import Mark from '../components/Mark.astro';
+import Shelf from '../components/Shelf.astro';
+import { sections, entries, redirects, type Section, type Entry } from '../data/catalog';
+import { documentFor, isLive } from '../lib/edition';
+import { href } from '../lib/url';
+import type { Locale } from '../i18n';
+interface Props {
+  section?: Section;
+  entry?: Entry;
+  redirect?: string;
+  locale?: Locale;
+}
+export function getStaticPaths() {
+  return [
+    ...sections.map((section) => ({ params: { path: section.id }, props: { section } })),
+    ...entries.flatMap((entry) => {
+      const section = sections.find((s) => s.id === entry.section);
+      const path = entry.path.slice(0, -1);
+      return [
+        { params: { path }, props: { section, entry } },
+        ...(documentFor(entry.id, 'en')
+          ? [{ params: { path: 'en/' + path }, props: { entry, section, locale: 'en' } }]
+          : []),
+      ];
+    }),
+    ...redirects.map((r) => ({ params: { path: r.from.slice(0, -1) }, props: { redirect: r.to } })),
+  ];
+}
+const { section, entry, redirect, locale = 'zh' } = Astro.props;
+if (redirect) return Astro.redirect(href(redirect), 301);
+if (!section) throw new Error('Unknown section');
+const title = entry
+  ? (documentFor(entry.id, locale)?.frontmatter.title ?? entry.title)
+  : section.title + '总览';
+const other = entry
+  ? locale === 'en'
+    ? entry.path
+    : documentFor(entry.id, 'en')
+      ? 'en/' + entry.path
+      : undefined
+  : undefined;
+---
+
+<Shell
+  section={section}
+  current={entry?.id}
+  title={title}
+  noindex={!!entry && !isLive(entry.id, locale)}
+  {locale}
+  {other}
+>
+  {entry ? (
+    <Article {entry} {locale} />
+  ) : (
+    <>
+      <nav class="crumb" aria-label="知识路径">
+        <a href={href()}>首页</a> / {section.title}
+      </nav>
+      <h1 class="headline">
+        <Mark id={section.id} />
+        {section.title}总览
+      </h1>
+      {section.id === 'models' ? (
+        <Shelf />
+      ) : (
+        <nav class="jump" aria-label="栏目分组">
+          {section.groups.map((g) => (
+            <a href={'#' + g.id}>{g.title}</a>
+          ))}
+        </nav>
+      )}
+      <Atlas section={section.id} />
+    </>
+  )}
+</Shell>

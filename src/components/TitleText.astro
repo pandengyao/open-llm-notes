@@ -1,0 +1,19 @@
+---
+import type { Locale } from '../i18n';
+
+interface Props {
+  text: string;
+  locale: Locale;
+}
+
+const { text, locale } = Astro.props;
+// Let parallel Chinese phrases wrap without adding spaces to headings or copied text.
+const parts = locale === 'zh' ? text.split(/(?=与)/u) : [text];
+---
+
+{parts.map((part, i) => (
+  <>
+    {i > 0 && <wbr />}
+    {part}
+  </>
+))}

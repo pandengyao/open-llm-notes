@@ -1,0 +1,28 @@
+---
+import { plate } from '../lib/plates';
+interface Props {
+  id: string;
+}
+---
+
+<svg
+  viewBox="0 0 216 116"
+  aria-hidden="true"
+  fill="none"
+  stroke="var(--stroke)"
+  stroke-width="1.9"
+  stroke-linejoin="round"
+  stroke-linecap="round"
+  class="plate"
+  set:html={plate(Astro.props.id)}
+/>
+<style>
+  .plate {
+    display: block;
+    width: 100%;
+    height: auto;
+    max-height: 10rem;
+    padding: 0.8rem;
+    align-self: center;
+  }
+</style>

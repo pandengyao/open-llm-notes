@@ -1,0 +1,130 @@
+.reader {
+  max-width: 72ch;
+  margin-inline: auto;
+  font-size: clamp(1rem, 0.95rem + 0.15vw, 1.1rem);
+  overflow-wrap: anywhere;
+}
+.reader h1 {
+  font-size: clamp(1.65rem, 3vw, 2.3rem);
+}
+.reader:lang(zh) :is(h1, .neighbors a) {
+  word-break: keep-all;
+  line-break: strict;
+  text-wrap: balance;
+}
+.reader .pending {
+  font-size: 1.1rem;
+  color: var(--soft);
+  padding-block: 2rem 3.8rem;
+}
+.neighbors {
+  border-top: 1px solid var(--line);
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+.neighbors a {
+  padding: 1rem 0;
+  color: var(--brand);
+  font-size: 1rem;
+  text-wrap: pretty;
+}
+.neighbors small {
+  display: block;
+  color: var(--soft);
+  margin-bottom: 0.35rem;
+}
+.next {
+  grid-column: 2;
+  text-align: right;
+}
+.prose {
+  line-height: 1.9;
+  margin: 2rem 0 3rem;
+}
+.prose p {
+  margin: 1.2em 0;
+}
+.prose h2,
+.sources h2 {
+  margin-top: 2.2rem;
+  font-size: 1.46em;
+}
+.prose h3 {
+  margin-top: 1.6rem;
+}
+.prose a,
+.sources a,
+.outline a {
+  color: var(--brand);
+  text-decoration: underline;
+  text-underline-offset: 0.26em;
+}
+.outline {
+  display: grid;
+  gap: 0.4rem;
+  padding-inline-start: 1rem;
+  border-inline-start: 2px solid var(--line);
+  margin-top: 1.6rem;
+  font-size: 0.95rem;
+}
+.outline .sub {
+  padding-inline-start: 0.8rem;
+}
+.prose figure {
+  margin: 2rem 0;
+  overflow: auto;
+}
+.prose :is(img, svg) {
+  max-width: 100%;
+  height: auto;
+}
+.prose figcaption {
+  font-size: 0.9rem;
+  line-height: 1.7;
+  color: var(--soft);
+  text-align: justify;
+  text-align-last: center;
+  margin-top: 0.55rem;
+}
+.prose pre,
+.prose .katex-display,
+.prose table {
+  display: block;
+  max-width: 100%;
+  overflow: auto;
+  padding: 0.75rem 0.5rem;
+  overscroll-behavior-inline: contain;
+}
+.prose code {
+  font: 0.91em/1.7 var(--mono);
+}
+.prose pre {
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+  padding: 1rem;
+}
+.prose :is(td, th) {
+  min-width: 8rem;
+  text-align: left;
+  padding: 0.45rem 0.75rem;
+  border-bottom: 1px solid var(--line);
+}
+.prose table {
+  border-collapse: collapse;
+}
+.sources {
+  margin: 2rem 0;
+  font-size: 0.94rem;
+}
+.sources li {
+  margin-block: 0.55rem;
+}
+.review {
+  color: var(--soft);
+}
+html[data-theme='dark'] .prose .astro-code,
+html[data-theme='dark'] .prose .astro-code span {
+  color: var(--shiki-dark) !important;
+  background-color: var(--shiki-dark-bg) !important;
+}

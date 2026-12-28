@@ -1,0 +1,50 @@
+---
+import { featured } from '../lib/profiles';
+import { href } from '../lib/url';
+import Glass from '../assets/glass.svg';
+---
+
+<section class="shelf">
+  <Glass class="glass" />
+  <div>
+    <h2>精选模型</h2>
+    {featured.length ? (
+      <nav class="jump">
+        {featured.map((m) => (
+          <a href={href(m.path)}>{m.title}</a>
+        ))}
+      </nav>
+    ) : (
+      <p>暂无精选模型</p>
+    )}
+  </div>
+  <a href={href('compare/')}>模型对比 →</a>
+</section>
+<style>
+  .shelf {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    flex-wrap: wrap;
+    margin: 1rem 0 2rem;
+    padding: 1.4rem 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .shelf h2 {
+    font-size: 1.2rem;
+  }
+  .shelf p {
+    color: var(--soft);
+    margin: 0;
+    font-size: 0.9rem;
+  }
+  .shelf > a {
+    margin-left: auto;
+    color: var(--brand);
+    padding: 0.65rem 0;
+  }
+  .glass {
+    width: clamp(3rem, 10vw, 5.8rem);
+    height: auto;
+  }
+</style>
