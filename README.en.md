@@ -4,17 +4,17 @@
 
 A technical notebook built around a shared catalog. A diagram, a section link and a search result all lead to one topic. There is no prescribed reading order.
 
-The catalog has **63 topics and 0 published articles**. `ToDo` means there is no public manuscript yet. Cover drawings identify topics; they are not model configurations or experimental results. Only reviewed, published articles appear in `knowledge.json`.
+The catalog has **64 topics and 0 published articles**. `ToDo` means there is no public manuscript yet. Cover drawings identify topics; they are not model configurations or experimental results. Only reviewed, published articles appear in `knowledge.json`.
 
 | Section | Topics | Route |
 | --- | ---: | --- |
 | Featured models | 8 | `models/` |
-| Architecture | 17 | `structure/` |
+| Architecture | 18 | `structure/` |
 | Systems | 13 | `systems/` |
 | Post-training | 7 | `post-training/` |
 | Agent | 18 | `agent/` |
 
-The home page shows 55 technical topics. Eight model titles are listed separately under Models, with no published profiles available for comparison yet. Of the 34 redirects, 33 lead to consolidated topics (including `vit/` to `vlm/`) and `models/files/` leads to the model overview. None count as topics. The `/en/` entry lists only independently reviewed English articles.
+The home page shows 56 technical topics in 19 groups, with Transformer first under Architecture. Eight model titles are listed separately under Models, with no published profiles available for comparison yet. Of the 34 redirects, 33 lead to consolidated topics (including `vit/` to `vlm/`) and `models/files/` leads to the model overview. None count as topics. The `/en/` entry lists only independently reviewed English articles.
 
 ## Browse and search
 

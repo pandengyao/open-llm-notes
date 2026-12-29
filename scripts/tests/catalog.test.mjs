@@ -36,6 +36,7 @@ test('five stable sections, one position per topic and no collisions with earlie
     }
     for (const e of topics) {
       assert.ok(e.nav.trim() && e.title.trim());
+      for (const label of [e.nav, e.title]) assert.doesNotMatch(label, /[\r\n\u00ad\u00a0\p{Cf}]/u);
       assert.equal(e.path, pathFor(e.section, e.id));
       for (const slug of [e.id, ...e.aliases]) assert.match(slug, /^[a-z0-9]+(?:[.-][a-z0-9]+)*$/);
     }
@@ -79,6 +80,12 @@ test('merged topics retain one canonical reading destination per concept', () =>
       .find((sec) => sec.id === s)
       .groups.find((g) => g.id === id)
       .items.map((e) => e.id);
+  assert.deepEqual(inGroup('structure', 'input'), [
+    'transformer',
+    'tokenizer',
+    'embedding',
+    'ngram-embedding',
+  ]);
   assert.deepEqual(inGroup('structure', 'attention'), [
     'attention',
     'position-encoding',
@@ -88,15 +95,34 @@ test('merged topics retain one canonical reading destination per concept', () =>
     'linear-attention',
   ]);
   assert.deepEqual(inGroup('structure', 'norm'), ['residual', 'rmsnorm']);
-  assert.deepEqual(inGroup('structure', 'ffn'), ['swiglu', 'moe', 'ngram-embedding']);
+  assert.deepEqual(inGroup('structure', 'ffn'), ['swiglu', 'moe']);
   assert.deepEqual(inGroup('structure', 'multimodal'), ['vlm', 'omni']);
-  assert.deepEqual(inGroup('agent', 'coding'), [
-    'codex-cli',
-    'claude-code',
-    'deepseek-harness',
+  assert.equal(entries.find((e) => e.id === 'attention').anchor, 'topic-attention');
+  assert.deepEqual(
+    sections.find((s) => s.id === 'systems').groups.map((g) => g.id),
+    ['schedule', 'kv', 'distributed', 'acceleration', 'precision'],
+  );
+  assert.deepEqual(inGroup('post-training', 'preference'), ['reward-model', 'rlvr-prm']);
+  assert.deepEqual(inGroup('post-training', 'feedback'), ['ppo-gae', 'rloo', 'agent-rl']);
+  assert.deepEqual(inGroup('agent', 'tools'), [
+    'agent-loop',
+    'function-calling',
+    'mcp',
+    'agent-harness',
+    'hooks',
     'permissions-and-sandbox',
   ]);
-  assert.ok(inGroup('agent', 'orchestration').includes('agent-harness'));
+  assert.deepEqual(inGroup('agent', 'coding'), ['codex-cli', 'claude-code', 'deepseek-harness']);
+  assert.deepEqual(inGroup('agent', 'orchestration'), ['task-planning', 'subagent']);
+});
+
+test('implementation examples have question titles but plain product names in the sidebar', () => {
+  const examples = entries.filter((e) => e.group === 'coding' && e.section === 'agent');
+  assert.deepEqual(
+    examples.map((e) => e.nav),
+    ['Codex CLI', 'Claude Code', 'DeepSeek Harness'],
+  );
+  for (const e of examples) assert.equal(e.title, `${e.nav} 是怎么工作的？`);
 });
 
 test('the visual encoder and fusion share one title, bookmark and reading position', () => {
@@ -107,8 +133,8 @@ test('the visual encoder and fusion share one title, bookmark and reading positi
   assert.equal(visual.title, '视觉语言模型：从 ViT 到图文融合');
   assert.ok(visual.keepAliasAnchor && visual.aliases[0] === 'vit');
   assert.ok(visual.keywords.includes('视觉编码'));
-  assert.equal(omni.nav, 'Omni');
-  assert.equal(omni.title, '全模态模型：视觉、语音与文本');
+  assert.equal(omni.nav, '全模态模型');
+  assert.equal(omni.title, '全模态模型：文本、图像与音频');
 });
 
 test('every cover has distinct geometry, semantic paints and no scripts or baked-in text', () => {

@@ -3,6 +3,7 @@ import { directory, isLive } from '../lib/edition';
 import { href } from '../lib/url';
 import { ui } from '../i18n';
 import Lens from '../assets/search.svg';
+import TitleText from './TitleText.astro';
 const t = ui.zh;
 ---
 
@@ -38,7 +39,9 @@ const t = ui.zh;
         data-groups={[e.sectionTitle, e.groupTitle].join('|')}
         hidden
       >
-        <span>{e.title}</span>
+        <span>
+          <TitleText text={e.title} locale="zh" />
+        </span>
         <small>
           {e.sectionTitle}
           {!isLive(e.id) && ' · ' + t.pending}

@@ -261,7 +261,10 @@ dialog::backdrop,
   line-height: 1.45;
   border-radius: 0.6rem;
 }
-.matches a span {
+.matches a > span {
+  word-break: keep-all;
+  line-break: strict;
+  text-wrap: balance;
   overflow-wrap: anywhere;
 }
 .matches a[data-active] {

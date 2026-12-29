@@ -28,3 +28,8 @@ This ledger explains editorial decisions; it does not grant publication. The mac
 ## Language switch · 2026-12-29
 
 - **Resolved — consistent placement.** The masthead now keeps a single language link immediately before the theme button, superseding the publication-dependent placement above. On narrow screens the wordmark adapts to the available space rather than moving the link to the footer. Paired articles still switch directly; otherwise `EN` opens `/en/`. The comparison and editorial gates are unchanged.
+
+## Chinese catalog · 2026-12-29
+
+- **Resolved — scope and grouping.** Add `transformer/` as an architecture overview, group N-gram embeddings with inputs and put scheduling before cache management. Group process supervision with preferences and rewards, policy optimization with multi-turn decisions, and the harness and sandbox with tool execution. Keep the existing paths, aliases and fragment IDs, including the two distinct attention targets and the `#vit` bookmark.
+- **Resolved — full titles and short labels.** Cards, headings and search use the catalog title. The three Agent product questions retain the space after the product name, without a colon. The sidebar uses the short name; earlier names remain searchable, including subagent terminology. Optional line breaks do not change copied titles. These are planned topics only, not manuscript reviews.

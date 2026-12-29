@@ -80,6 +80,19 @@ const covers: Record<string, () => string> = {
     path('M108 65L73 104 61 90Z', 'purple') +
     path('M108 65L143 104 155 90Z', 'amber') +
     path('M26 17L108 65 190 17M108 65L101 38M108 65L115 38'),
+  transformer: () =>
+    rect(14, 21, 24, 18, 'blue') +
+    rect(14, 49, 24, 18, 'green') +
+    rect(14, 77, 24, 18, 'amber') +
+    path('M38 30H77M38 58H77M38 86H77') +
+    rect(85, 10, 56, 76, 'blue', 7) +
+    rect(76, 20, 56, 76, 'green', 7) +
+    rect(67, 30, 56, 76, 'paper', 7) +
+    path('M79 47h32m-32 10h22m-22 20h32m-32 10h22') +
+    arrow(141, 58, 21) +
+    rect(171, 34, 33, 10, 'amber', 3) +
+    rect(171, 53, 21, 10, 'blue', 3) +
+    rect(171, 72, 11, 10, 'blue', 3),
   tokenizer: () =>
     rect(20, 16, 176, 26, 'paper') +
     path('M38 29h15m6 0h10m8 0h30m8 0h17m7 0h39M49 47v14m45-14v14m54-14v14') +

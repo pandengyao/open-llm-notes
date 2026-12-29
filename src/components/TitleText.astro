@@ -7,13 +7,23 @@ interface Props {
 }
 
 const { text, locale } = Astro.props;
-// Let parallel Chinese phrases wrap without adding spaces to headings or copied text.
-const parts = locale === 'zh' ? text.split(/(?=与)/u) : [text];
+// Offer phrase boundaries without adding spaces to the title or copied text.
+const boundary = /(?<=[：，、与]|省掉|回答中)|(?=到|如何|有哪些|可以|保留|分开|的两种|能省|是怎么)/u;
+const parts = locale === 'zh' ? text.split(boundary) : [text];
+// Keep short mixed-script units such as “在线 Softmax” together when they fit.
+const mixedUnit = /^\p{Script=Han}{1,2} [a-z]/iu;
 ---
 
 {parts.map((part, i) => (
   <>
     {i > 0 && <wbr />}
-    {part}
+    {locale === 'zh' && mixedUnit.test(part) ? <span class="unit">{part}</span> : part}
   </>
 ))}
+<style>
+  .unit {
+    display: inline-block;
+    max-width: 100%;
+    white-space: pre-wrap;
+  }
+</style>

@@ -47,6 +47,10 @@ LAYOUT = """() => {
         if (!r.width || !r.height || r.x < 0 || r.y < 0 || r.x+r.width > box.width ||
             r.y+r.height > box.height || card.scrollWidth > card.clientWidth + 1)
             failures.push('cover: ' + card.dataset.id);
+        const caption = card.querySelector('.caption');
+        if (card.closest('[data-domain]').dataset.domain !== 'models' &&
+            caption.textContent.trim() !== card.getAttribute('aria-label'))
+            failures.push('caption does not preserve the title: ' + card.dataset.id);
     }
     return failures;
 }"""

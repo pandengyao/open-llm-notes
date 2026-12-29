@@ -124,9 +124,11 @@ def verify():
             return ranks.get(entry['id'], float('inf'))
         return float('inf')
     topics = {BASE + e['path']: e for e in sorted(data['entries'], key=rank)}
-    model_urls = [path for path, e in topics.items() if e['section'] == 'models']
     overview = BASE + 'models/'
     sections = [BASE + s['id'] + '/' for s in data['sections']]
+    owners = {path: BASE + e['section'] + '/' for path, e in topics.items()}
+    members = {section: [path for path, owner in owners.items() if owner == section]
+               for section in sections}
     approved = json.loads((ROOT / 'src/data/reviews.json').read_text())
     if index['base'] != BASE or len(live) != len(index['articles']):
         errors.append('index: invalid base or duplicate entries')
@@ -169,16 +171,18 @@ def verify():
                 errors.append(f'{url}: inconsistent tabs or search routes')
         if url in sections and page.jump:
             errors.append(f'{url}: duplicate group navigation')
-        if url in model_urls or url in (overview, BASE + 'compare/'):
-            if page.sidebar != [overview, *model_urls]:
-                errors.append(f'{url}: wrong model sidebar order or duplicate entries')
+        section = overview if url == BASE + 'compare/' else owners.get(url, url)
+        if section in members:
+            peers = members[section]
+            if page.sidebar != [section, *peers]:
+                errors.append(f'{url}: wrong sidebar order or duplicate entries')
             if page.selected != ([] if url == BASE + 'compare/' else [url]):
-                errors.append(f'{url}: wrong model selection')
-        if url in model_urls:
-            i = model_urls.index(url)
-            neighbors = [model_urls[j] for j in (i-1, i+1) if 0 <= j < len(model_urls)]
-            if page.neighbors != neighbors:
-                errors.append(f'{url}: wrong model neighbors')
+                errors.append(f'{url}: wrong sidebar selection')
+            if url in topics:
+                i = peers.index(url)
+                neighbors = [peers[j] for j in (i-1, i+1) if 0 <= j < len(peers)]
+                if page.neighbors != neighbors:
+                    errors.append(f'{url}: wrong topic neighbors')
         if url in sections and (page.noindex or page.current != [url]):
             errors.append(f'{url}: blocked or inactive section')
         if url in topics and topics[url]['section'] != 'models':

@@ -58,3 +58,21 @@ test('in-title queries can span words inside one field but not join unrelated wo
   assert.equal(searchRank('kv', ['K', 'V'], []), -1);
   assert.equal(searchRank('clip notes', ['clip'], ['notes']), -1);
 });
+
+test('slugs, planned labels and former names lead to the same topic', () => {
+  for (const e of entries) {
+    for (const term of [e.title, e.nav, e.id, ...e.aliases]) assert.equal(results(term)[0], e.id, term);
+  }
+  for (const [term, id] of [
+    ['前向传播', 'transformer'],
+    ['注意力', 'attention'],
+    ['长上下文', 'position-encoding'],
+    ['全模态模型：视觉、语音与文本', 'omni'],
+    ['Agentic RL', 'agent-rl'],
+    ['Agent', 'agent-loop'],
+    ['子智能体协作', 'subagent'],
+    ['Subagent 与多智能体协作', 'subagent'],
+    ['多智能体协作', 'subagent'],
+  ])
+    assert.equal(results(term)[0], id, term);
+});
