@@ -24,3 +24,7 @@ This ledger explains editorial decisions; it does not grant publication. The mac
 - **Resolved — repeated controls.** The four home headings are the section links. Five tabs use color without underlines. Section titles no longer repeat the breadcrumb or overview suffix. The rail has a single overview link; the mobile directory opens from the masthead. English and comparison shortcuts depend on published content, not reserved titles. Direct routes remain valid.
 - **Resolved — search intent.** Empty input has no destination. Rank catalog fields separately before section context, retaining in-title phrases across separators without joining the end of a name to its version. The tab remembers one clearable query. A single selected result follows keyboard focus and Enter.
 - **Resolved — reading position.** A home card click can return to the same card. Other entries retain the section fallback. Rail positions are per tab, section and layout. An open drawer uses one transient history entry; a selected link replaces it. No content or review state changed.
+
+## Language switch · 2026-12-29
+
+- **Resolved — consistent placement.** The masthead now keeps a single language link immediately before the theme button, superseding the publication-dependent placement above. On narrow screens the wordmark adapts to the available space rather than moving the link to the footer. Paired articles still switch directly; otherwise `EN` opens `/en/`. The comparison and editorial gates are unchanged.

@@ -166,6 +166,9 @@ footer,
 .actions .lang:hover {
   background: var(--wash);
 }
+.actions .lang:focus-visible {
+  outline-offset: -2px;
+}
 [data-theme='light'] .moon,
 [data-theme='dark'] .sun {
   display: none;
@@ -333,7 +336,6 @@ main {
   padding-right: var(--hit);
 }
 #menu,
-footer .compact,
 .close-drawer,
 .scrim {
   display: none;
@@ -588,6 +590,7 @@ footer a:hover,
   }
   .topbar {
     padding-inline: clamp(0.5rem, 2.6vw, 1rem);
+    container-type: inline-size;
   }
   .actions {
     gap: 0;
@@ -602,6 +605,14 @@ footer a:hover,
   }
   .matches small {
     font-size: 0.8125rem;
+  }
+}
+/* Size the wordmark in the space left after the scrollbar, gutters and four touch targets. */
+@container (max-width: 21.5rem) {
+  .with-side .logo {
+    font-size: clamp(0.6875rem, (100cqi - 4 * var(--hit) - 0.5rem) / 9.6, 4.3vw);
+    gap: 0.2em;
+    letter-spacing: -0.045em;
   }
 }
 .github {
@@ -635,15 +646,5 @@ footer span {
   }
   footer span {
     gap: 0.7rem;
-  }
-}
-
-/* Keep the paired edition accessible when four actions cannot fit beside the wordmark. */
-@media (max-width: 23rem) {
-  .with-side .actions .lang {
-    display: none;
-  }
-  footer .compact {
-    display: inline;
   }
 }

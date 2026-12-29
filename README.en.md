@@ -18,7 +18,7 @@ The home page shows 55 technical topics. Eight model titles are listed separatel
 
 ## Browse and search
 
-Open a section through its icon or name. On smaller screens use the directory button at the top right. Following a home card gives the article a link back to that card. Use `/` or `Ctrl/⌘ + K` for search, arrow keys to select and Enter to open. Only the latest query stays in the tab and can be cleared. The English entry currently lives in the footer. The comparison link appears once at least two model profiles with sourced configuration data are published.
+Open a section through its icon or name. On smaller screens use the directory button at the top right. Following a home card gives the article a link back to that card. Use `/` or `Ctrl/⌘ + K` for search, arrow keys to select and Enter to open. Only the latest query stays in the tab and can be cleared. Use `EN` / `中文` just left of the theme button at the top right to switch between editions of an article. Without an English counterpart, `EN` opens the English home page. The comparison link appears once at least two model profiles with sourced configuration data are published.
 
 ## Run locally
 

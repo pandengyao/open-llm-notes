@@ -24,6 +24,8 @@ class Page(HTMLParser):
     def __init__(self, text):
         super().__init__()
         self.links = []
+        self.switches = []
+        self.in_mast = False
         self.home_cards = []
         self.home_returns = []
         self.anchors = set()
@@ -45,6 +47,8 @@ class Page(HTMLParser):
     def handle_starttag(self, name, attributes):
         attrs = dict(attributes)
         classes = (attrs.get('class') or '').split()
+        if name == 'header':
+            self.in_mast = 'mast' in classes
         if name == 'nav':
             self.in_side = 'side' in classes
             self.in_neighbors = 'neighbors' in classes
@@ -57,6 +61,10 @@ class Page(HTMLParser):
             url = attrs.get('href')
             if not url:
                 self.problems.append('link without destination')
+            if 'lang' in classes:
+                self.switches.append((url, attrs.get('hreflang')))
+                if not self.in_mast or not attrs.get('aria-label'):
+                    self.problems.append('language link outside masthead or missing label')
             if self.in_side:
                 self.sidebar.append(url)
                 if attrs.get('aria-current') == 'page':
@@ -93,6 +101,8 @@ class Page(HTMLParser):
                 self.links.append(attrs[key])
 
     def handle_endtag(self, name):
+        if name == 'header':
+            self.in_mast = False
         if name == 'nav':
             self.tab = self.in_side = self.in_neighbors = False
         if name == 'div':
@@ -147,10 +157,16 @@ def verify():
             if not page.noindex or page.redirect != aliases[url] or page.body:
                 errors.append(f'{url}: invalid redirect')
         elif url.startswith(BASE + 'en/'):
+            if page.switches != [(BASE + url.removeprefix(BASE + 'en/'), 'zh-CN')]:
+                errors.append(f'{url}: expected one link to the Chinese edition')
             if page.tabs or page.search:
                 errors.append(f'{url}: Chinese navigation leaked into English')
-        elif page.tabs != sections or page.search != list(topics):
-            errors.append(f'{url}: inconsistent tabs or search routes')
+        else:
+            counterpart = BASE + 'en/' + url.removeprefix(BASE)
+            if page.switches != [(counterpart if counterpart in live else BASE + 'en/', 'en')]:
+                errors.append(f'{url}: expected one link to the English edition or its home page')
+            if page.tabs != sections or page.search != list(topics):
+                errors.append(f'{url}: inconsistent tabs or search routes')
         if url in sections and page.jump:
             errors.append(f'{url}: duplicate group navigation')
         if url in model_urls or url in (overview, BASE + 'compare/'):

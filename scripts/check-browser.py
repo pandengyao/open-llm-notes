@@ -11,11 +11,22 @@ LAYOUT = """() => {
     const failures = [];
     const all = (s) => [...document.querySelectorAll(s)];
     if (document.documentElement.scrollWidth > innerWidth) failures.push('horizontal overflow');
+    const language = document.querySelector('.actions > a.lang');
+    const english = document.documentElement.lang === 'en';
+    if (all('.lang').length !== 1 || language?.nextElementSibling?.id !== 'theme' ||
+        !language.previousElementSibling?.matches('.github') ||
+        language.innerText.trim() !== (english ? '中文' : 'EN') || !language.offsetWidth)
+        failures.push('expected a single visible language link before the theme control');
+    const wordmark = document.createRange();
+    wordmark.selectNodeContents(document.querySelector('.logo'));
+    if (wordmark.getBoundingClientRect().right > document.querySelector('.actions').getBoundingClientRect().left)
+        failures.push('wordmark overlaps header controls');
     const header = all('.logo,.tabbar a,.actions > button,.actions > a');
     for (const item of header.filter(e => e.offsetWidth)) {
         const r = item.getBoundingClientRect();
         const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
-        if (!item.contains(hit) || r.right > innerWidth || r.left < 0 || r.height < 43.9)
+        if (!item.contains(hit) || r.right > innerWidth || r.left < 0 || r.height < 43.9 ||
+            (item.parentElement.matches('.actions') && r.width < 44))
             failures.push('header target: ' + item.outerHTML.slice(0, 60));
     }
     if (document.querySelector('.strip')) failures.push('redundant directory strip');
@@ -40,7 +51,7 @@ LAYOUT = """() => {
     return failures;
 }"""
 FRAMES = """async () => {
-    const nodes = [...document.querySelectorAll('.mast,.family:first-child .card,#menu,.section-heading')];
+    const nodes = [...document.querySelectorAll('.mast,.logo,.lang,.family:first-child .card,#menu,.section-heading')];
     const frames = new Set();
     for (let i=0; i<36; i++) {
         await new Promise(requestAnimationFrame);
@@ -264,15 +275,18 @@ def exercise(browser, base, width, theme, shots):
         ready()
         click('.crumb a:first-child')
         expect(locate(f'.card[data-id="{topic}"]:target')).to_be_in_viewport()
-    # Empty English editions are reachable in the footer. A paired page may switch directly.
+    # Both home pages always expose the other edition in the masthead.
     click('.logo')
     expect(page).to_have_url(base)
-    expect(locate('.lang:visible')).to_have_count(1)
-    click('.lang:visible')
+    locate('#theme').focus()
+    page.keyboard.press('Shift+Tab')
+    expect(locate('.actions .lang')).to_be_focused()
+    assert locate('.lang').evaluate("el=>el.matches(':focus-visible') && getComputedStyle(el).outlineStyle !== 'none'")
+    page.keyboard.press('Enter')
     expect(page).to_have_url(base + 'en/')
     ready()
     expect(locate('html')).to_have_attribute('lang', 'en')
-    click('.lang:visible')
+    click('.actions .lang')
     expect(page).to_have_url(base)
     click('footer a[href$="contribute/"]')
     expect(page).to_have_url(base + 'contribute/')
@@ -294,6 +308,15 @@ def main():
         args.shots.mkdir(parents=True, exist_ok=True)
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(channel=args.channel)
+        # A desktop scrollbar can leave less room for the wordmark than a phone at the same width.
+        narrow = browser.new_page()
+        narrow.goto(args.base.rstrip('/') + '/structure/')
+        narrow.evaluate('document.fonts.ready')
+        for width in (320, 360, 368, 375):
+            narrow.set_viewport_size({'width': width, 'height': 812})
+            failures = narrow.evaluate(LAYOUT)
+            assert not failures, (width, 'narrow desktop', failures)
+        narrow.close()
         for width in VIEWPORTS:
             for theme in ['light', 'dark']:
                 exercise(browser, args.base.rstrip('/') + '/', width, theme, args.shots)
