@@ -5,7 +5,6 @@ import Dash from '../assets/dash.svg';
 import Hello from '../assets/hello.svg';
 import Mark from '../components/Mark.astro';
 import Atlas from '../components/Atlas.astro';
-import { library } from '../lib/edition';
 import { sections } from '../data/catalog';
 import { href } from '../lib/url';
 import { ui } from '../i18n';
@@ -19,9 +18,6 @@ import { ui } from '../i18n';
       <Dash class="dash" />
     </h1>
     <Hello class="hello" />
-    <span class="status">
-      {library('zh').length ? `已发布 ${library('zh').length} 篇` : '选题目录 · 正文待写'}
-    </span>
   </header>
   <div id="contents">
     {sections
@@ -40,23 +36,11 @@ import { ui } from '../i18n';
   </div>
 </Shell>
 <style>
-  .status {
-    margin-left: auto;
-    color: var(--soft);
-    font-size: 0.88rem;
-  }
   .welcome {
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
     gap: 1%;
     margin-bottom: clamp(1.7rem, 3.2vw, 3rem);
-  }
-  @media (max-width: 44rem) {
-    .status {
-      flex: 0 0 100%;
-      margin-top: 1rem;
-    }
   }
   h1 {
     position: relative;
