@@ -1,6 +1,13 @@
 // One topic, one route. Aliases never get cards, neighbors or search results of their own.
 export type SectionId = 'models' | 'structure' | 'systems' | 'post-training' | 'agent';
-export type Topic = { id: string; title: string; nav: string; aliases: string[]; keywords: string[] };
+export type Topic = {
+  id: string;
+  title: string;
+  nav: string;
+  aliases: string[];
+  keywords: string[];
+  keepAliasAnchor?: boolean;
+};
 export type Group = { id: string; title: string; items: Topic[] };
 export type Section = { id: SectionId; title: string; groups: Group[]; redirects?: string[] };
 const topic = (
@@ -109,9 +116,11 @@ export const sections: Section[] = [
       group(
         'multimodal',
         '多模态',
-        topic('vit', 'ViT：视觉编码'),
-        topic('vlm', 'VLM：视觉语言模型'),
-        topic('omni', 'Omni：全模态模型'),
+        {
+          ...topic('vlm', '视觉语言模型：从 ViT 到图文融合', ['vit'], ['视觉编码'], 'ViT 与 VLM'),
+          keepAliasAnchor: true,
+        },
+        topic('omni', '全模态模型：视觉、语音与文本', [], [], 'Omni'),
       ),
     ],
   },

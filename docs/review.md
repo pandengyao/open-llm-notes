@@ -14,3 +14,7 @@ This ledger explains editorial decisions; it does not grant publication. The mac
 - **Resolved — redundant navigation.** Removed the duplicate row of group shortcuts from the four technical overviews, not the headings, card targets, sidebar or home links. The shared jump style remains available to contribution and English pages.
 - **Resolved — model titles, not profiles.** Restored eight requested names and paths in the catalog as unwritten topics. The model overview, search, sidebar and article neighbors use one order. The previous file guide URL redirects to the overview; there is no associated article or search result. Paper-fold covers distinguish entries without implying architecture. The comparison entry stays separate from editorial selection.
 - **Pending verification — individual model content.** No checkpoint facts or approvals were imported. Feature order and comparison require sourced records and locale-specific publication. Any later content or selection decision needs a separate review.
+
+## Multimodal topics · 2026-12-29
+
+- **Resolved — one visual-language topic.** Treat visual encoding and image–text fusion as one topic at `vlm/`, followed by the separate `omni/` topic. `vit/` redirects to `vlm/`; the old `structure/#vit` bookmark targets the existing card caption. Both titles are unwritten, not reviewed articles.

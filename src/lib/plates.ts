@@ -178,17 +178,11 @@ const covers: Record<string, () => string> = {
       const x = 40 + 48 * i;
       return path(`M${x + 20} 74V43`) + rect(x, 16, 40, 26, (['green', 'amber', 'purple'] as Paint[])[i]);
     }),
-  vit: () =>
-    rect(19, 17, 83, 83, 'blue') +
-    circle(78, 36, 8, 'amber') +
-    path('M19 80L50 44 75 74 87 62 102 79V100H19Z', 'green') +
-    path('M47 17V100M74 17V100M19 45H102M19 72H102') +
-    arrow(111, 58, 20) +
-    matrix(140, 28, 3, 3, 21, (i) => (i === 2 ? 'green' : 'blue')),
   vlm: () =>
-    rect(15, 30, 73, 54, 'blue') +
-    path('M15 75L40 47 53 61 65 53 88 79V84H15Z', 'green') +
-    circle(70, 41, 6, 'amber') +
+    rect(15, 22, 72, 72, 'blue') +
+    path('M15 78L35 52 53 68 65 58 87 80V94H15Z', 'green') +
+    circle(75, 34, 6, 'amber') +
+    path('M39 22V94M63 22V94M15 46H87M15 70H87') +
     path('M94 59H117M105 48V70') +
     rect(126, 27, 76, 62, 'paper') +
     path('M138 44h51m-51 14h32m-32 14h43'),

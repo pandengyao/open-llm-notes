@@ -25,7 +25,11 @@ test('five stable sections, one position per topic and no collisions with earlie
     unique(s.groups.map((g) => g.id));
     const topics = entries.filter((e) => e.section === s.id);
     unique(topics.map((e) => e.nav));
-    unique([...s.groups.map((g) => g.id), ...topics.map((e) => e.anchor)]);
+    unique([
+      ...s.groups.map((g) => g.id),
+      ...topics.map((e) => e.anchor),
+      ...topics.filter((e) => e.keepAliasAnchor).map((e) => e.aliases[0]),
+    ]);
     for (const g of s.groups) {
       assert.ok(g.items.length);
       assert.ok(g.title.trim());
@@ -57,6 +61,7 @@ test('merged topics retain one canonical reading destination per concept', () =>
     'hyper-connections': 'residual',
     'qk-norm': 'rmsnorm',
     sampling: 'lm-head',
+    vit: 'vlm',
     'training-memory': 'parallelism',
     'paged-attention': 'kv-cache',
     hicache: 'radix-attention',
@@ -84,6 +89,7 @@ test('merged topics retain one canonical reading destination per concept', () =>
   ]);
   assert.deepEqual(inGroup('structure', 'norm'), ['residual', 'rmsnorm']);
   assert.deepEqual(inGroup('structure', 'ffn'), ['swiglu', 'moe', 'ngram-embedding']);
+  assert.deepEqual(inGroup('structure', 'multimodal'), ['vlm', 'omni']);
   assert.deepEqual(inGroup('agent', 'coding'), [
     'codex-cli',
     'claude-code',
@@ -91,6 +97,18 @@ test('merged topics retain one canonical reading destination per concept', () =>
     'permissions-and-sandbox',
   ]);
   assert.ok(inGroup('agent', 'orchestration').includes('agent-harness'));
+});
+
+test('the visual encoder and fusion share one title, bookmark and reading position', () => {
+  const structure = entries.filter((e) => e.section === 'structure');
+  const [previous, visual, omni] = structure.slice(-3);
+  assert.equal(previous.id, 'mtp');
+  assert.equal(visual.nav, 'ViT 与 VLM');
+  assert.equal(visual.title, '视觉语言模型：从 ViT 到图文融合');
+  assert.ok(visual.keepAliasAnchor && visual.aliases[0] === 'vit');
+  assert.ok(visual.keywords.includes('视觉编码'));
+  assert.equal(omni.nav, 'Omni');
+  assert.equal(omni.title, '全模态模型：视觉、语音与文本');
 });
 
 test('every cover has distinct geometry, semantic paints and no scripts or baked-in text', () => {

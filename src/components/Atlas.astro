@@ -29,7 +29,7 @@ const H = home ? 'h3' : 'h2';
             href={href(e.path)}
           >
             <Plate id={e.id} />
-            <span class="caption">
+            <span class="caption" id={!home && e.keepAliasAnchor ? e.aliases[0] : undefined}>
               {e.title.split('：').map((part, i) => (
                 <span class:list={{ suffix: i === 1 }}>
                   {i === 1 && <span class="sr-only">：</span>}
@@ -108,10 +108,10 @@ const H = home ? 'h3' : 'h2';
     color: var(--soft);
     margin-top: 0.12rem;
   }
-  .card:is(:target, :hover, :focus-visible) {
+  .card:is(:target, :has(> .caption:target), :hover, :focus-visible) {
     border-color: var(--accent);
   }
-  .card:is(:target, :hover, :focus-visible) .caption {
+  .card:is(:target, :has(> .caption:target), :hover, :focus-visible) .caption {
     color: var(--accent);
   }
   @container atlas (min-width:30rem) {

@@ -167,6 +167,11 @@ def verify():
                      if (e['section'] != 'models' if url == BASE else BASE + e['section'] + '/' == url)]
             if page.cards != cards:
                 errors.append(f'{url}: wrong card destinations, order or publication state')
+            if url in sections:
+                for path, _, _ in cards:
+                    entry = topics[path]
+                    if entry.get('keepAliasAnchor') and entry['aliases'][0] not in page.anchors:
+                        errors.append(f'{url}: missing previous card anchor for {path}')
         for link in page.links:
             target = urlsplit(urljoin(HOST + url, link))
             if target.netloc != urlsplit(HOST).netloc:
