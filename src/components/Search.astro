@@ -14,25 +14,29 @@ const t = ui.zh;
 <dialog id="search" aria-label={t.searchLabel}>
   <div class="query">
     <Lens />
-    <input type="search" aria-label={t.search} placeholder={t.prompt} autofocus autocomplete="off" />
-    <button data-close aria-label={t.close}>
+    <input
+      role="searchbox"
+      aria-controls="matches"
+      inputmode="search"
+      aria-label={t.search}
+      placeholder={t.prompt}
+      autofocus
+      autocomplete="off"
+    />
+    <button data-clear aria-label={t.clear} hidden>
       ×
     </button>
+    <button data-close>{t.cancel}</button>
   </div>
-  <div class="matches">
+  <div class="matches" id="matches" hidden>
     {directory.map((e) => (
       <a
+        id={`hit-${e.id}`}
         href={href(e.path)}
         data-domain={e.section}
-        data-terms={[
-          e.title,
-          e.nav,
-          e.sectionTitle,
-          e.groupTitle,
-          e.id,
-          ...e.aliases,
-          ...e.keywords,
-        ].join(' ')}
+        data-terms={[e.title, e.nav, e.id, ...e.aliases, ...e.keywords].join('|')}
+        data-groups={[e.sectionTitle, e.groupTitle].join('|')}
+        hidden
       >
         <span>{e.title}</span>
         <small>
@@ -47,33 +51,104 @@ const t = ui.zh;
   </div>
 </dialog>
 <script>
+  import { searchRank } from '../lib/search';
   const dialog = document.querySelector<HTMLDialogElement>('#search');
   if (dialog) {
     const input = dialog.querySelector('input')!;
-    const links = [...dialog.querySelectorAll('a')];
-    const norm = (s: string) => s.toLocaleLowerCase().replace(/[\s-]/gu, '');
-    const filter = () => {
-      const term = norm(input.value);
-      for (const link of links) link.hidden = !norm(link.dataset.terms!).includes(term);
-      dialog.querySelector('p')!.hidden = links.some((link) => !link.hidden);
-      dialog.querySelector('.matches')!.scrollTop = 0;
-    };
+    const trigger = document.querySelector<HTMLButtonElement>('#open-search')!;
+    const clear = dialog.querySelector<HTMLButtonElement>('[data-clear]')!;
+    const results = dialog.querySelector<HTMLElement>('.matches')!;
+    const empty = results.querySelector('p')!;
+    const entries = [...results.querySelectorAll('a')].map((link) => ({
+      link,
+      terms: link.dataset.terms!.split('|'),
+      groups: link.dataset.groups!.split('|'),
+    }));
+    const key = 'notes:query';
+    let composing = false;
+    let hits: HTMLAnchorElement[] = [];
+    let active: HTMLAnchorElement | undefined;
+    function highlight(next?: HTMLAnchorElement) {
+      active?.removeAttribute('data-active');
+      active = next;
+      active?.setAttribute('data-active', '');
+      if (active) input.setAttribute('aria-activedescendant', active.id);
+      else input.removeAttribute('aria-activedescendant');
+    }
+    function filter() {
+      const query = input.value.trim();
+      clear.hidden = !input.value;
+      results.hidden = !query;
+      for (const hit of hits) hit.hidden = true;
+      hits = query
+        ? entries
+            .map(({ link, terms, groups }) => ({ link, rank: searchRank(query, terms, groups) }))
+            .filter((item) => item.rank >= 0)
+            .sort((a, b) => a.rank - b.rank)
+            .map((item) => item.link)
+        : [];
+      for (const link of hits) {
+        link.hidden = false;
+        results.append(link);
+      }
+      empty.hidden = !query || hits.length > 0;
+      highlight(hits[0]);
+      results.scrollTop = 0;
+      try {
+        if (query) sessionStorage.setItem(key, input.value);
+        else sessionStorage.removeItem(key);
+      } catch {
+        /* Storage is optional. */
+      }
+    }
     const show = () => {
-      input.value = '';
+      try {
+        input.value = sessionStorage.getItem(key) ?? '';
+      } catch {}
       filter();
       dialog.showModal();
       input.focus();
+      input.select();
+      results.scrollTop = 0;
     };
-    const trigger = document.querySelector<HTMLButtonElement>('#open-search')!;
     trigger.addEventListener('click', show);
-    dialog.addEventListener('close', () => trigger.focus({ preventScroll: true }));
+    dialog.addEventListener('close', () => {
+      composing = false;
+      trigger.focus({ preventScroll: true });
+    });
     dialog.querySelector('[data-close]')!.addEventListener('click', () => dialog.close());
+    clear.addEventListener('click', () => {
+      input.value = '';
+      filter();
+      input.focus();
+    });
     dialog.addEventListener('click', (e) => {
       if (e.target === dialog || (e.target as Element).closest('a')) dialog.close();
     });
-    input.addEventListener('input', filter);
+    input.addEventListener('compositionstart', () => (composing = true));
+    input.addEventListener('compositionend', () => {
+      composing = false;
+      filter();
+    });
+    input.addEventListener('input', () => {
+      if (!composing) filter();
+    });
+    results.addEventListener('focusin', (e) => {
+      if (e.target instanceof HTMLAnchorElement) highlight(e.target);
+    });
+    results.addEventListener('pointermove', (e) => {
+      const link = (e.target as Element).closest('a');
+      if (link && e.pointerType === 'mouse' && document.activeElement === input) highlight(link);
+    });
     document.addEventListener('keydown', (e) => {
-      if (e.isComposing || e.defaultPrevented || document.querySelector('.drawer-open')) return;
+      if (
+        e.isComposing ||
+        composing ||
+        e.key === 'Process' ||
+        e.defaultPrevented ||
+        document.documentElement.classList.contains('drawer-open')
+      )
+        return;
       if (
         ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') ||
         (e.key === '/' &&
@@ -91,17 +166,21 @@ const t = ui.zh;
         dialog.close();
         return;
       }
-      const hits = links.filter((link) => !link.hidden);
-      const index = hits.indexOf(document.activeElement as HTMLAnchorElement);
       if (e.key === 'Enter' && e.target === input) {
         e.preventDefault();
-        hits[0]?.click();
+        active?.click();
+        return;
       }
-      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-        e.preventDefault();
-        const target = index + (e.key === 'ArrowDown' ? 1 : -1);
-        (target < 0 ? input : (hits[target] ?? input)).focus();
+      if (!active || !['ArrowDown', 'ArrowUp'].includes(e.key)) return;
+      e.preventDefault();
+      const delta = e.key === 'ArrowDown' ? 1 : -1;
+      const next = hits.indexOf(active) + delta;
+      if (next < 0 && document.activeElement !== input) {
+        input.focus();
+        highlight(hits[0]);
+        return;
       }
+      hits[(next + hits.length) % hits.length].focus();
     });
   }
 </script>

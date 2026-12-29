@@ -18,10 +18,18 @@ LAYOUT = """() => {
         if (!item.contains(hit) || r.right > innerWidth || r.left < 0 || r.height < 43.9)
             failures.push('header target: ' + item.outerHTML.slice(0, 60));
     }
-    const strip = document.querySelector('.strip');
-    if (strip?.offsetHeight && Math.abs(strip.getBoundingClientRect().top -
-        document.querySelector('.mast').getBoundingClientRect().bottom) > 1.1)
-        failures.push('header gap');
+    if (document.querySelector('.strip')) failures.push('redundant directory strip');
+    const menu = document.querySelector('#menu');
+    if (menu && Boolean(menu.offsetHeight) !== matchMedia('(max-width:64rem)').matches)
+        failures.push('unreachable directory menu');
+    for (const a of header.filter(e => e.offsetWidth)) {
+        const x = a.getBoundingClientRect();
+        for (const b of header.filter(e => e !== a && e.offsetWidth)) {
+            const y = b.getBoundingClientRect();
+            if(x.left < y.right && x.right > y.left && x.top < y.bottom && x.bottom > y.top)
+                failures.push('header overlap');
+        }
+    }
     for (const card of all('.card')) {
         const svg = card.querySelector('svg');
         const r = svg.getBBox(), box = svg.viewBox.baseVal;
@@ -32,7 +40,7 @@ LAYOUT = """() => {
     return failures;
 }"""
 FRAMES = """async () => {
-    const nodes = [...document.querySelectorAll('.mast,.strip,.family:first-child .card,#menu,.section-heading')];
+    const nodes = [...document.querySelectorAll('.mast,.family:first-child .card,#menu,.section-heading')];
     const frames = new Set();
     for (let i=0; i<36; i++) {
         await new Promise(requestAnimationFrame);
@@ -74,6 +82,21 @@ def exercise(browser, base, width, theme, shots):
     ready()
     capture('home')
     expect(locate('.tabbar a')).to_have_count(5)
+    headings = locate('.volume h2 a')
+    expect(headings).to_have_count(4)
+    expect(locate('.volume h2 a .mark')).to_have_count(4)
+    assert all('→' not in value and '总览' not in value for value in headings.all_text_contents())
+    home_card = locate('#home-vlm')
+    home_card.evaluate('el=>el.scrollIntoView({block:"center"})')
+    before_home = page.evaluate('scrollY')
+    click('#home-vlm')
+    expect(page).to_have_url(base + 'vlm/')
+    click('.crumb a:first-child')
+    expect(page).to_have_url(base + '#home-vlm')
+    expect(home_card).to_be_in_viewport()
+    assert abs(page.evaluate('scrollY') - before_home) < 2
+    click('.logo')
+    expect(page).to_have_url(base)
     assert locate('html').get_attribute('data-theme') == theme
     click('#theme')
     assert locate('html').get_attribute('data-theme') != theme
@@ -88,7 +111,10 @@ def exercise(browser, base, width, theme, shots):
         expect(active).to_have_count(1)
         assert active.get_attribute('data-domain') == key
         underline = active.evaluate("el=>getComputedStyle(el,'::after').content")
-        assert (underline == 'none') == (key == 'models')
+        assert underline == 'none'
+        expect(locate('main .crumb')).to_have_count(0)
+        expect(locate('main h1')).to_have_text(active.inner_text().strip())
+        expect(locate('.side .overview[aria-current]')).to_have_attribute('href', urlsplit(page.url).path)
         expect(locate('main .jump, main nav[aria-label=栏目分组]')).to_have_count(0)
         capture(key)
         if key == 'models':
@@ -109,9 +135,17 @@ def exercise(browser, base, width, theme, shots):
                 expect(locate('.side a[aria-current]')).to_be_visible()
                 capture('model-drawer')
                 click('.close-drawer')
-            click('main .section-heading a')
+                expect(locate('#menu')).to_be_focused()
+            compare = locate('main .section-heading a[href$="/compare/"]')
+            assert compare.count() <= 1
+            linked = compare.count() == 1
+            if linked:
+                click('main .section-heading a')
+            else:
+                page.goto(base + 'compare/')
             expect(page).to_have_url(base + 'compare/')
             ready()
+            expect(locate('main .pair select')).to_have_count(2 if linked else 0)
             click('.crumb a')
             expect(page).to_have_url(base + 'models/')
             for idx, url in enumerate(urls):
@@ -132,6 +166,22 @@ def exercise(browser, base, width, theme, shots):
                 expect(locate(selector + ':target')).to_be_in_viewport()
         if touch and key in ('structure', 'agent'):
             assert page.evaluate(FRAMES) == 1, ('unstable frames', width, theme, key)
+    if touch:
+        click('#menu')
+        page.go_back()
+        expect(page).to_have_url(base + 'agent/')
+        expect(locate('#menu')).to_be_focused()
+        expect(locate('#sidebar')).to_be_hidden()
+    else:
+        sidebar = locate('#sidebar')
+        sidebar.evaluate('el=>el.scrollTop=el.scrollHeight')
+        offset = sidebar.evaluate('el=>el.scrollTop')
+        click('.side a[href$="/project-instructions/"]')
+        expect(page).to_have_url(base + 'agent/project-instructions/')
+        ready()
+        assert sidebar.evaluate('el=>el.scrollTop') == offset
+        click('.side .overview')
+        expect(page).to_have_url(base + 'agent/')
     click('.card[data-id="deepseek-harness"]')
     expect(page).to_have_url(base + 'agent/deepseek-harness/')
     ready()
@@ -164,12 +214,28 @@ def exercise(browser, base, width, theme, shots):
     position = page.evaluate('scrollY')
     click('#open-search')
     query = locate('#search input')
+    for value in ('', '   '):
+        query.fill(value)
+        page.keyboard.press('Enter')
+        expect(locate('.matches a:visible')).to_have_count(0)
+        expect(query).to_be_focused()
+    query.fill('KV')
+    hits = locate('.matches a:visible')
+    expect(hits.first).to_have_attribute('href', urlsplit(base).path + 'kv-cache/')
+    assert 'DeepSeek' not in locate('.matches').inner_text()
+    expect(locate('.matches [data-active]')).to_have_count(1)
+    page.keyboard.press('ArrowDown')
+    expect(hits.nth(1)).to_be_focused()
+    expect(locate('.matches [data-active]')).to_be_focused()
+    page.keyboard.press('ArrowUp')
+    expect(hits.first).to_be_focused()
     query.fill('qk-norm')
     expect(locate('.matches a:visible')).to_have_count(1)
     page.keyboard.press('Escape')
     expect(locate('#open-search')).to_be_focused()
     assert abs(page.evaluate('scrollY') - position) < 2
     page.keyboard.press('/')
+    expect(query).to_have_value('qk-norm')
     query.fill('no-such-title-000')
     expect(locate('.matches p')).to_be_visible()
     query.fill('moe-routing')
@@ -181,6 +247,14 @@ def exercise(browser, base, width, theme, shots):
     expect(page).to_have_url(base + 'moe/')
     ready()
     capture('moe')
+    click('#open-search')
+    expect(query).to_have_value('moe-routing')
+    click('[data-clear]')
+    expect(query).to_be_focused()
+    click('[data-close]')
+    click('#open-search')
+    expect(query).to_have_value('')
+    page.keyboard.press('Escape')
     click('.crumb a:first-child')
     expect(page).to_have_url(base + 'structure/#moe')
     expect(locate('.card:target')).to_be_in_viewport()
@@ -190,11 +264,15 @@ def exercise(browser, base, width, theme, shots):
         ready()
         click('.crumb a:first-child')
         expect(locate(f'.card[data-id="{topic}"]:target')).to_be_in_viewport()
-    click('.lang')
+    # Empty English editions are reachable in the footer. A paired page may switch directly.
+    click('.logo')
+    expect(page).to_have_url(base)
+    expect(locate('.lang:visible')).to_have_count(1)
+    click('.lang:visible')
     expect(page).to_have_url(base + 'en/')
     ready()
     expect(locate('html')).to_have_attribute('lang', 'en')
-    click('.lang')
+    click('.lang:visible')
     expect(page).to_have_url(base)
     click('footer a[href$="contribute/"]')
     expect(page).to_have_url(base + 'contribute/')

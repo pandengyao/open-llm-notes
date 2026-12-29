@@ -24,6 +24,8 @@ class Page(HTMLParser):
     def __init__(self, text):
         super().__init__()
         self.links = []
+        self.home_cards = []
+        self.home_returns = []
         self.anchors = set()
         self.cards = []
         self.search = []
@@ -63,6 +65,11 @@ class Page(HTMLParser):
                 self.neighbors.append(url)
             if 'card' in classes:
                 self.cards.append((url, attrs.get('data-state'), attrs.get('aria-label')))
+                if attrs.get('id', '').startswith('home-'):
+                    self.home_cards.append((url, attrs['id']))
+            if 'data-home' in attrs:
+                self.home_returns.append(attrs['data-home'])
+                self.links.append(attrs['data-home'])
             if self.matches:
                 self.search.append(url)
             if self.tab:
@@ -127,6 +134,12 @@ def verify():
     expected.update(BASE + name for name in ('', 'en/', 'compare/', 'contribute/'))
     for url in expected ^ pages.keys():
         errors.append(f'route missing or unexpected: {url}')
+    home_cards = [(path, 'home-' + e['id']) for path, e in topics.items() if e['section'] != 'models']
+    if BASE in pages and pages[BASE].home_cards != home_cards:
+        errors.append('home card targets do not match the catalog')
+    comparable = sum(BASE + 'models/' + m['id'] + '/' in live for m in data['models'])
+    if overview in pages and pages[overview].links.count(BASE + 'compare/') != int(comparable >= 2):
+        errors.append('comparison link does not match the available profiles')
     for url, page in pages.items():
         for problem in page.problems:
             errors.append(f'{url}: {problem}')
@@ -152,6 +165,9 @@ def verify():
                 errors.append(f'{url}: wrong model neighbors')
         if url in sections and (page.noindex or page.current != [url]):
             errors.append(f'{url}: blocked or inactive section')
+        if url in topics and topics[url]['section'] != 'models':
+            if page.home_returns != [BASE + '#home-' + topics[url]['id']]:
+                errors.append(f'{url}: incorrect alternate home target')
         if url in topics and page.current != [BASE + topics[url]['section'] + '/']:
             errors.append(f'{url}: wrong active section')
         if url in live:

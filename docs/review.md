@@ -18,3 +18,9 @@ This ledger explains editorial decisions; it does not grant publication. The mac
 ## Multimodal topics · 2026-12-29
 
 - **Resolved — one visual-language topic.** Treat visual encoding and image–text fusion as one topic at `vlm/`, followed by the separate `omni/` topic. `vit/` redirects to `vlm/`; the old `structure/#vit` bookmark targets the existing card caption. Both titles are unwritten, not reviewed articles.
+
+## Navigation and search · 2026-12-29
+
+- **Resolved — repeated controls.** The four home headings are the section links. Five tabs use color without underlines. Section titles no longer repeat the breadcrumb or overview suffix. The rail has a single overview link; the mobile directory opens from the masthead. English and comparison shortcuts depend on published content, not reserved titles. Direct routes remain valid.
+- **Resolved — search intent.** Empty input has no destination. Rank catalog fields separately before section context, retaining in-title phrases across separators without joining the end of a name to its version. The tab remembers one clearable query. A single selected result follows keyboard focus and Enter.
+- **Resolved — reading position.** A home card click can return to the same card. Other entries retain the section fallback. Rail positions are per tab, section and layout. An open drawer uses one transient history entry; a selected link replaces it. No content or review state changed.

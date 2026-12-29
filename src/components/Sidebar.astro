@@ -13,16 +13,15 @@ const t = ui.zh;
 ---
 
 <aside id="sidebar" aria-label={t.directory}>
-  <div class="side-head">
-    <span>{t.directory}</span>
-    <button class="close-drawer" aria-label={t.close}>
-      ×
-    </button>
-  </div>
-  <nav class="side" aria-label={section.title}>
-    <a class="overview" href={href(section.id + '/')} aria-current={!current ? 'page' : undefined}>
-      {section.title}总览
-    </a>
+  <nav class="side" aria-label={section.title} data-section={section.id}>
+    <div class="side-head">
+      <button class="close-drawer" aria-label={t.close}>
+        ×
+      </button>
+      <a class="overview" href={href(section.id + '/')} aria-current={!current ? 'page' : undefined}>
+        {section.title}总览
+      </a>
+    </div>
     {groups.map((g) => {
       const currentGroup = g.items.some((e) => e.id === current);
       const links = g.items.map((e) => (

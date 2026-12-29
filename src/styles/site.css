@@ -125,7 +125,6 @@ footer,
   gap: clamp(0.9rem, 1.65vw, 1.65rem);
 }
 .tabbar a {
-  position: relative;
   gap: 0.35rem;
   min-height: var(--hit);
   font: 700 1rem/1.3 var(--round);
@@ -142,15 +141,6 @@ footer,
 .tabbar a:is(:hover, [aria-current], :focus-visible) {
   color: var(--brand);
 }
-.tabbar a[aria-current]:not([data-domain='models'])::after {
-  content: '';
-  position: absolute;
-  inset: auto 0 0.12rem;
-  height: 0.22rem;
-  transform: rotate(-2deg);
-  background: var(--sky);
-  border-radius: 60% 40% 28% 68%;
-}
 .actions {
   gap: 0.3rem;
   margin-left: auto;
@@ -161,7 +151,7 @@ footer,
   height: 1.38rem;
   flex: none;
 }
-.lang,
+.actions .lang,
 #theme {
   width: var(--hit);
   height: var(--hit);
@@ -173,7 +163,7 @@ footer,
   font-size: 0.86rem;
   font-weight: 700;
 }
-.lang:hover {
+.actions .lang:hover {
   background: var(--wash);
 }
 [data-theme='light'] .moon,
@@ -218,10 +208,10 @@ dialog::backdrop,
   background: #0c19295c;
 }
 .query {
-  padding: 0.48rem 1rem;
+  padding: 0.48rem 0.6rem 0.48rem 1rem;
   display: flex;
   align-items: center;
-  gap: 0.7rem;
+  gap: 0.35rem;
   border-bottom: 1px solid var(--line);
 }
 .query input {
@@ -231,6 +221,10 @@ dialog::backdrop,
   min-width: 0;
   outline: none;
 }
+.query input::placeholder {
+  color: var(--soft);
+  opacity: 1;
+}
 .query:focus-within {
   box-shadow: inset 0 -2px var(--brand);
 }
@@ -239,6 +233,16 @@ dialog::backdrop,
   width: var(--hit);
   flex: none;
   font-size: 1.45rem;
+}
+.query [data-close] {
+  padding-inline: 0;
+  font-size: 0.9rem;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--brand);
+}
+.query [data-clear] {
+  color: var(--soft);
 }
 .matches {
   overflow-y: auto;
@@ -257,8 +261,8 @@ dialog::backdrop,
 .matches a span {
   overflow-wrap: anywhere;
 }
-.matches a:hover,
-.matches a:focus-visible {
+.matches a[data-active] {
+  color: var(--brand);
   background: var(--wash);
 }
 .matches small {
@@ -276,7 +280,7 @@ html:has(dialog[open]) {
 /* Offset reading destinations, not the sticky controls that already sit above them. */
 #main,
 main :where([id], a, button, input, summary, select, textarea, [tabindex]) {
-  scroll-margin-block-start: calc(var(--head) + var(--strip) + 1rem);
+  scroll-margin-block-start: calc(var(--head) + 1rem);
 }
 main {
   min-width: 0;
@@ -324,10 +328,12 @@ main {
   background: var(--side);
   font-size: 0.84rem;
   font-weight: 650;
-  color: var(--soft);
+  color: var(--ink);
   z-index: 1;
+  padding-right: var(--hit);
 }
-.strip,
+#menu,
+footer .compact,
 .close-drawer,
 .scrim {
   display: none;
@@ -392,7 +398,12 @@ main {
 }
 .side .overview {
   font-weight: 700;
-  margin-bottom: 0.6rem;
+  min-height: var(--hit);
+  display: flex;
+  align-items: center;
+}
+.side .overview[aria-current] {
+  background: transparent;
 }
 .side a[aria-current] {
   color: var(--accent);
@@ -491,39 +502,21 @@ footer a:hover,
   }
 }
 @media (max-width: 64rem) {
-  :root {
-    --head: 4rem;
-  }
-  .with-side {
-    --strip: 2.75rem;
-  }
   .with-side .frame {
     display: block;
   }
-  .strip {
-    display: flex;
-    align-items: center;
-    position: sticky;
-    top: var(--head);
-    border-bottom: 1px solid var(--line);
-    background: var(--bg);
-    z-index: 4;
-    padding-inline: var(--gutter);
-    gap: 1rem;
-  }
-  .strip button {
+  #menu {
     -webkit-tap-highlight-color: transparent;
+    display: inline-flex;
+    width: var(--hit);
+    padding: 0;
     color: var(--brand);
-    padding-left: 0;
     font-size: 0.9rem;
-    font-weight: 600;
+    font-weight: 650;
+    white-space: nowrap;
   }
-  .strip button:active {
-    background: var(--wash);
-  }
-  .strip span {
-    font-size: 0.84rem;
-    color: var(--soft);
+  .side-head {
+    padding-right: 0;
   }
   #sidebar {
     display: none;
@@ -538,6 +531,7 @@ footer a:hover,
     display: block;
   }
   .close-drawer {
+    order: 1;
     display: flex;
   }
   .scrim {
@@ -553,8 +547,6 @@ footer a:hover,
     padding-block: 0.75rem;
     min-height: var(--hit);
   }
-}
-@media (max-width: 60rem) {
   :root {
     --head: calc(3.2rem + var(--hit) + 1px);
   }
@@ -642,6 +634,16 @@ footer span {
     font-size: 0.8125rem;
   }
   footer span {
-    gap: 0.85rem;
+    gap: 0.7rem;
+  }
+}
+
+/* Keep the paired edition accessible when four actions cannot fit beside the wordmark. */
+@media (max-width: 23rem) {
+  .with-side .actions .lang {
+    display: none;
+  }
+  footer .compact {
+    display: inline;
   }
 }

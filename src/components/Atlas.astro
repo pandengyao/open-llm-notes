@@ -25,7 +25,7 @@ const H = home ? 'h3' : 'h2';
             data-id={e.id}
             aria-label={e.title}
             data-state={isLive(e.id) ? 'published' : 'todo'}
-            id={home ? undefined : e.anchor}
+            id={home ? `home-${e.id}` : e.anchor}
             href={href(e.path)}
           >
             <Plate id={e.id} />

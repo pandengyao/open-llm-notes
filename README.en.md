@@ -16,6 +16,10 @@ The catalog has **63 topics and 0 published articles**. `ToDo` means there is no
 
 The home page shows 55 technical topics. Eight model titles are listed separately under Models, with no published profiles available for comparison yet. Of the 34 redirects, 33 lead to consolidated topics (including `vit/` to `vlm/`) and `models/files/` leads to the model overview. None count as topics. The `/en/` entry lists only independently reviewed English articles.
 
+## Browse and search
+
+Open a section through its icon or name. On smaller screens use the directory button at the top right. Following a home card gives the article a link back to that card. Use `/` or `Ctrl/⌘ + K` for search, arrow keys to select and Enter to open. Only the latest query stays in the tab and can be cleared. The English entry currently lives in the footer. The comparison link appears once at least two model profiles with sourced configuration data are published.
+
 ## Run locally
 
 Use Node.js 24 or newer, npm and Python 3.10 or newer. The development server and the static build both use `/open-llm-notes/` as their base.

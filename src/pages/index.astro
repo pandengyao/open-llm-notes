@@ -28,11 +28,12 @@ import { ui } from '../i18n';
       .filter((s) => s.id !== 'models')
       .map((s) => (
         <section class="volume" id={`wall-${s.id}`} data-domain={s.id}>
-          <header class="headline">
-            <Mark id={s.id} />
-            <h2>{s.title}</h2>
-            <a href={href(s.id + '/')}>{s.title}总览 →</a>
-          </header>
+          <h2>
+            <a class="headline" href={href(s.id + '/')}>
+              <Mark id={s.id} />
+              {s.title}
+            </a>
+          </h2>
           <Atlas section={s.id} home />
         </section>
       ))}
@@ -81,7 +82,11 @@ import { ui } from '../i18n';
   .volume + .volume {
     margin-top: 3.6rem;
   }
-  .volume .headline a {
+  .volume .headline {
+    width: fit-content;
+    min-height: var(--hit);
+  }
+  .volume .headline:is(:hover, :focus-visible) {
     color: var(--accent);
   }
 </style>

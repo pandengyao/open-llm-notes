@@ -23,7 +23,11 @@ const i = peers.findIndex((e) => e.id === entry.id);
 
 <div class="reader">
   <nav class="crumb" aria-label={t.directory}>
-    <a href={href(zh ? entry.section + '/#' + entry.anchor : 'en/')}>
+    <a
+      href={href(zh ? entry.section + '/#' + entry.anchor : 'en/')}
+      data-home={zh && entry.section !== 'models' ? href(`#home-${entry.id}`) : undefined}
+      data-home-label={zh ? `← ${t.back}${t.home}` : undefined}
+    >
       ← {t.back}
       {zh ? entry.sectionTitle : ''}
     </a>

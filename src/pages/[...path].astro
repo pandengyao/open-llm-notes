@@ -4,7 +4,7 @@ import Article from '../components/Article.astro';
 import Atlas from '../components/Atlas.astro';
 import Mark from '../components/Mark.astro';
 import { sections, entries, redirects, type Section, type Entry } from '../data/catalog';
-import { documentFor, isLive } from '../lib/edition';
+import { documentFor, isLive, profiles } from '../lib/edition';
 import { href } from '../lib/url';
 import type { Locale } from '../i18n';
 interface Props {
@@ -32,9 +32,7 @@ export function getStaticPaths() {
 const { section, entry, redirect, locale = 'zh' } = Astro.props;
 if (redirect) return Astro.redirect(href(redirect), 301);
 if (!section) throw new Error('Unknown section');
-const title = entry
-  ? (documentFor(entry.id, locale)?.frontmatter.title ?? entry.title)
-  : section.title + '总览';
+const title = entry ? (documentFor(entry.id, locale)?.frontmatter.title ?? entry.title) : section.title;
 const other = entry
   ? locale === 'en'
     ? entry.path
@@ -56,15 +54,12 @@ const other = entry
     <Article {entry} {locale} />
   ) : (
     <>
-      <nav class="crumb" aria-label="知识路径">
-        <a href={href()}>首页</a> / {section.title}
-      </nav>
       <header class="headline section-heading">
         <h1 class="headline">
           <Mark id={section.id} />
-          {section.title}总览
+          {section.title}
         </h1>
-        {section.id === 'models' && (
+        {section.id === 'models' && profiles.length >= 2 && (
           <a href={href('compare/')}>
             模型对比<span aria-hidden="true"> →</span>
           </a>
