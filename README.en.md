@@ -33,6 +33,8 @@ Open the [local site](http://127.0.0.1:4491/open-llm-notes/). Stop the current s
 
 ## Add a manuscript
 
+Plan the picture and narration together from the first shot. Pair one 2–5 minute video with an article that follows the same reasoning and stands on its own. See the [video guide and Tokenizer evidence check](docs/video.md).
+
 1. Find the topic ID in the [catalog](src/data/catalog.ts). Put Chinese MDX in `src/content/topics/zh/<id>.mdx` and English MDX in `src/content/topics/en/<id>.mdx`. The catalog provides Chinese titles and short navigation names.
 2. Use the [template and review instructions](CONTRIBUTING.md), start with `state: draft` and run `NOTES_PREVIEW=1 npm run dev -- --host 127.0.0.1 --port 4491`. The site supports MDX, SVG, Svelte, KaTeX, code, sources and section outlines.
 3. Request review with `review`. Publication and indexing require both `published` and a human review for this locale and revision. The preview switch cannot opt drafts into a build. Never put private files under `public/`.

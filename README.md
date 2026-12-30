@@ -33,6 +33,8 @@ npm run dev -- --host 127.0.0.1 --port 4491
 
 ## 写第一篇
 
+准备视频时，从第一步就一起设计画面和口播。每篇配一段 2–5 分钟的短视频，图文沿用同一条推导线，也能独立阅读。见[声画制作指南与 Tokenizer 验证示例](docs/video.md)。
+
 1. 在 [目录](src/data/catalog.ts) 找到选题 ID。中文正文放在 `src/content/topics/zh/<id>.mdx`，中文标题与短导航名由目录提供；英文稿放在 `src/content/topics/en/<id>.mdx`。
 2. 按[模板与审稿说明](CONTRIBUTING.md)设置 `state: draft`，用 `NOTES_PREVIEW=1 npm run dev -- --host 127.0.0.1 --port 4491` 在本机试读。支持 MDX、SVG、Svelte、KaTeX、代码、来源和页内目录。
 3. 送审时改成 `review`。只有对应该语言、该版本的人工审阅记录和 `published` 状态同时具备时，正文才进入站点与索引。构建不会因为试读开关而收录草稿。不要把非公开文件放在 `public/`。

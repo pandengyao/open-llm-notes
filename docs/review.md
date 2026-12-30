@@ -33,3 +33,9 @@ This ledger explains editorial decisions; it does not grant publication. The mac
 
 - **Resolved — scope and grouping.** Add `transformer/` as an architecture overview, group N-gram embeddings with inputs and put scheduling before cache management. Group process supervision with preferences and rewards, policy optimization with multi-turn decisions, and the harness and sandbox with tool execution. Keep the existing paths, aliases and fragment IDs, including the two distinct attention targets and the `#vit` bookmark.
 - **Resolved — full titles and short labels.** Cards, headings and search use the catalog title. The three Agent product questions retain the space after the product name, without a colon. The sidebar uses the short name; earlier names remain searchable, including subagent terminology. Optional line breaks do not change copied titles. These are planned topics only, not manuscript reviews.
+
+## Video planning · 2026-12-30
+
+- **Resolved — one explanation across media.** For `zh/tokenizer`, plan each shot and its narration together from the outset. Pair one 2–5 minute video with a self-contained illustrated article. Vocabulary extension is a separate production question, not a new catalog entry. See the [video guide](video.md).
+- **Answered — can the ID sequence change?** The [pinned Qwen check](video.md#tokenizer-evidence-check) confirms that decoding two selected IDs and encoding the resulting text gives one ID. The storyboard must distinguish a decoded view from raw file contents and hand-picked IDs from normal encoder output.
+- **Pending verification — narration and final cut.** Earlier takes did not meet the listening standard for natural delivery and mixed-language pronunciation. Next, review a short, consented voice sample in context before timing a full cut. No voice, video or manuscript has been approved. The article remains `ToDo`; routes and publication records are unchanged.
